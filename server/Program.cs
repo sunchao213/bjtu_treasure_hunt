@@ -104,6 +104,13 @@ app.MapPost("/api/save/release", (HttpContext context, SaveLeaseRequest input) =
     return Results.NoContent();
 }));
 
+app.MapGet("/api/campaign-mail", (HttpContext context) => WithAccount(context, session =>
+    Results.Ok(database.GetCampaignMail(session.User.Id))));
+app.MapPost("/api/campaign-mail/{mailId}/claim", (HttpContext context, string mailId, CampaignMailClaimRequest input) => WithSave(context, session =>
+    ValidToken(input.LeaseToken) && input.Revision is >= 0 and < 9_007_199_254_740_991
+        ? Results.Ok(database.ClaimCampaignMail(session, mailId, input))
+        : Results.BadRequest(new { message = "邮件领取请求无效，请刷新重试。" })));
+
 app.MapGet("/api/profile/self", (HttpContext context) => WithAccount(context, session => Results.Ok(database.GetSelfProfile(session.User.Id))));
 app.MapPost("/api/profile/privacy", (HttpContext context, ProfilePrivacyRequest input) => WithAccount(context, session =>
 {
@@ -142,6 +149,7 @@ IResult WithSave(HttpContext context, Func<LoginSession, IResult> action)
     if (session is null) return Results.Unauthorized();
     try { return action(session); }
     catch (SaveConflictException error) { return Results.Conflict(new { message = error.Message }); }
+    catch (CampaignMailException error) { return Results.Json(new { message = error.Message }, statusCode: error.StatusCode); }
     catch (SqliteException error)
     {
         app.Logger.LogError("Cloud save database unavailable (SQLite code {Code}).", error.SqliteErrorCode);

@@ -161,15 +161,15 @@ export function prepViewMarkup(): string {
           <section class="lobby-panel lobby-panel-wide v19-subpage" data-lobby-panel="mail" hidden aria-labelledby="lobby-mail-title">
             <button class="v19-back-button" type="button" data-lobby-tab="prepare">返回大厅</button>
             <div class="lobby-panel-heading"><div><p class="prep-kicker">思源信箱</p><h2 id="lobby-mail-title">邮件</h2></div><span class="lobby-panel-meta" id="lobby-mail-meta">0 封未读</span></div>
-            <p class="lobby-panel-intro">撤离带出的物资超过仓库上限时，多出来的部分会送到这里。腾出格子后回来领取即可，邮件不会过期。</p>
+            <p class="lobby-panel-intro">官方奖励邮件和仓库溢出物资都会送到这里，奖励每个账号只能领取一次。</p>
             <div class="lobby-mail-toolbar">
-              <button id="mail-claim-all" class="secondary" type="button">全部领取</button>
+              <button id="mail-claim-all" class="secondary" type="button">领取全部物资</button>
               <span id="lobby-mail-status" class="lobby-mail-status" role="status" aria-live="polite"></span>
             </div>
             <ul id="lobby-mail-list" class="lobby-mail-list"></ul>
             <div class="lobby-mail-empty" id="lobby-mail-empty">
               <p class="lobby-mail-empty-title">信箱空空如也</p>
-              <p class="lobby-mail-empty-hint">仓库没满时，撤离物资会直接进仓库，不会打扰你。</p>
+              <p class="lobby-mail-empty-hint">暂无邮件。官方奖励和仓库溢出物资会显示在这里。</p>
             </div>
           </section>
           <section class="lobby-panel lobby-panel-wide v19-subpage" data-lobby-panel="settings" hidden aria-labelledby="lobby-settings-title">

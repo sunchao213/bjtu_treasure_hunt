@@ -1,4 +1,13 @@
 import type { FormalSaveData } from './persistent-save';
+import type { CampaignMail } from '../../shared/types/game';
+
+export interface CampaignMailClaimReply {
+  readonly mail: CampaignMail;
+  readonly data: FormalSaveData;
+  readonly revision: number;
+  readonly leaseExpiresAt: number;
+  readonly alreadyClaimed: boolean;
+}
 
 export interface CloudSnapshot {
   readonly data: FormalSaveData | null;
@@ -15,6 +24,12 @@ export interface CloudSaveApi {
   write(token: string, revision: number, data: FormalSaveData): Promise<CloudCommit>;
   heartbeat(token: string): Promise<{ readonly leaseExpiresAt: number }>;
   release(token: string): Promise<void>;
+  listCampaignMail?(): Promise<CampaignMail[]>;
+  claimCampaignMail?(
+    token: string,
+    revision: number,
+    mailId: string,
+  ): Promise<CampaignMailClaimReply>;
 }
 export class CloudSaveError extends Error {
   constructor(
@@ -66,6 +81,65 @@ export class HttpCloudSaveApi implements CloudSaveApi {
     await this.post('/release', { leaseToken }, true);
   }
 
+  async listCampaignMail(): Promise<CampaignMail[]> {
+    let response: Response;
+    try {
+      response = await this.request('/api/campaign-mail', {
+        credentials: 'same-origin',
+        cache: 'no-store',
+        signal: AbortSignal.timeout(10_000),
+      });
+    } catch {
+      throw new CloudSaveError('无法连接邮件服务，请检查网络后重试。', 0);
+    }
+    const value: unknown = await response.json().catch(() => null);
+    if (!response.ok)
+      throw new CloudSaveError('无法读取活动邮件，请重新登录后重试。', response.status);
+    if (!Array.isArray(value) || !value.every(isCampaignMail))
+      throw new Error('活动邮件响应无效，请刷新后重试。');
+    return value;
+  }
+
+  async claimCampaignMail(
+    leaseToken: string,
+    revision: number,
+    mailId: string,
+  ): Promise<CampaignMailClaimReply> {
+    let response: Response;
+    try {
+      response = await this.request(`/api/campaign-mail/${encodeURIComponent(mailId)}/claim`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json', 'X-Game-Request': '1' },
+        body: JSON.stringify({ leaseToken, revision }),
+        signal: AbortSignal.timeout(10_000),
+      });
+    } catch {
+      throw new CloudSaveError('无法连接邮件服务，请检查网络后重试。', 0);
+    }
+    const value: unknown = await response.json().catch(() => null);
+    const record = isRecord(value) ? value : {};
+    if (!response.ok)
+      throw new CloudSaveError(
+        typeof record.message === 'string' ? record.message : '邮件奖励领取失败，请稍后重试。',
+        response.status,
+      );
+    if (
+      !isCampaignMail(record.mail) ||
+      !isRecord(record.data) ||
+      typeof record.revision !== 'number' ||
+      !Number.isSafeInteger(record.revision) ||
+      typeof record.leaseExpiresAt !== 'number' ||
+      !Number.isSafeInteger(record.leaseExpiresAt) ||
+      record.leaseExpiresAt <= Date.now() ||
+      typeof record.alreadyClaimed !== 'boolean'
+    ) {
+      throw new Error('邮件领取响应无效，请刷新后重试。');
+    }
+    return record as unknown as CampaignMailClaimReply;
+  }
+
   private validCommit(body: Record<string, unknown>): boolean {
     return (
       typeof body.revision === 'number' &&
@@ -109,4 +183,23 @@ export class HttpCloudSaveApi implements CloudSaveApi {
       );
     return record;
   }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isCampaignMail(value: unknown): value is CampaignMail {
+  return (
+    isRecord(value) &&
+    typeof value.mailId === 'string' &&
+    typeof value.title === 'string' &&
+    typeof value.body === 'string' &&
+    typeof value.rewardCurrency === 'number' &&
+    Number.isSafeInteger(value.rewardCurrency) &&
+    value.rewardCurrency > 0 &&
+    typeof value.createdAtMs === 'number' &&
+    Number.isSafeInteger(value.createdAtMs) &&
+    typeof value.claimed === 'boolean'
+  );
 }

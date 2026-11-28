@@ -63,8 +63,8 @@ test('schema initialization is repeatable and an online SQLite backup preserves 
       'now',
     );
     db.exec(schema);
-    // user_version=3 起增加每局成绩及排行榜快照（R16）。
-    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 3);
+    // user_version=3 起增加排行榜，v4 增加活动邮件领取记录。
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 4);
     db.prepare(
       'INSERT INTO raid_results(user_id, raid_id, settled_at_ms, outcome, value) VALUES(?,?,?,?,?)',
     ).run('alice-id', 'raid-one', 1, 'success', 100);
@@ -103,5 +103,46 @@ test('schema initialization is repeatable and an online SQLite backup preserves 
     db?.close();
     assert(directory.startsWith(join(tmpdir(), 'bjtu-database-test-')));
     await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('campaign mail records one-time claims per account', () => {
+  const db = open();
+  try {
+    addAccount(db, 'alice-id', 'Alice');
+    db.prepare(
+      'INSERT INTO campaign_mails(mail_id, title, body, reward_currency, created_at_ms) VALUES(?,?,?,?,?)',
+    ).run('welcome', 'Welcome', 'Welcome body', 1000, 1);
+    db.prepare('INSERT INTO campaign_mail_recipients(mail_id, user_id) VALUES(?,?)').run(
+      'welcome',
+      'alice-id',
+    );
+    db.prepare(
+      'UPDATE campaign_mail_recipients SET claimed_at_ms=? WHERE mail_id=? AND user_id=?',
+    ).run(2, 'welcome', 'alice-id');
+    assert.equal(
+      db
+        .prepare('SELECT claimed_at_ms FROM campaign_mail_recipients WHERE mail_id=? AND user_id=?')
+        .get('welcome', 'alice-id').claimed_at_ms,
+      2,
+    );
+    assert.throws(
+      () =>
+        db
+          .prepare('INSERT INTO campaign_mail_recipients(mail_id, user_id) VALUES(?,?)')
+          .run('welcome', 'alice-id'),
+      /UNIQUE/,
+    );
+    assert.throws(
+      () =>
+        db
+          .prepare(
+            'INSERT INTO campaign_mails(mail_id, title, body, reward_currency, created_at_ms) VALUES(?,?,?,?,?)',
+          )
+          .run('invalid', 'Invalid', 'Body', 0, 1),
+      /CHECK/,
+    );
+  } finally {
+    db.close();
   }
 });

@@ -17,7 +17,7 @@
 - 同一事务同时提交云存档和成绩行，写入失败时不会产生单边成绩。服务端按首次接受该新结算的 UTC 时间写 `settled_at_ms`。
 - `GET /api/leaderboard?scope=friends|global&cursor=...` 需要登录 Cookie。首请求创建 24 小时快照；后续请求用 owner/scope 绑定的随机不透明游标令牌读取下一页，每页 20 人。排序尾键保存在服务端，不会把内部 ID 编码到 URL。
 - 返回字段：`scope`、`windowStartMs`、`windowEndMs`、`updatedAtMs`、`entries`、`nextCursor`、`hasMore`。条目展示 `rank`、昵称、总价值、最高单局价值和成功撤离次数。
-- 数据库 `user_version=3`。旧库启动时通过幂等 schema 脚本创建新增表和索引；旧的 `lastResult` 不回填，因为旧数据没有可信服务器结算时间。
+- 排行榜从数据库 `user_version=3` 开始。当前数据库已升级到 `user_version=4`，新增活动邮件表；旧库启动时通过幂等 schema 脚本创建新增表和索引。旧的 `lastResult` 不回填，因为旧数据没有可信服务器结算时间。
 
 ## 可信度边界
 

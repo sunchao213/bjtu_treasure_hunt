@@ -4171,6 +4171,13 @@ html:not([data-touch='true']) #stage .campus-map-dialog {
   color: #c8ab7d;
   font-size: 13px;
   line-height: 1.6;
+  white-space: pre-line;
+}
+.mail-reward {
+  margin: 0;
+  color: #e8c477;
+  font-size: 13px;
+  letter-spacing: 0.04em;
 }
 .mail-chips {
   display: flex;

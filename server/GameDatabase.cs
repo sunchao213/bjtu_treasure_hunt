@@ -41,8 +41,8 @@ sealed partial class GameDatabase
         command.CommandText = "PRAGMA journal_mode=WAL;";
         command.ExecuteScalar();
         command.CommandText = "PRAGMA user_version;";
-        // v2 起包含好友与私聊；v3 加入每局不可变成绩和排行榜快照。
-        if (Convert.ToInt32(command.ExecuteScalar()) > 3) throw new InvalidDataException("Database schema is newer than this game host.");
+        // v2 起包含好友与私聊；v3 加入排行榜；v4 加入全服活动邮件。
+        if (Convert.ToInt32(command.ExecuteScalar()) > 4) throw new InvalidDataException("Database schema is newer than this game host.");
         using (var transaction = connection.BeginTransaction())
         {
             command.Transaction = transaction;
@@ -55,6 +55,7 @@ sealed partial class GameDatabase
         }
         command.Transaction = null;
         ImportLegacyAccounts(connection, Path.Combine(directory, "accounts.json"));
+        SeedWelcomeCampaign(connection);
         // Sessions are intentionally revoked on restart; their old leases must be released too.
         command.CommandText = "UPDATE player_saves SET lease_token=NULL, lease_session=NULL, lease_client=NULL, lease_expires_at=0;";
         command.ExecuteNonQuery();

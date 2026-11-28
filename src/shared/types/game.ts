@@ -43,6 +43,16 @@ export interface MailClaimResult {
   readonly remaining: number;
 }
 
+/** One server-delivered campaign message and its one-time currency reward status. */
+export interface CampaignMail {
+  readonly mailId: string;
+  readonly title: string;
+  readonly body: string;
+  readonly rewardCurrency: number;
+  readonly createdAtMs: number;
+  readonly claimed: boolean;
+}
+
 export interface RaidRules {
   readonly threshold: number;
   readonly durationMs: number;

@@ -47,6 +47,12 @@ describe('大厅顶部 · 邮件键', () => {
     expect(html).toMatch(/id="mail-unread-badge"[^>]*hidden/);
   });
 
+  it('邮件页说明官方奖励与领取方式', () => {
+    expect(html).toContain('官方奖励邮件和仓库溢出物资都会送到这里');
+    expect(html).toContain('领取全部物资');
+    expect(html).toContain('lobby-mail-list');
+  });
+
   it('热区尺寸与相邻图标一致，用位图铺满', () => {
     const block = css.match(/\.v19-nav-mail\s*\{[^}]*\}/)?.[0] ?? '';
     expect(block).toContain('nav-mail.png');
