@@ -16,6 +16,63 @@ html.auth-open:not([data-touch='true']) #stage {
   color: #f8e1ba;
 }
 
+html[data-touch='true'] body {
+  width: var(--viewport-width, 100vw);
+  height: var(--viewport-height, 100vh);
+  min-height: 0;
+  max-height: var(--viewport-height, 100vh);
+  overflow: hidden;
+}
+html[data-touch='true'] {
+  overflow: hidden;
+}
+html[data-touch='true'] #stage > #app {
+  position: fixed;
+  inset: auto;
+  top: var(--view-y, 0px);
+  left: var(--view-x, 0px);
+  width: 1280px;
+  height: 720px;
+  max-width: none;
+  overflow: hidden;
+  transform-origin: top left;
+  transform: scale(var(--mobile-scale, 1));
+}
+html[data-touch='true'][data-rotated='true'] #stage > #app {
+  visibility: hidden;
+}
+#orientation-gate[hidden] {
+  display: none;
+}
+#orientation-gate {
+  position: fixed;
+  z-index: 10000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #111313;
+  color: #f8e1ba;
+  text-align: center;
+}
+#orientation-gate section {
+  max-width: 420px;
+  padding: 24px;
+  border: 2px solid #8f663c;
+  background: #211610;
+}
+#orientation-gate h1 {
+  margin-top: 0;
+  color: #ffdc92;
+}
+#orientation-gate button {
+  min-height: 48px;
+  padding: 8px 18px;
+  border: 1px solid #d3a85b;
+  background: #52301b;
+  color: #ffedc5;
+}
+
 #app .auth-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(330px, 415px);

@@ -1,9 +1,19 @@
 /** Use the primary input device, not desktop window width, to enable touch UI. */
 export const isTouchLayout = (): boolean => matchMedia('(pointer: coarse)').matches;
+export const isPortraitTouch = (width: number, height: number, touch: boolean): boolean =>
+  touch && height > width;
 
 export function landscapeSize(width: number, height: number, touch: boolean) {
-  const rotated = touch && height > width;
-  return { width: rotated ? height : width, height: rotated ? width : height, rotated };
+  return { width, height, rotated: isPortraitTouch(width, height, touch) };
+}
+
+export function fitMobileStage(width: number, height: number) {
+  const scale = Math.min(width / 1280, height / 720);
+  return {
+    scale,
+    left: (width - 1280 * scale) / 2,
+    top: (height - 720 * scale) / 2,
+  };
 }
 
 /** Inverse of the clockwise CSS rotation, shared by both touch joysticks. */
@@ -25,13 +35,21 @@ export function bindMobileLayout(app: HTMLElement, onChange: () => void): () => 
     previous = signature;
     root.dataset.touch = String(query.matches);
     root.dataset.rotated = String(size.rotated);
-    root.dataset.compact = String(size.height < 350);
+    root.dataset.compact = String(!query.matches && size.height < 350);
     app.dataset.mobile = String(query.matches);
+    const fit = fitMobileStage(width, height);
+    const stageWidth = query.matches ? 1280 : size.width;
+    const stageHeight = query.matches ? 720 : size.height;
+    const viewX = query.matches ? fit.left : (viewport?.offsetLeft ?? 0);
+    const viewY = query.matches ? fit.top : (viewport?.offsetTop ?? 0);
     for (const [name, value] of Object.entries({
-      'game-width': size.width,
-      'game-height': size.height,
-      'view-x': viewport?.offsetLeft ?? 0,
-      'view-y': viewport?.offsetTop ?? 0,
+      'viewport-width': width,
+      'viewport-height': height,
+      'game-width': stageWidth,
+      'game-height': stageHeight,
+      'mobile-scale': query.matches ? fit.scale : 1,
+      'view-x': viewX,
+      'view-y': viewY,
     }))
       root.style.setProperty(`--${name}`, `${value}px`);
     onChange();
