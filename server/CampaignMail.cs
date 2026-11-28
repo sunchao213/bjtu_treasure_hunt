@@ -48,18 +48,32 @@ sealed partial class GameDatabase
         command.Parameters.AddWithValue("$body", WelcomeMailBody);
         command.Parameters.AddWithValue("$reward", WelcomeMailReward);
         command.Parameters.AddWithValue("$created", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-        var inserted = command.ExecuteNonQuery();
-        if (inserted == 1)
-        {
-            command.CommandText = """
-                INSERT INTO campaign_mail_recipients(mail_id, user_id)
-                SELECT $mail, id FROM accounts;
-                """;
-            command.Parameters.Clear();
-            command.Parameters.AddWithValue("$mail", WelcomeMailId);
-            command.ExecuteNonQuery();
-        }
+        command.ExecuteNonQuery();
+        command.Parameters.Clear();
+        command.Parameters.AddWithValue("$mail", WelcomeMailId);
+        command.CommandText = """
+            INSERT OR IGNORE INTO campaign_mail_recipients(mail_id, user_id)
+            SELECT $mail, id FROM accounts;
+            """;
+        command.ExecuteNonQuery();
         transaction.Commit();
+    }
+
+    private void AddWelcomeCampaignRecipient(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        string userId
+    )
+    {
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            INSERT OR IGNORE INTO campaign_mail_recipients(mail_id, user_id)
+            SELECT mail_id, $user FROM campaign_mails WHERE mail_id = $mail;
+            """;
+        command.Parameters.AddWithValue("$mail", WelcomeMailId);
+        command.Parameters.AddWithValue("$user", userId);
+        command.ExecuteNonQuery();
     }
 
     public IReadOnlyList<CampaignMail> GetCampaignMail(string userId)

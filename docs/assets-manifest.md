@@ -20,7 +20,7 @@
 | 消耗交子图标 | public/assets/ui/jiaozi-icon.png | 美术切图 `UI素材/定稿/大厅效果图-v19-分层素材/components/25_消耗交子图标.png`（从 `jiaozi.png` 币面抠出，透明底） | 52×52 为 2 倍图，代码里按 26px 显示；大厅「需消耗」右侧的币已烘进 `lobby-v19-background.png`（26×26，与字心 y=440.5 居中），此文件供 DOM 单独摆币时使用；`jiaozi.png` 自带深灰棋盘格底，不可直接当透明图标用 |
 商店共用 `warehouse/v5` 的稀有度格框、交子徽章和现有物品图标。`public/assets/ui/shop/stone.png` 与 `back.png` 分别裁自背包底图 `warehouse/v4/bg.png` 的砖墙和返回箭头。`action.png` 复用 `warehouse/sort-all.png` 的红色像素边框与底色，按钮文字由页面渲染。
 
-六套时装保存在 `public/assets/characters/skins/`，由 `scripts/extract_skin_sprites.py` 从用户提供的精灵表裁切。每套含预览以及八方向待机、行走、攻击、受伤和倒地。源图缺少的动作方向使用邻近帧或镜像补齐。
+六套时装保存在 `public/assets/characters/skins/`，由 `scripts/extract_skin_sprites.py` 从用户提供的精灵表裁切。每套含商店预览、独立大厅待机像素图，以及八方向待机、行走、攻击、受伤和倒地。源图缺少的动作方向使用邻近帧或镜像补齐。大厅用 `*-lobby.png` 按已穿戴皮肤覆盖中央角色；`scripts/prepare_lobby_skin_background.py` 从大厅背景生成移除静态角色的 `lobby-v19-background-no-player.png`，默认校服继续使用原背景中的角色。
 
 ## 仓库网格规格
 

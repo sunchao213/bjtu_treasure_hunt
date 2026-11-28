@@ -37,6 +37,7 @@ import {
 } from './modules/ui/shop';
 import { bindShopSale } from './modules/ui/shop-sale';
 import { renderMailPanel } from './modules/ui/mail-panel';
+import { renderLobbyAvatar } from './modules/ui/lobby-avatar';
 import { createFriendsPanel } from './modules/ui/friends-panel';
 import { SocialClient } from './modules/social/social-client';
 import { LeaderboardClient } from './modules/social/leaderboard-client';
@@ -318,7 +319,6 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
   settings.before(account);
   element('account-label').textContent = `${user.displayName}（${user.username}）`;
   element('lobby-player-name').textContent = user.displayName;
-  element('lobby-player-avatar').textContent = user.displayName.slice(0, 1);
   element<HTMLInputElement>('network-name').value = user.displayName;
   element<HTMLInputElement>('network-name').readOnly = true;
   element('network-name').title = '联机昵称使用当前登录账号的昵称';
@@ -1748,6 +1748,11 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
       element('result-title').textContent = view.saveError ? '存档未保存' : phaseNames[view.phase];
       const carried = activeInventory.getCarriedItems();
       const archive = save.view();
+      renderLobbyAvatar(
+        element('lobby-canvas'),
+        element<HTMLImageElement>('lobby-player-avatar'),
+        archive.equippedSkinId,
+      );
       // 本局因爆仓转进信箱的件数：只统计这一局补发的邮件，历史上别的局不算进来
       const mailed = view.result
         ? archive.mailbox

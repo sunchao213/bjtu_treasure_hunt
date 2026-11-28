@@ -57,6 +57,7 @@ const passed = [];
 const stamp = Date.now().toString(36);
 const chestsOnly = process.argv.includes('--chests-only');
 const roomsOnly = process.argv.includes('--rooms-only');
+const lobbySkinOnly = process.argv.includes('--lobby-skin-only');
 const immersiveOnly = process.argv.includes('--immersive-only');
 const steleOnly = process.argv.includes('--stele-only');
 const healingOnly = process.argv.includes('--healing-only');
@@ -2419,7 +2420,56 @@ try {
     }
   });
 
-  if (mallOnly) {
+  if (lobbySkinOnly) {
+    const page = await newPage('lobbyskin', { currency: 1376 });
+    assert.equal(
+      await evaluate(page, 'document.querySelector("#mail-unread-badge").textContent'),
+      '1',
+    );
+    await click(page, '[data-lobby-tab="mail"]');
+    await until(page, 'document.querySelector(".campaign-mail-item") !== null');
+    assert.equal(
+      await evaluate(page, 'document.querySelector(".campaign-mail-item .mail-body").textContent'),
+      '亲爱的探险者：\n\n欢迎来到《交大摸金录 · 思源密码》。\n从这一刻起，你已正式获得“思源探秘者”资格。校园里的建筑、碑刻、门牌与角落，都可能藏着未被发现的线索；而你要做的，是循着蛛丝马迹，解开属于交大的“思源密码”。',
+    );
+    await click(page, '[data-campaign-mail-claim="siyuan-explorer-welcome-2026"]');
+    await until(
+      page,
+      'document.querySelector("#lobby-currency").textContent === "2376" && document.querySelector("[data-campaign-mail-claim=siyuan-explorer-welcome-2026]").textContent === "已领取"',
+    );
+    await click(page, '[data-lobby-panel="mail"] .v19-back-button');
+    assert.equal(
+      await evaluate(page, 'document.querySelector("#lobby-canvas").dataset.playerSkin'),
+      'school-uniform',
+    );
+    assert.equal(
+      await evaluate(page, 'document.querySelector("#lobby-player-avatar").hidden'),
+      true,
+    );
+
+    await click(page, '#v19-skin-open');
+    await click(page, '#v19-skin-dialog [data-skin-action="red-trailblazer"]');
+    await until(
+      page,
+      'document.querySelector("#v19-skin-dialog [data-skin-action=red-trailblazer]").textContent === "穿戴"',
+    );
+    await click(page, '#v19-skin-dialog [data-skin-action="red-trailblazer"]');
+    await until(
+      page,
+      'document.querySelector("#lobby-player-avatar").src.includes("red-trailblazer-lobby.png") && !document.querySelector("#lobby-player-avatar").hidden',
+    );
+    await click(page, '#v19-skin-dialog [data-v19-close]');
+    await screenshot(page, 'lobby-equipped-skin');
+    await click(page, '#v19-skin-open');
+    await click(page, '#v19-skin-dialog [data-skin-action="school-uniform"]');
+    await until(
+      page,
+      'document.querySelector("#lobby-canvas").dataset.playerSkin === "school-uniform" && document.querySelector("#lobby-player-avatar").hidden',
+    );
+    pass(
+      'New players receive the welcome mail and reward; the lobby avatar follows the equipped skin',
+    );
+  } else if (mallOnly) {
     const item = (instanceId, itemId) => ({
       instanceId,
       itemId,
@@ -2608,6 +2658,16 @@ try {
     const host = await newPage('host', { currency: 1376 });
     assert.equal(await evaluate(host, 'document.querySelector("#start").disabled'), true);
     assert.equal(await evaluate(host, '!!document.querySelector("#room-panel")'), false);
+    assert.equal(
+      await evaluate(host, 'document.querySelector("#lobby-canvas").dataset.playerSkin'),
+      'school-uniform',
+      'the lobby background initially shows the default uniform',
+    );
+    assert.equal(
+      await evaluate(host, 'document.querySelector("#lobby-player-avatar").hidden'),
+      true,
+      'the default uniform is not redundantly overlaid',
+    );
     await screenshot(host, '01-lobby');
     await click(host, '.v19-shop-bottom');
     await click(host, '[data-shop-category="support"]');
@@ -2652,6 +2712,10 @@ try {
     await until(
       host,
       'document.querySelector("#v19-skin-dialog [data-skin-action=lavender-mage]").textContent === "穿戴"',
+    );
+    await until(
+      host,
+      'document.querySelector("#lobby-player-avatar").src.includes("lavender-mage-preview.png") && !document.querySelector("#lobby-player-avatar").hidden',
     );
     await screenshot(host, '34-wardrobe');
     await click(host, '#v19-skin-dialog [data-v19-close]');

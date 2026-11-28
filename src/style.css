@@ -3590,6 +3590,20 @@ html:not([data-touch='true']) #stage .campus-map-dialog {
   font-family: 'Zpix', 'Microsoft YaHei', sans-serif;
   image-rendering: pixelated;
 }
+.v19-lobby-canvas[data-player-skin]:not([data-player-skin='school-uniform']) {
+  background-image: url('/assets/ui/lobby-v19-background-no-player.png?v=20261128a');
+}
+.v19-player-avatar {
+  position: absolute;
+  z-index: 1;
+  top: 145px;
+  left: 499px;
+  width: 282px;
+  height: 352px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
 .v19-sr-only {
   position: absolute !important;
   width: 1px !important;

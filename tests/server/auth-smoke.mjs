@@ -248,11 +248,15 @@ try {
   assert(cookie);
   if (!externalBase) {
     const newAccountInbox = await campaignMailList(cookie);
-    assert.deepEqual(
-      await newAccountInbox.json(),
-      [],
-      'accounts created after deployment are not added to the campaign recipient snapshot',
+    const messages = await newAccountInbox.json();
+    assert.equal(
+      messages.length,
+      1,
+      'newly registered accounts receive the welcome campaign immediately',
     );
+    assert.equal(messages[0].title, '思源探秘者资格确认');
+    assert.equal(messages[0].rewardCurrency, 1000);
+    assert.equal(messages[0].claimed, false);
   }
   assert.equal((await me(originalCookie)).status, 401, 'login rotates the current session');
   assert.equal((await upgrade(cookie, 'https://untrusted.example')).status, 403);

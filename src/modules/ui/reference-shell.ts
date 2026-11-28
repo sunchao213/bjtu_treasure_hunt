@@ -25,9 +25,9 @@ export function prepViewMarkup(): string {
       <section id="prep-view" class="prep-view" hidden aria-label="行前准备">
         <div class="prep-page v19-prep-page">
           <section class="lobby-panel v19-home-panel is-active" data-lobby-panel="prepare">
-            <div class="v19-lobby-canvas" aria-label="思源密码游戏大厅">
+            <div id="lobby-canvas" class="v19-lobby-canvas" aria-label="思源密码游戏大厅">
               <div class="v19-wallet" id="lobby-wallet" aria-label="当前交子余额"><span id="lobby-currency">0</span></div>
-              <span id="lobby-player-avatar" class="v19-sr-only"></span>
+              <img id="lobby-player-avatar" class="v19-player-avatar" alt="" aria-hidden="true" hidden />
               <span id="lobby-player-name" class="v19-player-name"></span>
 
               <button class="v19-hotspot v19-nav-archive" type="button" data-lobby-tab="profile" aria-label="玩家档案"></button>

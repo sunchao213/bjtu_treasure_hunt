@@ -124,7 +124,11 @@ sealed partial class GameDatabase
     public bool AddAccount(AccountRecord account)
     {
         using var connection = Open();
-        return InsertAccount(connection, null, account, true);
+        using var transaction = connection.BeginTransaction();
+        if (!InsertAccount(connection, transaction, account, true)) return false;
+        AddWelcomeCampaignRecipient(connection, transaction, account.Id);
+        transaction.Commit();
+        return true;
     }
 
     public AccountRecord? FindAccount(string username)

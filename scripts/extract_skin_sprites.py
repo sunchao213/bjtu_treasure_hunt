@@ -16,6 +16,7 @@ NAMES = (
     ("orange-rescuer", "橙焰救援员"),
 )
 STATES = ("idle", "walk", "attack", "hurt", "death")
+LOBBY_IDLE_FRAME = {"red-trailblazer": 1}
 # Sprites are laid out in the game's clockwise order starting at the front.
 COUNTERCLOCKWISE = (0, 7, 6, 5, 4, 3, 2, 1)
 
@@ -206,13 +207,21 @@ def export_sprite(skin_id, views, actions, preview_sprite=None):
     front = preview_sprite or views[0]
     portrait = fitted(front, (128, 160), 150 / front.height)
     portrait.save(OUTPUT / f"{skin_id}-preview.png", optimize=True)
+    lobby_idle = actions["idle"][0][LOBBY_IDLE_FRAME.get(skin_id, 0)]
+    lobby_portrait = fitted(lobby_idle, (128, 160), 148 / lobby_idle.height)
+    lobby_portrait.save(OUTPUT / f"{skin_id}-lobby.png", optimize=True)
     for state in STATES:
         width, height, count = (314, 167, 4) if state == "attack" else (128, 160, 5)
         spritesheet = Image.new("RGBA", (count * width, 8 * height))
         for direction, frames in enumerate(actions[state]):
-            # These source rows have different sprite sizes. Match their usual standing height,
-            # or use an upright pose in the same row to preserve the shorter fallen animation.
-            scale = 148 / (views[direction].height if state == "death" else max(frame.height for frame in frames))
+            # Idle source crops can have different transparent margins. Normalize each idle
+            # frame independently so some skins do not shrink when their front pose is shown.
+            # For other actions, match the row's usual height and retain the pose variation.
+            scale = 148 / (
+                views[direction].height
+                if state == "death"
+                else max(frame.height for frame in frames)
+            )
             if state == "death" and skin_id in ("lavender-mage", "silver-researcher"):
                 scale = 0.74
             if state == "death" and skin_id == "navy-adventurer":
@@ -220,7 +229,8 @@ def export_sprite(skin_id, views, actions, preview_sprite=None):
             for index in range(count):
                 step = round(index * (len(frames) - 1) / (count - 1))
                 bob = (0, 2, 4, 2, 0)[index] if state == "walk" and len(frames) == 1 else 0
-                frame = fitted(frames[step], (width, height), scale, bob)
+                frame_scale = 148 / frames[step].height if state == "idle" else scale
+                frame = fitted(frames[step], (width, height), frame_scale, bob)
                 spritesheet.alpha_composite(frame, (index * width, direction * height))
         spritesheet.save(OUTPUT / f"{skin_id}-{state}.png", optimize=True)
     return portrait
