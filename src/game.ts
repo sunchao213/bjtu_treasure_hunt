@@ -1197,6 +1197,11 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
       if (!dialog.open) return;
       const stage = dialog.querySelector<HTMLElement>('.bp-stage');
       if (!stage) return;
+      if (isTouchLayout()) {
+        const frame = element('app').getBoundingClientRect();
+        dialog.style.left = `${frame.left}px`;
+        dialog.style.top = `${frame.top}px`;
+      }
       // 量弹窗自己的可用区域：innerWidth/visualViewport 会受 DPI 与大厅缩放画框影响，不可靠
       const viewW = dialog.clientWidth || window.innerWidth;
       const viewH = dialog.clientHeight || window.innerHeight;
@@ -1206,6 +1211,8 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
       stage.style.setProperty('--bp-scale', String(scale));
     }
     window.addEventListener('resize', fitBagStage);
+    window.visualViewport?.addEventListener('resize', fitBagStage);
+    window.visualViewport?.addEventListener('scroll', fitBagStage);
     element('v19-loadout-open').onclick = () => {
       const dialog = element<HTMLDialogElement>('v19-loadout-dialog');
       dialog.showModal();
