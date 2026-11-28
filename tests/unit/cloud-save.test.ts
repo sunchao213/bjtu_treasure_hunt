@@ -49,6 +49,9 @@ function endpoint(data: FormalSaveData | null = empty()) {
     })),
     heartbeat: vi.fn(async () => ({ leaseExpiresAt: Date.now() + 90_000 })),
     release: vi.fn(async () => undefined),
+    claimCampaignMail: vi.fn<NonNullable<CloudSaveApi['claimCampaignMail']>>(async () => {
+      throw new Error('campaign mail claim was not configured');
+    }),
   } satisfies CloudSaveApi;
   return api;
 }
@@ -57,6 +60,44 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 describe('cloud progress transactions', () => {
+  it('syncs a campaign currency claim and safely accepts an already-claimed retry', async () => {
+    const api = endpoint();
+    const mail = {
+      mailId: 'welcome',
+      title: '思源探秘者资格确认',
+      body: '欢迎来到交大。',
+      rewardCurrency: 1000,
+      createdAtMs: Date.now(),
+      claimed: true,
+    };
+    api.claimCampaignMail.mockResolvedValueOnce({
+      mail,
+      data: { ...empty(), currency: 1000 },
+      revision: 6,
+      leaseExpiresAt: Date.now() + 90_000,
+      alreadyClaimed: false,
+    });
+    api.claimCampaignMail.mockResolvedValueOnce({
+      mail,
+      data: { ...empty(), currency: 1000 },
+      revision: 6,
+      leaseExpiresAt: Date.now() + 90_000,
+      alreadyClaimed: true,
+    });
+    const save = await CloudSave.connect(storage(), api, { onLost: vi.fn() });
+
+    await expect(save.claimCampaignMail('welcome')).resolves.toMatchObject({
+      mail,
+      alreadyClaimed: false,
+    });
+    expect(save.view().currency).toBe(1000);
+    await expect(save.claimCampaignMail('welcome')).resolves.toMatchObject({
+      alreadyClaimed: true,
+    });
+    expect(save.view().currency).toBe(1000);
+    save.close();
+  });
+
   it('validates reserved starter weapon slots before committing a loadout', async () => {
     const warehouse: FormalSaveData['warehouse'] = Array.from({ length: 3 }, (_, i) => ({
       instanceId: `purchase:bike-${i}`,

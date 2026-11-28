@@ -84,7 +84,12 @@ import { FormalWorldScene as WorldScene } from './scenes/formal-world-scene';
 import { contains } from './modules/world/movement';
 import { activeMap } from './config/play-map';
 import { EventBus } from './shared/events/game-events';
-import type { InventoryClientPort, ItemInstance, RaidControllerPort } from './shared/types/game';
+import type {
+  CampaignMail,
+  InventoryClientPort,
+  ItemInstance,
+  RaidControllerPort,
+} from './shared/types/game';
 import { TouchControls } from './modules/world/touch-controls';
 import { SoundManager } from './modules/ui/sound-manager';
 import { assetUrl } from './app/asset-url';
@@ -575,6 +580,8 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
     let changingSkin = false;
     /** 信箱领取：busy 期间禁用按钮，status 是给玩家看的结果文案 */
     let claimingMail = false;
+    let claimingCampaignMail = false;
+    let campaignMail: CampaignMail[] = [];
     let mailStatus = '';
     let mailSignature = '';
     /** 带入装备的唯一真源：仓库面板和旧「行前准备」勾选列表都读写这一份 instanceId 集合 */
@@ -1796,22 +1803,26 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
       // 信箱：只有爆仓补发邮件，条数少；内容或仓库余量变了才重绘，避免每次 render 都重建列表
       const nextMailSignature = JSON.stringify([
         archive.mailbox,
+        campaignMail,
         archive.warehouse.length,
-        claimingMail,
+        claimingMail || claimingCampaignMail,
         mailStatus,
       ]);
       if (nextMailSignature !== mailSignature) {
         mailSignature = nextMailSignature;
         renderMailPanel(document, {
           mailbox: archive.mailbox,
+          campaignMail,
           warehouseCount: archive.warehouse.length,
-          busy: claimingMail,
+          busy: claimingMail || claimingCampaignMail,
           status: mailStatus,
         });
       }
       const unreadBadge = element('mail-unread-badge');
-      unreadBadge.hidden = archive.mailbox.length === 0;
-      unreadBadge.textContent = String(archive.mailbox.length);
+      const pendingCampaignMail = campaignMail.filter((mail) => !mail.claimed).length;
+      const pendingMailCount = archive.mailbox.length + pendingCampaignMail;
+      unreadBadge.hidden = pendingMailCount === 0;
+      unreadBadge.textContent = String(pendingMailCount);
       element('lobby-currency').textContent = String(archive.currency);
       const warehouseSignature = JSON.stringify([archive.warehouse, archive.currency]);
       const supplies = archive.warehouse.filter(
@@ -2154,6 +2165,37 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-mail-claim]');
       if (!button || button.disabled) return;
       claimMail(button.dataset.mailClaim ?? null);
+    });
+    const claimCampaignMail = (mailId: string): void => {
+      if (claimingCampaignMail || !save?.claimCampaignMail) return;
+      claimingCampaignMail = true;
+      mailStatus = '正在领取邮件奖励…';
+      render();
+      void save
+        .claimCampaignMail(mailId)
+        .then((result) => {
+          campaignMail = campaignMail.map((mail) => (mail.mailId === mailId ? result.mail : mail));
+          mailStatus = result.alreadyClaimed
+            ? '这份奖励此前已领取，交子余额已同步。'
+            : `已领取 ${result.mail.rewardCurrency} 交子。`;
+          notify(mailStatus);
+        })
+        .catch((error: unknown) => {
+          mailStatus =
+            error instanceof Error ? `领取失败：${error.message}` : '领取失败，请稍后重试。';
+          notify(mailStatus);
+        })
+        .finally(() => {
+          claimingCampaignMail = false;
+          render();
+        });
+    };
+    document.querySelector('#lobby-mail-list')?.addEventListener('click', (event) => {
+      const button = (event.target as HTMLElement).closest<HTMLButtonElement>(
+        '[data-campaign-mail-claim]',
+      );
+      if (!button || button.disabled) return;
+      claimCampaignMail(button.dataset.campaignMailClaim ?? '');
     });
     element('prep-view').addEventListener('click', async (event) => {
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-skin-action]');
@@ -2516,6 +2558,11 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
           item: item.itemId,
         })),
       });
+    }
+    try {
+      campaignMail = await save.listCampaignMail();
+    } catch (error) {
+      mailStatus = error instanceof Error ? error.message : '活动邮件暂时无法加载。';
     }
     render();
     let disposed = false;

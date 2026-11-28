@@ -182,4 +182,20 @@ CREATE TABLE IF NOT EXISTS message_reads (
     CHECK(reader_id <> partner_id)
 );
 
-PRAGMA user_version=3;
+-- 全服活动邮件在部署时为当时已有账号建立固定收件人，领取状态由服务端持久化。
+CREATE TABLE IF NOT EXISTS campaign_mails (
+    mail_id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    reward_currency INTEGER NOT NULL CHECK(reward_currency > 0),
+    created_at_ms INTEGER NOT NULL CHECK(created_at_ms >= 0)
+);
+
+CREATE TABLE IF NOT EXISTS campaign_mail_recipients (
+    mail_id TEXT NOT NULL REFERENCES campaign_mails(mail_id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    claimed_at_ms INTEGER CHECK(claimed_at_ms IS NULL OR claimed_at_ms >= 0),
+    PRIMARY KEY(mail_id, user_id)
+);
+
+PRAGMA user_version=4;

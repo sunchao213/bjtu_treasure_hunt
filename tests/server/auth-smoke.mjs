@@ -114,6 +114,19 @@ const cloudPost = (path, body, cookie = '') =>
     },
     body: JSON.stringify(body),
   });
+const campaignMailList = (cookie = '') =>
+  fetch(`${base}/api/campaign-mail`, { headers: { Cookie: cookie } });
+const campaignMailClaim = (mailId, body, cookie = '') =>
+  fetch(`${base}/api/campaign-mail/${encodeURIComponent(mailId)}/claim`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Game-Request': '1',
+      Origin: origin,
+      Cookie: cookie,
+    },
+    body: JSON.stringify(body),
+  });
 const cookieFrom = (response) =>
   response.headers
     .getSetCookie()
@@ -155,6 +168,7 @@ function send(message) {
 
 try {
   let legacyFixture;
+  let legacyCookie = '';
   if (!externalBase) {
     const salt = randomBytes(16);
     legacyFixture = {
@@ -179,6 +193,7 @@ try {
       password: 'legacy-password-123',
     });
     assert.equal(migrated.status, 200, 'legacy account password still works after migration');
+    legacyCookie = cookieFrom(migrated);
     assert.equal(
       (await migrated.json()).user.id,
       legacyFixture.Id,
@@ -189,6 +204,19 @@ try {
       legacyFixture.Id,
       'legacy JSON backup is preserved',
     );
+    if (!externalBase) {
+      const inbox = await campaignMailList(legacyCookie);
+      assert.equal(inbox.status, 200);
+      const messages = await inbox.json();
+      assert.equal(messages.length, 1, 'accounts present at deployment receive the campaign mail');
+      assert.equal(messages[0].title, '思源探秘者资格确认');
+      assert.equal(
+        messages[0].body,
+        '亲爱的探险者：\n\n欢迎来到《交大摸金录 · 思源密码》。\n从这一刻起，你已正式获得“思源探秘者”资格。校园里的建筑、碑刻、门牌与角落，都可能藏着未被发现的线索；而你要做的，是循着蛛丝马迹，解开属于交大的“思源密码”。',
+      );
+      assert.equal(messages[0].rewardCurrency, 1000);
+      assert.equal(messages[0].claimed, false);
+    }
   }
   assert.equal((await me()).status, 401);
   assert.equal((await upgrade()).status, 401);
@@ -218,6 +246,22 @@ try {
   assert.equal(login.status, 200);
   const cookie = cookieFrom(login);
   assert(cookie);
+  if (!externalBase) {
+    const newAccountInbox = await campaignMailList(cookie);
+    assert.deepEqual(
+      await newAccountInbox.json(),
+      [],
+      'accounts created after deployment are not added to the campaign recipient snapshot',
+    );
+  }
+  if (!externalBase) {
+    const newAccountInbox = await campaignMailList(cookie);
+    assert.deepEqual(
+      await newAccountInbox.json(),
+      [],
+      'only accounts present at deployment are recipients',
+    );
+  }
   assert.equal((await me(originalCookie)).status, 401, 'login rotates the current session');
   assert.equal((await upgrade(cookie, 'https://untrusted.example')).status, 403);
   const connection = await upgrade(cookie);
@@ -275,6 +319,37 @@ try {
       value: 75,
     },
   };
+  if (legacyCookie && !externalBase) {
+    const legacyOpened = await cloudPost('/open', { clientId: randomUUID() }, legacyCookie);
+    assert.equal(legacyOpened.status, 200);
+    const legacySnapshot = await legacyOpened.json();
+    const legacyData = { ...cloudData, currency: 125, settledRaidIds: [], lastResult: null };
+    const legacyWrite = {
+      leaseToken: legacySnapshot.leaseToken,
+      revision: legacySnapshot.revision,
+      data: legacyData,
+    };
+    assert.equal((await cloudPost('', legacyWrite, legacyCookie)).status, 200);
+
+    const inboxResponse = await campaignMailList(legacyCookie);
+    const inbox = await inboxResponse.json();
+    const claimRequest = { leaseToken: legacySnapshot.leaseToken, revision: 1 };
+    const claimedResponse = await campaignMailClaim(inbox[0].mailId, claimRequest, legacyCookie);
+    assert.equal(claimedResponse.status, 200);
+    const claimed = await claimedResponse.json();
+    assert.equal(claimed.data.currency, 1125);
+    assert.equal(claimed.revision, 2);
+    assert.equal(claimed.alreadyClaimed, false);
+
+    const retryResponse = await campaignMailClaim(inbox[0].mailId, claimRequest, legacyCookie);
+    assert.equal(retryResponse.status, 200, 'a lost response can be retried safely');
+    const retry = await retryResponse.json();
+    assert.equal(retry.data.currency, 1125, 'retry does not duplicate the currency reward');
+    assert.equal(retry.revision, 2);
+    assert.equal(retry.alreadyClaimed, true);
+    const finalInbox = await campaignMailList(legacyCookie);
+    assert.equal((await finalInbox.json())[0].claimed, true);
+  }
   const write = { leaseToken: initial.leaseToken, revision: 0, data: cloudData };
   assert.equal(
     (await cloudPost('', { ...write, data: { ...cloudData, schemaVersion: '4' } }, cookie)).status,

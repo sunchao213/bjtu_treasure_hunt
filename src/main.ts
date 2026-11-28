@@ -1,8 +1,47 @@
 import './style.css';
 import './auth.css';
 import { AuthClient, startAuthenticated, type AuthSession } from './modules/auth/auth-client';
+import { fitMobileStage, isPortraitTouch, requestLandscape } from './modules/ui/mobile-layout';
 
 const root = document.getElementById('app')!;
+const orientationGate = document.getElementById('orientation-gate')!;
+let pendingRestore: (() => void) | null = null;
+const touchPointer = matchMedia('(pointer: coarse)');
+const syncOrientationGate = (): void => {
+  const viewport = window.visualViewport;
+  const width = viewport?.width ?? innerWidth;
+  const height = viewport?.height ?? innerHeight;
+  const portrait = isPortraitTouch(width, height, touchPointer.matches);
+  const fit = fitMobileStage(width, height);
+  document.documentElement.style.setProperty('--viewport-width', `${width}px`);
+  document.documentElement.style.setProperty('--viewport-height', `${height}px`);
+  document.documentElement.style.setProperty('--mobile-scale', String(fit.scale));
+  document.documentElement.style.setProperty('--view-x', `${fit.left}px`);
+  document.documentElement.style.setProperty('--view-y', `${fit.top}px`);
+  document.documentElement.dataset.touch = String(touchPointer.matches);
+  document.documentElement.dataset.rotated = String(portrait);
+  root.inert = portrait;
+  orientationGate.hidden = !portrait;
+  if (!portrait && pendingRestore) {
+    const restoreWhenLandscape = pendingRestore;
+    pendingRestore = null;
+    restoreWhenLandscape();
+  }
+};
+window.addEventListener('resize', syncOrientationGate);
+window.visualViewport?.addEventListener('resize', syncOrientationGate);
+screen.orientation?.addEventListener('change', syncOrientationGate);
+touchPointer.addEventListener('change', syncOrientationGate);
+syncOrientationGate();
+document.getElementById('orientation-fullscreen')!.addEventListener('click', () => {
+  void requestLandscape();
+});
+if (touchPointer.matches) {
+  document.addEventListener('pointerdown', () => void requestLandscape(), {
+    once: true,
+    capture: true,
+  });
+}
 const client = new AuthClient();
 const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('bjtu-auth');
 let playing = false;
@@ -195,7 +234,8 @@ function restore(): void {
       showLogin(error instanceof Error ? error.message : '无法验证登录状态，请重试。');
     });
 }
-restore();
+if (root.inert) pendingRestore = restore;
+else restore();
 
 if (import.meta.hot)
   import.meta.hot.dispose(() => {

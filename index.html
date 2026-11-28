@@ -10,6 +10,19 @@
   <body>
     <!-- 固定画框：桌面端按 1280×720 设计基准整框等比缩放，不随窗口重排（见 ui/stage.ts）。 -->
     <div id="stage"><div id="app"></div></div>
+    <div
+      id="orientation-gate"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="orientation-title"
+      hidden
+    >
+      <section>
+        <h1 id="orientation-title">请横屏使用</h1>
+        <p>请将手机旋转为横向，再登录并开始游戏。</p>
+        <button id="orientation-fullscreen" type="button">尝试横屏全屏</button>
+      </section>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -1,7 +1,11 @@
-/* Logical landscape dimensions also apply when the browser cannot lock orientation. */
+/* Mobile content stays on the same landscape 16:9 artboard across browsers. */
 :root {
   --game-width: 100vw;
-  --game-height: 100dvh;
+  /* Keep a usable viewport on browsers without dynamic viewport units. */
+  --game-height: 100vh;
+  --viewport-width: 100vw;
+  --viewport-height: 100vh;
+  --mobile-scale: 1;
   --view-x: 0px;
   --view-y: 0px;
   --safe-top: env(safe-area-inset-top, 0px);
@@ -9,32 +13,36 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
 }
+@supports (height: 100dvh) {
+  :root {
+    --game-height: 100dvh;
+  }
+}
 html[data-touch='true'] {
   overflow: hidden;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
-html[data-rotated='true'] {
-  --safe-top: env(safe-area-inset-right, 0px);
-  --safe-right: env(safe-area-inset-bottom, 0px);
-  --safe-bottom: env(safe-area-inset-left, 0px);
-  --safe-left: env(safe-area-inset-top, 0px);
-}
 html[data-touch='true'] #app {
+  box-sizing: border-box;
   position: fixed;
   inset: auto;
   top: var(--view-y);
   left: var(--view-x);
-  width: var(--game-width);
-  height: var(--game-height);
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
-}
-html[data-rotated='true'] #app {
+  width: 1280px;
+  height: 720px;
+  overflow: hidden;
+  overscroll-behavior: none;
+  padding: 0;
   transform-origin: top left;
-  transform: translateX(var(--game-height)) rotate(90deg);
+  transform: scale(var(--mobile-scale));
+}
+html[data-touch='true'] body {
+  width: var(--viewport-width);
+  height: var(--viewport-height);
+  min-height: 0;
+  max-height: var(--viewport-height);
+  overflow: hidden;
 }
 html[data-touch='true'] #app .masthead {
   display: none;
@@ -239,24 +247,23 @@ html[data-touch='true'] #app .touch-actions button.is-prompt {
     box-shadow: 0 0 0 6px rgb(238 213 164 / 0%);
   }
 }
-/* Native modal dialogs live in the top layer, so rotate them separately from #app. */
+/* Native modal dialogs live in the top layer, so scale them with the fixed artboard. */
 html[data-touch='true'] dialog {
+  box-sizing: border-box;
   position: fixed;
   inset: auto;
   top: var(--view-y);
   left: var(--view-x);
   margin: 0;
-  width: var(--game-width);
-  height: var(--game-height);
+  width: 1280px;
+  height: 720px;
   max-width: none;
   max-height: none;
-  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  padding: 0;
   border-radius: 0;
   overflow: hidden;
-}
-html[data-rotated='true'] dialog {
   transform-origin: top left;
-  transform: translateX(var(--game-height)) rotate(90deg);
+  transform: scale(var(--mobile-scale));
 }
 html[data-touch='true'] dialog[open] {
   display: grid;
@@ -374,4 +381,56 @@ html[data-touch='true'] #app[data-bag-open='true'] .map-toast {
 }
 html[data-touch='true'] #app[data-bag-open='true'] .tutorial-card {
   display: none;
+}
+
+/* Keep every mobile screen on the same fixed 16:9 artboard. */
+html[data-touch='true'] #app .prologue {
+  height: 720px;
+  min-height: 0;
+}
+html[data-touch='true'] #app .prologue-stage {
+  width: 1280px;
+  max-width: 100%;
+  max-height: 100%;
+}
+html[data-touch='true'] #app .v19-subpage {
+  box-sizing: border-box;
+  width: 1280px;
+  height: 720px;
+  padding: 24px;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+html[data-touch='true'] #app :is(dialog[open], .v19-loadout-dialog[open]) {
+  max-width: 1280px;
+  max-height: 720px;
+}
+html[data-touch='true']
+  #app
+  :is(
+    .room-lobby-layout,
+    .room-content,
+    .lobby-panel,
+    .shop-skins,
+    .shop-grid,
+    .rules-content,
+    .codex-content,
+    .confirm-body,
+    .campus-map-scroll,
+    .archive-browser,
+    .archive-list,
+    .archive-inspector,
+    .archive-panel-tools,
+    .friends-messages,
+    .friends-invitations,
+    .friends-directory,
+    .leaderboard-content,
+    .inventory-scroll,
+    .raid-inventory,
+    .inventory-details,
+    .wh-scroll,
+    .v19-prepare-dialog
+  ) {
+  overflow: hidden;
+  overscroll-behavior: none;
 }

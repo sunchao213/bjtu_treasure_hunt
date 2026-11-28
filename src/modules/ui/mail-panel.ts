@@ -12,7 +12,7 @@
  * 领取动作走存档层 `SavePort.claimMail(mailId | null)`，与界面无关。
  */
 import { ITEM_DEFINITIONS, WAREHOUSE_CAPACITY } from '../../config/game-config';
-import type { MailItem } from '../../shared/types/game';
+import type { CampaignMail, MailItem } from '../../shared/types/game';
 import { warehouseItemIconAssetPath } from './warehouse-items';
 
 const pad = (value: number): string => String(value).padStart(2, '0');
@@ -111,15 +111,57 @@ function renderMail(mail: MailItem, warehouseCount: number): HTMLElement {
   button.className = 'mail-claim';
   button.dataset.mailClaim = mail.mailId;
   button.disabled = room === 0;
-  button.textContent = room === 0 ? '仓库已满' : `领取 ${Math.min(room, mail.attachments.length)} 件`;
+  button.textContent =
+    room === 0 ? '仓库已满' : `领取 ${Math.min(room, mail.attachments.length)} 件`;
   footer.append(hint, button);
 
   item.append(head, body, chips, footer);
   return item;
 }
 
+function renderCampaignMail(mail: CampaignMail, busy: boolean): HTMLElement {
+  const item = document.createElement('li');
+  item.className = 'mail-item campaign-mail-item';
+  item.dataset.campaignMailId = mail.mailId;
+
+  const head = document.createElement('div');
+  head.className = 'mail-head';
+  const title = document.createElement('b');
+  title.className = 'mail-title';
+  title.textContent = mail.title;
+  const time = document.createElement('span');
+  time.className = 'mail-time';
+  time.textContent = formatTime(mail.createdAtMs);
+  head.append(title, time);
+
+  const body = document.createElement('p');
+  body.className = 'mail-body';
+  body.textContent = mail.body;
+
+  const reward = document.createElement('p');
+  reward.className = 'mail-reward';
+  reward.textContent = `奖励：${mail.rewardCurrency} 交子`;
+
+  const footer = document.createElement('div');
+  footer.className = 'mail-footer';
+  const hint = document.createElement('span');
+  hint.className = 'mail-hint';
+  hint.textContent = mail.claimed ? '该账号已领取此奖励' : '领取后交子将存入账号';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'mail-claim';
+  button.dataset.campaignMailClaim = mail.mailId;
+  button.disabled = busy || mail.claimed;
+  button.textContent = mail.claimed ? '已领取' : `领取 ${mail.rewardCurrency} 交子`;
+  footer.append(hint, button);
+
+  item.append(head, body, reward, footer);
+  return item;
+}
+
 export interface MailPanelInput {
   readonly mailbox: readonly MailItem[];
+  readonly campaignMail?: readonly CampaignMail[];
   readonly warehouseCount: number;
   /** 上一次操作的结果文案（领取失败/部分领取时给玩家一个交代） */
   readonly status?: string;
@@ -135,15 +177,24 @@ export function renderMailPanel(root: ParentNode, input: MailPanelInput): void {
   const status = root.querySelector<HTMLElement>('#lobby-mail-status');
   if (!list || !empty || !meta || !claimAll || !status) return;
 
-  const count = input.mailbox.length;
+  const campaignMail = input.campaignMail ?? [];
+  const count = input.mailbox.length + campaignMail.length;
+  const rewardCount = campaignMail.filter((mail) => !mail.claimed).length;
   const total = input.mailbox.reduce((sum, mail) => sum + mail.attachments.length, 0);
-  meta.textContent = count === 0 ? '0 封未读' : `${count} 封未读 · ${total} 件待领`;
-  list.replaceChildren(...input.mailbox.map((mail) => renderMail(mail, input.warehouseCount)));
+  meta.textContent =
+    count === 0
+      ? '0 封邮件'
+      : `${count} 封邮件${total > 0 ? ` · ${total} 件物资` : ''}${rewardCount > 0 ? ` · ${rewardCount} 项奖励待领` : ''}`;
+  list.replaceChildren(
+    ...campaignMail.map((mail) => renderCampaignMail(mail, input.busy ?? false)),
+    ...input.mailbox.map((mail) => renderMail(mail, input.warehouseCount)),
+  );
   list.hidden = count === 0;
   empty.hidden = count > 0;
 
-  claimAll.disabled = count === 0 || input.busy || input.warehouseCount >= WAREHOUSE_CAPACITY;
-  claimAll.textContent = input.busy ? '正在领取…' : '全部领取';
+  claimAll.disabled =
+    input.mailbox.length === 0 || input.busy || input.warehouseCount >= WAREHOUSE_CAPACITY;
+  claimAll.textContent = input.busy ? '正在领取…' : '领取全部物资';
   status.textContent = input.status ?? '';
   status.dataset.state = input.status ? 'info' : '';
 }

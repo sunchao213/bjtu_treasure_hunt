@@ -32,7 +32,7 @@ $env:Auth__DataDirectory = 'E:\BJTU-data'
 | `friend_messages`  | 私聊消息（messageId、正文、时间、会话游标）    | messageId 唯一；id 自增作游标       |
 | `friend_reads`     | 每个会话的已读游标                             | (pairKey, user) 主键；游标只增不减  |
 
-表定义在 `server/Database/schema.sql`，当前 `user_version=3`，包含好友、私聊和排行榜。账号快照使用游戏存档 schema 4，包含仓库、邮箱、交子、时装、图鉴、章节、进行中的探索、已结算局 ID 和最近结算。存档模块兼容带邮箱的 main 旧档和带时装的 map 旧档，读取时补齐缺失字段。数据库启用 WAL 和外键，以事务、参数化 SQL、账号会话、版本比较和租约保护写入。同一保存请求丢失响应后重试不会重复递增版本。
+表定义在 `server/Database/schema.sql`，当前 `user_version=4`，包含好友、私聊、排行榜和全服活动邮件。活动邮件为部署时已有账号建立收件人记录，领取状态与云存档交子更新在同一 SQLite 事务中提交。账号快照使用游戏存档 schema 4，包含仓库、邮箱、交子、时装、图鉴、章节、进行中的探索、已结算局 ID 和最近结算。存档模块兼容带邮箱的 main 旧档和带时装的 map 旧档，读取时补齐缺失字段。数据库启用 WAL 和外键，以事务、参数化 SQL、账号会话、版本比较和租约保护写入。同一保存请求丢失响应后重试不会重复递增版本。
 
 `accounts.json` 首次迁移保留原账号 ID、盐与密码哈希，原文件不删除。同目录有无效记录或冲突时整批迁移回滚，服务停止启动，需检查原数据后重试。不要删除迁移标记来强制重导入。
 
@@ -40,7 +40,7 @@ $env:Auth__DataDirectory = 'E:\BJTU-data'
 
 ## 排行榜数据（R16）
 
-当前数据库 schema 为 `user_version=3`，新增 `raid_results`、`leaderboard_snapshots` 和 `leaderboard_snapshot_entries`。每局成绩由服务端在新结算云存档事务中追加一次，快照保存 24 小时，旧库启动时幂等建表。详细窗口、排序、分页与客户端成绩可信度边界见[排行榜说明](leaderboards.md)。
+排行榜功能从数据库 `user_version=3` 开始，包含 `raid_results`、`leaderboard_snapshots` 和 `leaderboard_snapshot_entries`。每局成绩由服务端在新结算云存档事务中追加一次，快照保存 24 小时。当前数据库为 `user_version=4`，另含活动邮件与每账号领取记录。旧库启动时幂等建表。详细窗口、排序、分页与客户端成绩可信度边界见[排行榜说明](leaderboards.md)。
 
 ## 备份与恢复
 
