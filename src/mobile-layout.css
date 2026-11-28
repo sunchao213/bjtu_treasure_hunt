@@ -411,8 +411,6 @@ html[data-touch='true']
     .room-lobby-layout,
     .room-content,
     .lobby-panel,
-    .shop-skins,
-    .shop-grid,
     .rules-content,
     .codex-content,
     .confirm-body,
@@ -428,9 +426,11 @@ html[data-touch='true']
     .inventory-scroll,
     .raid-inventory,
     .inventory-details,
-    .wh-scroll,
     .v19-prepare-dialog
   ) {
   overflow: hidden;
   overscroll-behavior: none;
+}
+html[data-touch='true'] #app :is(.shop-skins, .shop-grid, .wh-scroll) {
+  overscroll-behavior: contain;
 }

@@ -1200,7 +1200,9 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
       // 量弹窗自己的可用区域：innerWidth/visualViewport 会受 DPI 与大厅缩放画框影响，不可靠
       const viewW = dialog.clientWidth || window.innerWidth;
       const viewH = dialog.clientHeight || window.innerHeight;
-      const scale = Math.min(viewW / 1672, viewH / 941);
+      const mobileScale = Number(document.documentElement.style.getPropertyValue('--mobile-scale'));
+      const inset = isTouchLayout() ? 48 / (mobileScale || 1) : 0;
+      const scale = Math.min((viewW - inset) / 1672, (viewH - inset) / 941);
       stage.style.setProperty('--bp-scale', String(scale));
     }
     window.addEventListener('resize', fitBagStage);
