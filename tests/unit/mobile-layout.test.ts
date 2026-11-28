@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
   fitMobileStage,
+  isTouchDevice,
   isPortraitTouch,
   landscapeSize,
   localTouchDelta,
 } from '../../src/modules/ui/mobile-layout';
 
 describe('mobile landscape coordinates', () => {
+  it('detects touch hardware and mobile WebViews with fine or missing pointer data', () => {
+    expect(isTouchDevice(true, 0, 'Desktop')).toBe(true);
+    expect(isTouchDevice(false, 5, 'Desktop')).toBe(true);
+    expect(isTouchDevice(false, 0, 'Mozilla/5.0 (iPhone) AppleWebKit')).toBe(true);
+    expect(isTouchDevice(false, 0, 'Mozilla/5.0 (X11; Linux x86_64)')).toBe(false);
+  });
   it('preserves physical viewport dimensions and marks portrait phones as blocked', () => {
     expect(isPortraitTouch(390, 844, true)).toBe(true);
     expect(isPortraitTouch(390, 844, false)).toBe(false);

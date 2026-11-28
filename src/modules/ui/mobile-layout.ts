@@ -1,6 +1,14 @@
-/** Use the primary input device, not desktop window width, to enable touch UI. */
+export function isTouchDevice(pointerCoarse: boolean, maxTouchPoints: number, userAgent: string) {
+  return pointerCoarse || maxTouchPoints > 0 || /android|iphone|ipad|ipod|mobile/i.test(userAgent);
+}
+
+/** Prefer touch hardware and mobile browser signals over viewport width. */
 export const isTouchLayout = (): boolean =>
-  matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+  isTouchDevice(
+    matchMedia('(pointer: coarse)').matches,
+    navigator.maxTouchPoints,
+    navigator.userAgent,
+  );
 export const isPortraitTouch = (width: number, height: number, touch: boolean): boolean =>
   touch && height > width;
 
@@ -54,7 +62,7 @@ export function bindMobileLayout(app: HTMLElement, onChange: () => void): () => 
     const viewport = window.visualViewport;
     const width = viewport?.width ?? innerWidth;
     const height = viewport?.height ?? innerHeight;
-    const touch = query.matches || navigator.maxTouchPoints > 0;
+    const touch = isTouchDevice(query.matches, navigator.maxTouchPoints, navigator.userAgent);
     const size = landscapeSize(width, height, touch);
     const insets = touch ? readSafeAreaInsets() : undefined;
     const signature = `${width}:${height}:${touch}:${viewport?.offsetTop}:${viewport?.offsetLeft}:${JSON.stringify(insets)}`;
