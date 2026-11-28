@@ -1,7 +1,13 @@
 import './style.css';
 import './auth.css';
 import { AuthClient, startAuthenticated, type AuthSession } from './modules/auth/auth-client';
-import { fitMobileStage, isPortraitTouch, requestLandscape } from './modules/ui/mobile-layout';
+import {
+  fitMobileStage,
+  isPortraitTouch,
+  isTouchLayout,
+  readSafeAreaInsets,
+  requestLandscape,
+} from './modules/ui/mobile-layout';
 
 const root = document.getElementById('app')!;
 const orientationGate = document.getElementById('orientation-gate')!;
@@ -11,14 +17,21 @@ const syncOrientationGate = (): void => {
   const viewport = window.visualViewport;
   const width = viewport?.width ?? innerWidth;
   const height = viewport?.height ?? innerHeight;
-  const portrait = isPortraitTouch(width, height, touchPointer.matches);
-  const fit = fitMobileStage(width, height);
+  const touch = isTouchLayout();
+  const portrait = isPortraitTouch(width, height, touch);
+  const fit = fitMobileStage(width, height, touch ? readSafeAreaInsets() : undefined);
   document.documentElement.style.setProperty('--viewport-width', `${width}px`);
   document.documentElement.style.setProperty('--viewport-height', `${height}px`);
   document.documentElement.style.setProperty('--mobile-scale', String(fit.scale));
-  document.documentElement.style.setProperty('--view-x', `${fit.left}px`);
-  document.documentElement.style.setProperty('--view-y', `${fit.top}px`);
-  document.documentElement.dataset.touch = String(touchPointer.matches);
+  document.documentElement.style.setProperty(
+    '--view-x',
+    `${(viewport?.offsetLeft ?? 0) + fit.left}px`,
+  );
+  document.documentElement.style.setProperty(
+    '--view-y',
+    `${(viewport?.offsetTop ?? 0) + fit.top}px`,
+  );
+  document.documentElement.dataset.touch = String(touch);
   document.documentElement.dataset.rotated = String(portrait);
   root.inert = portrait;
   orientationGate.hidden = !portrait;
@@ -36,7 +49,7 @@ syncOrientationGate();
 document.getElementById('orientation-fullscreen')!.addEventListener('click', () => {
   void requestLandscape();
 });
-if (touchPointer.matches) {
+if (isTouchLayout()) {
   document.addEventListener('pointerdown', () => void requestLandscape(), {
     once: true,
     capture: true,
