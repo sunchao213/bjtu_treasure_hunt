@@ -1194,30 +1194,44 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
     function fitBagStage(): void {
       const dialog = element<HTMLDialogElement>('v19-loadout-dialog');
       // 没打开时 dialog 是 display:none，量出来是 0，不必算
-      if (!dialog.open) return;
       const stage = dialog.querySelector<HTMLElement>('.bp-stage');
-      if (!stage) return;
+      if (!stage || (!dialog.open && !isTouchLayout())) return;
       if (isTouchLayout()) {
         const frame = element('app').getBoundingClientRect();
         dialog.style.left = `${frame.left}px`;
         dialog.style.top = `${frame.top}px`;
+        const scale =
+          Number(document.documentElement.style.getPropertyValue('--mobile-scale')) || 1;
+        const inset = 24 / scale;
+        const width = 1280;
+        const height = 720;
+        const stageScale = Math.min((width - inset * 2) / 1672, (height - inset * 2) / 941);
+        stage.style.position = 'absolute';
+        stage.style.left = `${(width - 1672 * stageScale) / 2}px`;
+        stage.style.top = `${(height - 941 * stageScale) / 2}px`;
+        stage.style.transformOrigin = 'top left';
+        stage.style.setProperty('--bp-scale', String(stageScale));
+        return;
       }
+      if (!dialog.open) return;
       // 量弹窗自己的可用区域：innerWidth/visualViewport 会受 DPI 与大厅缩放画框影响，不可靠
       const viewW = dialog.clientWidth || window.innerWidth;
       const viewH = dialog.clientHeight || window.innerHeight;
-      const mobileScale = Number(document.documentElement.style.getPropertyValue('--mobile-scale'));
-      const inset = isTouchLayout() ? 48 / (mobileScale || 1) : 0;
-      const scale = Math.min((viewW - inset) / 1672, (viewH - inset) / 941);
-      stage.style.setProperty('--bp-scale', String(scale));
+      const stageScale = Math.min(viewW / 1672, viewH / 941);
+      stage.style.removeProperty('position');
+      stage.style.removeProperty('left');
+      stage.style.removeProperty('top');
+      stage.style.removeProperty('transform-origin');
+      stage.style.setProperty('--bp-scale', String(stageScale));
     }
     window.addEventListener('resize', fitBagStage);
     window.visualViewport?.addEventListener('resize', fitBagStage);
     window.visualViewport?.addEventListener('scroll', fitBagStage);
     element('v19-loadout-open').onclick = () => {
       const dialog = element<HTMLDialogElement>('v19-loadout-dialog');
+      fitBagStage();
       dialog.showModal();
-      // 打开后才有尺寸，等一帧再量
-      requestAnimationFrame(fitBagStage);
+      fitBagStage();
     };
     element('v19-loadout-close').onclick = () =>
       element<HTMLDialogElement>('v19-loadout-dialog').close();
