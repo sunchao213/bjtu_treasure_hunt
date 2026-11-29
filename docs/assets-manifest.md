@@ -108,3 +108,28 @@
 - 围栏尺寸调整（2026-11-29，CHG-61）：网面高度降为2.6渲染单位、立柱2.7；入口及敞开门扇缩至60逻辑单位。源blend、GLB、布局、碰撞及围栏渲染同步重建，沿用原网眼贴图和照片来源；统计不变，无新增素材。
 
 - 正式接入（2026-11-29，CHG-63）：大厅解锁后的正式单人/联机场景复用同一个 east-campus.glb、布局和既有贴图，不新增美术素材。src/config/formal-east-campus.json 由 scripts/build-formal-east-campus.mjs 从现有布局派生，作为客户端与服务端共享玩法几何；模型、碰撞和玩法配置需一起更新。
+- 静音斗篷局内特效（2026-11-29）：用户提供并明确授权 `silent_cloak_sprite_sheet_1024.png`。原图原样归档于 `assets-source/item-effects/silent-cloak-source.png`；运行版 `public/assets/effects/silent-cloak.png` 为 1024×1024 RGBA、4×4 共16帧，340,180字节，由 `scripts/prepare_silent_cloak_effects.py` 清理极低透明度噪点并统一透明末帧，可确定性再生成。正式 Three.js 使用成功后显示出现、循环烟雾与到期消散，只作用于本地当前玩家的表现；未使用第三方或生成素材，未改玩法、存档和网络协议。
+
+## 星光罗盘授权素材（2026-11-29）
+
+- 来源与授权：用户在本次会话上传两张 PNG，并明确表示“图片已授权”。原图保留于 `assets-source/item-effects/starlight-compass-source.png`（1024×1024 RGBA、4×4）和 `starlight-compass-markers-source.png`（512×256 RGBA、左右两个单元），与下载原件的 SHA-256 一致。
+- 可复现处理：`scripts/prepare_compass_effects.py` 使用 Pillow 清理近透明噪点，保留深色画面及原始单元锚点，并将双指针拆为两张 256×256 图片。
+- 运行时资源：`public/assets/effects/starlight-compass.png`、`compass-quest-direction.png`、`compass-extraction-direction.png`。金色用于主线证据、紫色用于撤离；仅表现层消费实际目标与现有 30 秒计时，无第三方网络素材或新玩法数值。
+
+## 电瓶车头盔授权素材（2026-11-29）
+
+- 用户在当前会话提供 `e_scooter_helmet_shield_sprite_sheet.png`，明确表示“图片已授权”。原图逐字节归档：`assets-source/item-effects/electric-bike-helmet-source.png`。
+- 可复现处理：`scripts/prepare_helmet_effects.py`；运行图为 `public/assets/effects/shield-electric-bike-helmet.png`，1024×1024 RGBA、4×4 共 16 帧、24,825 字节。保留全帧坐标、透明中心及淡出末帧，只清理近透明噪点与全透明 RGB。原图 SHA-256 与下载原件相同，重复执行产出字节相同。
+- 用于正式 Three.js 当前玩家电瓶车头盔成功使用后的护盾展开、循环和消散。没有新增第三方或生成素材；未修改护盾数值、存档或网络协议。
+
+## 随身急救包授权素材（2026-11-29）
+
+- 用户在当前会话提供 `medkit_heal_spritesheet_1024.png` 并明确表示“图片已授权”。原图逐字节保留为 `assets-source/item-effects/portable-medkit-source.png`，SHA-256 与下载原件一致。
+- `scripts/prepare_medkit_effects.py` 可确定性生成 `public/assets/effects/healing-portable-medkit.png`（1024×1024 RGBA、4×4 共 16 帧、378,262 字节）。保留统一帧坐标、暗色描边和末尾粒子，仅清理近透明噪点与全透明像素 RGB；没有黑底抠图、逐帧居中或清空末帧。
+- 用于正式 Three.js 当前玩家急救包成功治疗后的头顶一次性开包、治疗光效和消散动画，复用既有恢复道具渲染器；未引入第三方或生成素材，未修改治疗数值、存档或网络协议。
+
+## 反光滤片授权素材（2026-11-29）
+
+- 用户在当前会话提供 `reflective_filter_sprite_sheet_1024.png` 并明确表示“图片已授权”。原图逐字节保留为 `assets-source/item-effects/reflective-filter-source.png`，SHA-256 与下载原件一致。
+- `scripts/prepare_reflective_filter_effects.py` 可确定性生成 `public/assets/effects/reflective-filter-use.png`（1024×1024 RGBA、4×4 共 16 帧、866,783 字节）。仅清理 alpha ≤ 2 的噪点和全透明 RGB；保留固定帧坐标、暗色描边及末帧最高 alpha 11 的微弱淡出，没有黑底抠图、逐帧居中或清空末帧。
+- 用于正式 Three.js 当前玩家反光滤片成功使用后的头顶一次性 1.6 秒闪耀和消散动画。动画结束不影响原有本局照射范围加成；没有引入第三方或生成素材，未修改玩法、存档或网络协议。

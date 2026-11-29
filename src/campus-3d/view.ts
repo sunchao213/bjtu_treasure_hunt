@@ -15,8 +15,12 @@ import { BandageHealingView } from './bandage-healing-view';
 import {
   BANDAGE_HEALING_EFFECT,
   COFFEE_HEALING_EFFECT,
+  MEDKIT_HEALING_EFFECT,
+  REFLECTIVE_FILTER_EFFECT,
+  COMPASS_EFFECT,
   DETECTOR_EFFECT,
   QUICK_NOTE_EFFECT,
+  SILENT_CLOAK_EFFECT,
   UTILITY_ITEM_EFFECTS,
 } from '../config/item-effects';
 import { RulerEffectView } from './ruler-effect-view';
@@ -24,7 +28,10 @@ import { BROOM_EFFECT, RULER_EFFECT } from '../config/weapon-effects';
 import { BroomEffectView } from './broom-effect-view';
 import { QuickNoteEffectView } from './quick-note-effect-view';
 import { DetectorEffectView } from './detector-effect-view';
+import { CompassEffectView } from './compass-effect-view';
+import { SilentCloakEffectView } from './silent-cloak-effect-view';
 import { UtilityItemEffectsView } from './utility-item-effects-view';
+import { HelmetShieldEffectView } from './helmet-shield-effect-view';
 import type { StoryTrigger } from '../modules/world/story-triggers';
 import type { RoomCameraSnapshot } from '../modules/network/network-protocol';
 
@@ -132,11 +139,16 @@ export class CampusView implements WorldView {
   private treeView?: CampusTreeView;
   private bandageHealing?: BandageHealingView;
   private coffeeHealing?: BandageHealingView;
+  private medkitHealing?: BandageHealingView;
+  private reflectiveFilterEffect?: BandageHealingView;
+  private compassEffect?: CompassEffectView;
   private detectorEffect?: DetectorEffectView;
   private quickNoteEffect?: QuickNoteEffectView;
   private rulerEffect?: RulerEffectView;
   private broomEffect?: BroomEffectView;
+  private silentCloakEffect?: SilentCloakEffectView;
   private utilityEffects?: UtilityItemEffectsView;
+  private helmetShieldEffect?: HelmetShieldEffectView;
   private readonly treePlayerProbe = new THREE.Vector3();
   private readonly treeLandmarkProbes: THREE.Vector3[];
 
@@ -426,6 +438,16 @@ export class CampusView implements WorldView {
       await load(COFFEE_HEALING_EFFECT.asset),
       COFFEE_HEALING_EFFECT,
     );
+    this.medkitHealing = new BandageHealingView(
+      this.scene,
+      await load(MEDKIT_HEALING_EFFECT.asset),
+      MEDKIT_HEALING_EFFECT,
+    );
+    this.reflectiveFilterEffect = new BandageHealingView(
+      this.scene,
+      await load(REFLECTIVE_FILTER_EFFECT.asset),
+      REFLECTIVE_FILTER_EFFECT,
+    );
     const [bike, shieldAura, jacket, skates] = await Promise.all([
       load(UTILITY_ITEM_EFFECTS['yellow-bike'].asset),
       load(UTILITY_ITEM_EFFECTS['thick-down-jacket'].auraAsset),
@@ -433,6 +455,21 @@ export class CampusView implements WorldView {
       load(UTILITY_ITEM_EFFECTS['roller-skates'].asset),
     ]);
     this.utilityEffects = new UtilityItemEffectsView(this.scene, bike, shieldAura, jacket, skates);
+    this.helmetShieldEffect = new HelmetShieldEffectView(
+      this.scene,
+      await load(UTILITY_ITEM_EFFECTS['electric-bike-helmet'].asset),
+    );
+    const [compassActivation, compassQuest, compassExtraction] = await Promise.all([
+      load(COMPASS_EFFECT.asset),
+      load(COMPASS_EFFECT.questAsset),
+      load(COMPASS_EFFECT.extractionAsset),
+    ]);
+    this.compassEffect = new CompassEffectView(
+      this.scene,
+      compassActivation,
+      compassQuest,
+      compassExtraction,
+    );
     const [detectorActivation, detectorMarker] = await Promise.all([
       load(DETECTOR_EFFECT.asset),
       load(DETECTOR_EFFECT.markerAsset),
@@ -449,6 +486,10 @@ export class CampusView implements WorldView {
     ]);
     this.rulerEffect = new RulerEffectView(this.scene, rulerSlash, rulerSparks);
     this.broomEffect = new BroomEffectView(this.scene, await load(BROOM_EFFECT.asset));
+    this.silentCloakEffect = new SilentCloakEffectView(
+      this.scene,
+      await load(SILENT_CLOAK_EFFECT.asset),
+    );
     await this.enemyView?.init();
     await Promise.all(
       (Object.keys(CHEST_TIERS) as ChestTier[]).map(async (tier) => {
@@ -660,10 +701,19 @@ export class CampusView implements WorldView {
     this.player.position.set(p.x, 0.03, p.z);
     this.bandageHealing?.update(frame.bandageHealingElapsedMs, frame.position);
     this.coffeeHealing?.update(frame.coffeeHealingElapsedMs, frame.position);
+    this.medkitHealing?.update(frame.medkitHealingElapsedMs, frame.position);
+    this.reflectiveFilterEffect?.update(frame.reflectiveFilterElapsedMs, frame.position);
+    this.compassEffect?.update(frame.compassEffect, frame.position, camera);
     this.detectorEffect?.update(frame.detectorEffect, frame.position, camera);
     this.quickNoteEffect?.update(frame.quickNoteEffect, frame.position, camera);
     this.rulerEffect?.update(frame.rulerEffect, camera, frame.position);
     this.broomEffect?.update(frame.broomEffect, camera);
+    this.silentCloakEffect?.update(frame.silentCloakEffect, frame.position, camera);
+    this.helmetShieldEffect?.update(
+      frame.utilityEffects?.find((effect) => effect.itemId === 'electric-bike-helmet'),
+      frame.position,
+      camera,
+    );
     this.utilityEffects?.update(
       frame.utilityEffects ?? [],
       frame.position,

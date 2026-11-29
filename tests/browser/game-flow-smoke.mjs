@@ -68,9 +68,14 @@ const hotbarOnly = process.argv.includes('--hotbar-only');
 const durabilityOnly = process.argv.includes('--durability-only');
 const utilityEffectsOnly = process.argv.includes('--utility-effects-only');
 const detectorOnly = process.argv.includes('--detector-only');
+const compassOnly = process.argv.includes('--compass-only');
 const quickNoteOnly = process.argv.includes('--quick-note-only');
 const rulerOnly = process.argv.includes('--ruler-only');
 const broomOnly = process.argv.includes('--broom-only');
+const silentCloakOnly = process.argv.includes('--silent-cloak-only');
+const helmetOnly = process.argv.includes('--helmet-only');
+const medkitOnly = process.argv.includes('--medkit-only');
+const reflectiveFilterOnly = process.argv.includes('--reflective-filter-only');
 const catOnly = process.argv.includes('--cat-only');
 const spawningOnly = process.argv.includes('--spawning-only');
 const mallOnly = process.argv.includes('--mall-only');
@@ -364,6 +369,7 @@ async function newPage(
   name,
   {
     mobile = false,
+    touchLandscape = false,
     failAsset = false,
     legacyCache = false,
     currency = 0,
@@ -482,6 +488,27 @@ async function newPage(
     'rules do not obstruct entry',
   );
   await click(page, '#prologue-skip');
+  if (touchLandscape) {
+    await command(
+      'Network.setUserAgentOverride',
+      {
+        userAgent:
+          'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+        platform: 'Linux armv8l',
+      },
+      sessionId,
+    );
+    await command(
+      'Emulation.setDeviceMetricsOverride',
+      {
+        width: 844,
+        height: 390,
+        deviceScaleFactor: 1,
+        mobile: true,
+      },
+      sessionId,
+    );
+  }
   return page;
 }
 async function primeLegacySpriteCache(page) {
@@ -1356,6 +1383,667 @@ async function verifyHealingFlow(itemId = 'bandage') {
   }
 }
 
+async function verifyReflectiveFilterFlow() {
+  for (const mobile of [false, true]) {
+    const label = mobile ? 'mobile' : 'desktop';
+    const page = await newPage(mobile ? 'filtermob' : 'filterpc', {
+      mobile,
+      touchLandscape: mobile,
+    });
+    await consent(page);
+    await click(page, '#start');
+    await until(page, 'document.querySelector("#app").dataset.phase === "active"');
+    await until(
+      page,
+      '!document.querySelector(".explore-loader") || document.querySelector(".explore-loader").hidden',
+    );
+    await click(page, '#tutorial-skip');
+    await attachScene(page);
+    await command(
+      'Emulation.setDeviceMetricsOverride',
+      {
+        width: mobile ? 844 : 1280,
+        height: mobile ? 390 : 720,
+        deviceScaleFactor: 1,
+        mobile,
+      },
+      page.id,
+    );
+    await evaluate(
+      page,
+      `(() => {
+      testScene.combat.enemies=[]; testScene.combat.updateSpawns=()=>[];
+      globalThis.filterClock=Date.now(); testScene.clock=()=>filterClock;
+      testScene.services.controller.clock=()=>filterClock;
+      for(const id of ['filter-a','filter-b']) testScene.services.inventory.addLoot({
+        instanceId:id,itemId:'reflective-filter',origin:{kind:'raid-loot',obtainedInRaidId:testScene.services.controller.getView().raidId}});
+    })()`,
+    );
+    const count = () =>
+      evaluate(
+        page,
+        "testScene.services.inventory.getCarriedItems().filter(i=>i.itemId==='reflective-filter').length",
+      );
+    const use = async () => {
+      await click(page, '#inventory [data-item-id="reflective-filter"] button');
+      await evaluate(
+        page,
+        `(() => {if(!document.querySelector('#inventory-panel').hidden) document.querySelector('#toggle-inventory').click();})()`,
+      );
+    };
+    const reveals = () =>
+      evaluate(page, 'testScene.lighting.flashlightReveals({x:450,y:100},{x:100,y:100},0,[])');
+    assert.equal(await evaluate(page, 'testScene.lighting.flashlightRange()'), 310);
+    assert.equal(await reveals(), false);
+    assert.equal(await evaluate(page, 'testScene.frame().reflectiveFilterElapsedMs'), undefined);
+    assert.equal(
+      await evaluate(page, 'testScene.view.reflectiveFilterEffect.sprite.visible'),
+      false,
+    );
+    await use();
+    assert.equal(await count(), 1);
+    assert.equal(await evaluate(page, 'testScene.lighting.flashlightRange()'), 372);
+    assert.equal(await reveals(), true);
+    await evaluate(page, 'filterClock+=100');
+    await until(
+      page,
+      'testScene.view.reflectiveFilterEffect.sprite.visible && testScene.view.reflectiveFilterEffect.sprite.material.map.offset.x===.25 && testScene.view.reflectiveFilterEffect.sprite.material.map.offset.y===.75',
+    );
+    await screenshot(page, `reflective-filter-${label}-appearance`);
+    await evaluate(page, 'filterClock+=400');
+    await until(
+      page,
+      'testScene.view.reflectiveFilterEffect.sprite.material.map.offset.x===.25 && testScene.view.reflectiveFilterEffect.sprite.material.map.offset.y===.5',
+    );
+    const image = await evaluate(
+      page,
+      `(() => {
+      const s=testScene.view.reflectiveFilterEffect.sprite,im=s.material.map.image;
+      const c=document.createElement('canvas');c.width=c.height=1024;const ctx=c.getContext('2d');ctx.drawImage(im,0,0);
+      return {size:[im.naturalWidth,im.naturalHeight],corner:ctx.getImageData(0,0,1,1).data[3],
+        depthTest:s.material.depthTest,depthWrite:s.material.depthWrite,headClearance:s.position.y-s.scale.y/2,
+        repeat:s.material.map.repeat.toArray(),medkit:testScene.view.medkitHealing.sprite.visible,coffee:testScene.view.coffeeHealing.sprite.visible};
+    })()`,
+    );
+    assert.deepEqual(image.size, [1024, 1024]);
+    assert.deepEqual(image.repeat, [0.25, 0.25]);
+    assert.equal(image.corner, 0);
+    assert.equal(image.depthWrite, false);
+    assert.equal(image.depthTest, true);
+    assert(image.headClearance > 1.44);
+    assert(!image.medkit && !image.coffee);
+    await use();
+    assert.equal(await count(), 1);
+    assert.equal(
+      await evaluate(page, 'testScene.frame().reflectiveFilterElapsedMs'),
+      500,
+      'rejected duplicate never restarts the use animation',
+    );
+    if (!mobile) await move(page, 180);
+    await evaluate(page, 'testScene.view.orbitCamera(200,0)');
+    await delay(300);
+    assert(
+      await evaluate(
+        page,
+        `(() => {
+      const s=testScene.view.reflectiveFilterEffect.sprite,p=testScene.position;
+      return Math.abs(s.position.x-p.x/32)<.001 && Math.abs(s.position.z-p.y/32)<.001;
+    })()`,
+      ),
+      'filter follows real movement and camera orbit',
+    );
+    await until(page, 'document.querySelector("#notice").hidden');
+    for (const [width, height] of mobile
+      ? [[844, 390]]
+      : [
+          [1280, 720],
+          [1440, 900],
+          [1024, 576],
+        ]) {
+      await command(
+        'Emulation.setDeviceMetricsOverride',
+        { width, height, deviceScaleFactor: 1, mobile },
+        page.id,
+      );
+      await delay(250);
+      assert(
+        await evaluate(
+          page,
+          'document.documentElement.scrollWidth===document.documentElement.clientWidth && document.documentElement.scrollHeight===document.documentElement.clientHeight',
+        ),
+      );
+      assert.equal(await evaluate(page, 'document.documentElement.dataset.touch'), String(mobile));
+      await screenshot(page, `reflective-filter-${label}-${width}x${height}`);
+    }
+    await click(page, '#open-raid-settings');
+    await until(page, '!testScene.view.reflectiveFilterEffect.sprite.visible');
+    await evaluate(page, 'filterClock+=10000');
+    await click(page, '#resume-raid');
+    await until(page, 'testScene.view.reflectiveFilterEffect.sprite.visible');
+    assert.equal(await evaluate(page, 'testScene.frame().reflectiveFilterElapsedMs'), 500);
+    await evaluate(page, 'filterClock+=850');
+    await until(
+      page,
+      'testScene.view.reflectiveFilterEffect.sprite.material.map.offset.x===.25 && testScene.view.reflectiveFilterEffect.sprite.material.map.offset.y===0',
+    );
+    await screenshot(page, `reflective-filter-${label}-fade`);
+    await evaluate(page, 'filterClock+=250');
+    await until(page, '!testScene.view.reflectiveFilterEffect.sprite.visible');
+    assert.equal(await evaluate(page, 'testScene.frame().reflectiveFilterElapsedMs'), undefined);
+    await use();
+    assert.equal(await count(), 1);
+    assert.equal(await evaluate(page, 'testScene.frame().reflectiveFilterElapsedMs'), undefined);
+    await evaluate(
+      page,
+      `(() => {
+      testScene.lighting.toggle(); testScene.lighting.toggle(); filterClock+=60000;
+    })()`,
+    );
+    assert.equal(await evaluate(page, 'testScene.lighting.flashlightRange()'), 372);
+    assert.equal(await reveals(), true);
+    await screenshot(page, `reflective-filter-${label}-finished`);
+    // Reset only the isolated test raid through the actual controller/scene lifecycle.
+    await abandon(page);
+    await click(page, '#start');
+    await until(page, 'document.querySelector("#app").dataset.phase === "active"');
+    await until(
+      page,
+      '!document.querySelector(".explore-loader") || document.querySelector(".explore-loader").hidden',
+    );
+    await attachScene(page);
+    await evaluate(
+      page,
+      `(() => {
+      testScene.combat.enemies=[];testScene.combat.updateSpawns=()=>[];
+      globalThis.filterClock=Date.now();testScene.clock=()=>filterClock;testScene.services.controller.clock=()=>filterClock;
+      testScene.services.inventory.addLoot({instanceId:'filter-next',itemId:'reflective-filter',origin:{kind:'raid-loot',obtainedInRaidId:testScene.services.controller.getView().raidId}});
+    })()`,
+    );
+    assert.equal(await evaluate(page, 'testScene.lighting.flashlightRange()'), 310);
+    assert.equal(await evaluate(page, 'testScene.frame().reflectiveFilterElapsedMs'), undefined);
+    await use();
+    await evaluate(page, 'filterClock+=500');
+    await until(page, 'testScene.view.reflectiveFilterEffect.sprite.visible');
+    assert.equal(await evaluate(page, 'testScene.lighting.flashlightRange()'), 372);
+    await evaluate(page, 'testScene.services.controller.applyDamage(999)');
+    await until(page, '!testScene.view.reflectiveFilterEffect.sprite.visible');
+    await screenshot(page, `reflective-filter-${label}-death-cleanup`);
+    pass(
+      `${label} reflective filter: real consumption, 310-to-372 range, rejected duplicates, transparent head-level activation, camera/body tracking, pause freeze, sixteen-frame fade, permanent raid upgrade after animation and flashlight toggling, next-raid reset, death cleanup and zero scroll`,
+    );
+    await command('Target.disposeBrowserContext', { browserContextId: page.browserContextId });
+  }
+}
+
+async function verifyMedkitFlow() {
+  for (const mobile of [false, true]) {
+    const label = mobile ? 'mobile' : 'desktop';
+    const page = await newPage(mobile ? 'medmob' : 'medpc', { mobile, touchLandscape: mobile });
+    await consent(page);
+    await click(page, '#start');
+    await until(page, 'document.querySelector("#app").dataset.phase === "active"');
+    await until(
+      page,
+      '!document.querySelector(".explore-loader") || document.querySelector(".explore-loader").hidden',
+    );
+    await click(page, '#tutorial-skip');
+    await attachScene(page);
+    await command(
+      'Emulation.setDeviceMetricsOverride',
+      {
+        width: mobile ? 844 : 1280,
+        height: mobile ? 390 : 720,
+        deviceScaleFactor: 1,
+        mobile,
+      },
+      page.id,
+    );
+    await evaluate(
+      page,
+      `(() => {
+      testScene.combat.enemies=[]; testScene.combat.updateSpawns=()=>[];
+      globalThis.medkitClock=Date.now(); testScene.clock=()=>medkitClock;
+      testScene.services.controller.clock=()=>medkitClock;
+      for(const id of ['medkit-a','medkit-b','medkit-c']) testScene.services.inventory.addLoot({
+        instanceId:id,itemId:'portable-medkit',origin:{kind:'raid-loot',obtainedInRaidId:testScene.services.controller.getView().raidId}});
+    })()`,
+    );
+    const count = () =>
+      evaluate(
+        page,
+        "testScene.services.inventory.getCarriedItems().filter(i=>i.itemId==='portable-medkit').length",
+      );
+    const use = async () => {
+      await click(page, '#inventory [data-item-id="portable-medkit"] button');
+      await evaluate(
+        page,
+        `(() => {if(!document.querySelector('#inventory-panel').hidden) document.querySelector('#toggle-inventory').click();})()`,
+      );
+    };
+    await use();
+    assert.equal(await count(), 3);
+    assert.equal(await evaluate(page, 'testScene.frame().medkitHealingElapsedMs'), undefined);
+    assert.equal(await evaluate(page, 'testScene.view.medkitHealing.sprite.visible'), false);
+    await evaluate(page, 'testScene.services.controller.applyDamage(20)');
+    await use();
+    assert.equal(await count(), 2);
+    assert.equal(await evaluate(page, 'testScene.services.controller.getView().health'), 95);
+    await evaluate(page, 'medkitClock+=100');
+    await until(
+      page,
+      'testScene.view.medkitHealing.sprite.visible && testScene.view.medkitHealing.sprite.material.map.offset.x===.25 && testScene.view.medkitHealing.sprite.material.map.offset.y===.75',
+    );
+    assert.deepEqual(
+      await evaluate(page, 'testScene.view.medkitHealing.sprite.material.map.offset.toArray()'),
+      [0.25, 0.75],
+    );
+    await screenshot(page, `medkit-${label}-appearance`);
+    await evaluate(page, 'medkitClock+=400');
+    await until(page, 'testScene.view.medkitHealing.sprite.material.map.offset.y===.5');
+    const image = await evaluate(
+      page,
+      `(() => {
+      const s=testScene.view.medkitHealing.sprite,im=s.material.map.image;
+      const c=document.createElement('canvas');c.width=c.height=1024;const ctx=c.getContext('2d');ctx.drawImage(im,0,0);
+      return {size:[im.naturalWidth,im.naturalHeight],corner:ctx.getImageData(0,0,1,1).data[3],
+        depthTest:s.material.depthTest,depthWrite:s.material.depthWrite,headClearance:s.position.y-s.scale.y/2,
+        repeat:s.material.map.repeat.toArray(),bandage:testScene.view.bandageHealing.sprite.visible,coffee:testScene.view.coffeeHealing.sprite.visible};
+    })()`,
+    );
+    assert.deepEqual(image.size, [1024, 1024]);
+    assert.deepEqual(image.repeat, [0.25, 0.25]);
+    assert.equal(image.corner, 0);
+    assert.equal(image.depthWrite, false);
+    assert.equal(image.depthTest, true);
+    assert(image.headClearance > 1.44);
+    assert(!image.bandage && !image.coffee);
+    if (!mobile) await move(page, 180);
+    await evaluate(page, 'testScene.view.orbitCamera(200,0)');
+    await delay(300);
+    assert(
+      await evaluate(
+        page,
+        `(() => {
+      const s=testScene.view.medkitHealing.sprite,p=testScene.position;
+      return Math.abs(s.position.x-p.x/32)<.001 && Math.abs(s.position.z-p.y/32)<.001;
+    })()`,
+      ),
+      'medkit follows real movement and remains above the player after orbit',
+    );
+    await until(page, 'document.querySelector("#notice").hidden');
+    for (const [width, height] of mobile
+      ? [[844, 390]]
+      : [
+          [1280, 720],
+          [1440, 900],
+          [1024, 576],
+        ]) {
+      await command(
+        'Emulation.setDeviceMetricsOverride',
+        { width, height, deviceScaleFactor: 1, mobile },
+        page.id,
+      );
+      await delay(250);
+      assert(
+        await evaluate(
+          page,
+          'document.documentElement.scrollWidth===document.documentElement.clientWidth && document.documentElement.scrollHeight===document.documentElement.clientHeight',
+        ),
+      );
+      assert.equal(await evaluate(page, 'document.documentElement.dataset.touch'), String(mobile));
+      await screenshot(page, `medkit-${label}-${width}x${height}`);
+    }
+    await click(page, '#open-raid-settings');
+    await until(page, '!testScene.view.medkitHealing.sprite.visible');
+    await evaluate(page, 'medkitClock+=10000');
+    await click(page, '#resume-raid');
+    await until(page, 'testScene.view.medkitHealing.sprite.visible');
+    assert.equal(await evaluate(page, 'testScene.frame().medkitHealingElapsedMs'), 500);
+    await use();
+    assert.equal(await count(), 1);
+    assert.equal(await evaluate(page, 'testScene.services.controller.getView().health'), 100);
+    assert.equal(await evaluate(page, 'testScene.frame().medkitHealingElapsedMs'), 0);
+    await evaluate(page, 'medkitClock+=400');
+    await use();
+    assert.equal(await count(), 1, 'full health rejection leaves the remaining medkit untouched');
+    assert.equal(
+      await evaluate(page, 'testScene.frame().medkitHealingElapsedMs'),
+      400,
+      'rejected use does not restart the current animation',
+    );
+    await evaluate(page, 'medkitClock+=950');
+    await until(page, 'testScene.view.medkitHealing.sprite.material.map.offset.y===0');
+    await screenshot(page, `medkit-${label}-particles`);
+    await evaluate(page, 'medkitClock+=250');
+    await until(page, '!testScene.view.medkitHealing.sprite.visible');
+    assert.equal(await evaluate(page, 'testScene.frame().medkitHealingElapsedMs'), undefined);
+    await screenshot(page, `medkit-${label}-finished`);
+    await evaluate(page, 'testScene.services.controller.applyDamage(30)');
+    await use();
+    await evaluate(page, 'medkitClock+=500');
+    await until(page, 'testScene.view.medkitHealing.sprite.visible');
+    assert.equal(await count(), 0);
+    assert.equal(await evaluate(page, 'testScene.services.controller.getView().health'), 85);
+    await evaluate(page, 'testScene.services.controller.applyDamage(999)');
+    await until(page, '!testScene.view.medkitHealing.sprite.visible');
+    await screenshot(page, `medkit-${label}-death-cleanup`);
+    pass(
+      `${label} medkit: full-health rejection, real consumption and fifteen-point healing, head clearance, transparent frame sheet, body/camera tracking, pause freeze, repeat/capped healing, no rejected restart, sixteen-frame completion, reuse, death cleanup and zero scroll`,
+    );
+    await command('Target.disposeBrowserContext', { browserContextId: page.browserContextId });
+  }
+}
+
+async function verifyHelmetFlow() {
+  for (const mobile of [false, true]) {
+    const label = mobile ? 'mobile' : 'desktop';
+    const page = await newPage(mobile ? 'helmmob' : 'helmpc', { mobile, touchLandscape: mobile });
+    await consent(page);
+    await click(page, '#start');
+    await until(page, 'document.querySelector("#app").dataset.phase === "active"');
+    await until(
+      page,
+      '!document.querySelector(".explore-loader") || document.querySelector(".explore-loader").hidden',
+    );
+    await click(page, '#tutorial-skip');
+    await attachScene(page);
+    await command(
+      'Emulation.setDeviceMetricsOverride',
+      {
+        width: mobile ? 844 : 1280,
+        height: mobile ? 390 : 720,
+        deviceScaleFactor: 1,
+        mobile,
+      },
+      page.id,
+    );
+    await evaluate(
+      page,
+      `(() => {
+      testScene.combat.enemies=[]; testScene.combat.updateSpawns=()=>[];
+      globalThis.helmetClock=Date.now(); testScene.clock=()=>helmetClock;
+      testScene.services.controller.clock=()=>helmetClock;
+      for(const id of ['helmet-a','helmet-b','helmet-c','helmet-d']) testScene.services.inventory.addLoot({
+        instanceId:id,itemId:'electric-bike-helmet',origin:{kind:'raid-loot',obtainedInRaidId:testScene.services.controller.getView().raidId}});
+      testScene.services.inventory.addLoot({instanceId:'helmet-jacket',itemId:'thick-down-jacket',
+        origin:{kind:'raid-loot',obtainedInRaidId:testScene.services.controller.getView().raidId}});
+    })()`,
+    );
+    const count = () =>
+      evaluate(
+        page,
+        "testScene.services.inventory.getCarriedItems().filter(i=>i.itemId==='electric-bike-helmet').length",
+      );
+    const use = async () => {
+      await click(page, '#inventory [data-item-id="electric-bike-helmet"] button');
+      await evaluate(
+        page,
+        `(() => {if(!document.querySelector('#inventory-panel').hidden) document.querySelector('#toggle-inventory').click();})()`,
+      );
+    };
+    assert.equal(await evaluate(page, 'testScene.view.helmetShieldEffect.sprite.visible'), false);
+    await use();
+    assert.equal(await count(), 3);
+    await evaluate(page, 'helmetClock+=100');
+    await until(page, 'testScene.view.helmetShieldEffect.sprite.visible');
+    assert.deepEqual(
+      await evaluate(
+        page,
+        'testScene.view.helmetShieldEffect.sprite.material.map.offset.toArray()',
+      ),
+      [0.25, 0.75],
+    );
+    await screenshot(page, `helmet-${label}-appearance`);
+    await evaluate(page, 'helmetClock+=600');
+    await until(page, 'testScene.view.helmetShieldEffect.sprite.material.map.offset.y===.5');
+    const image = await evaluate(
+      page,
+      `(() => {
+      const s=testScene.view.helmetShieldEffect.sprite,im=s.material.map.image;
+      const c=document.createElement('canvas');c.width=c.height=1024;const ctx=c.getContext('2d');ctx.drawImage(im,0,0);
+      return {size:[im.naturalWidth,im.naturalHeight],center:ctx.getImageData(128,384,1,1).data[3],
+        corner:ctx.getImageData(0,0,1,1).data[3],depthTest:s.material.depthTest,depthWrite:s.material.depthWrite};
+    })()`,
+    );
+    assert.deepEqual(image, {
+      size: [1024, 1024],
+      center: 0,
+      corner: 0,
+      depthTest: true,
+      depthWrite: false,
+    });
+    if (!mobile) await move(page, 180);
+    await evaluate(page, 'testScene.view.orbitCamera(240,0)');
+    await delay(300);
+    assert(
+      await evaluate(
+        page,
+        `(() => {
+      const s=testScene.view.helmetShieldEffect.sprite,p=testScene.position,c=testScene.view.followCamera.matrixWorld.elements;
+      return Math.abs(s.position.x-p.x/32-c[4]*1.1-c[8]*.025)<.001 && Math.abs(s.position.z-p.y/32-c[6]*1.1-c[10]*.025)<.001;
+    })()`,
+      ),
+      'helmet shield follows the body and camera',
+    );
+    for (const [width, height] of mobile
+      ? [[844, 390]]
+      : [
+          [1280, 720],
+          [1440, 900],
+          [1024, 576],
+        ]) {
+      await command(
+        'Emulation.setDeviceMetricsOverride',
+        { width, height, deviceScaleFactor: 1, mobile },
+        page.id,
+      );
+      await delay(250);
+      assert(
+        await evaluate(
+          page,
+          'document.documentElement.scrollWidth===document.documentElement.clientWidth && document.documentElement.scrollHeight===document.documentElement.clientHeight',
+        ),
+      );
+      assert.equal(await evaluate(page, 'document.documentElement.dataset.touch'), String(mobile));
+      await screenshot(page, `helmet-${label}-${width}x${height}`);
+    }
+    await click(page, '#open-raid-settings');
+    await until(page, '!testScene.view.helmetShieldEffect.sprite.visible');
+    await evaluate(page, 'helmetClock+=10000');
+    await click(page, '#resume-raid');
+    await until(page, 'testScene.view.helmetShieldEffect.sprite.visible');
+    assert.equal(
+      await evaluate(
+        page,
+        'testScene.frame().utilityEffects.find(e=>e.itemId==="electric-bike-helmet").elapsedMs',
+      ),
+      300,
+    );
+    await use();
+    assert.equal(
+      await count(),
+      2,
+      'successful repeat use still consumes and renews the existing shield',
+    );
+    await evaluate(page, 'helmetClock+=500');
+    await until(
+      page,
+      'testScene.frame().utilityEffects.find(e=>e.itemId==="electric-bike-helmet").phase==="loop"',
+    );
+    await evaluate(page, 'testScene.services.controller.applyDamage(5)');
+    assert.equal(
+      await evaluate(
+        page,
+        'testScene.frame().utilityEffects.find(e=>e.itemId==="electric-bike-helmet").phase',
+      ),
+      'loop',
+    );
+    await evaluate(page, 'testScene.services.controller.applyDamage(10)');
+    assert.equal(await evaluate(page, 'testScene.services.controller.getView().health'), 100);
+    await until(page, 'testScene.view.helmetShieldEffect.sprite.material.map.offset.y===0');
+    await screenshot(page, `helmet-${label}-depleted`);
+    await evaluate(page, 'helmetClock+=400');
+    await until(page, '!testScene.view.helmetShieldEffect.sprite.visible');
+    await click(page, '#inventory [data-item-id="thick-down-jacket"] button');
+    await evaluate(page, 'helmetClock+=500');
+    await use();
+    await evaluate(page, 'helmetClock+=500');
+    await until(
+      page,
+      'testScene.view.helmetShieldEffect.sprite.visible && !testScene.view.utilityEffects.shield.visible',
+    );
+    await screenshot(page, `helmet-${label}-replaced-jacket`);
+    await evaluate(page, 'helmetClock+=4500');
+    await until(page, 'testScene.view.helmetShieldEffect.sprite.material.map.offset.y===0');
+    await evaluate(page, 'helmetClock+=100');
+    await screenshot(page, `helmet-${label}-expiry`);
+    await evaluate(page, 'helmetClock+=300');
+    await until(page, '!testScene.view.helmetShieldEffect.sprite.visible');
+    await use();
+    await evaluate(page, 'helmetClock+=500');
+    await until(page, 'testScene.view.helmetShieldEffect.sprite.visible');
+    assert.equal(await count(), 0);
+    await evaluate(page, 'testScene.services.controller.applyDamage(999)');
+    await until(page, '!testScene.view.helmetShieldEffect.sprite.visible');
+    await screenshot(page, `helmet-${label}-death-cleanup`);
+    pass(
+      `${label} helmet: real inventory consumption, repeat renewal, transparent shell, camera/body tracking, pause clock, exact depletion without health damage, jacket replacement, five-second expiry, death cleanup and zero scroll`,
+    );
+    await command('Target.disposeBrowserContext', { browserContextId: page.browserContextId });
+  }
+}
+
+async function verifySilentCloakFlow() {
+  for (const mobile of [false, true]) {
+    const label = mobile ? 'mobile' : 'desktop';
+    const page = await newPage(mobile ? 'cloakmob' : 'cloakpc', { mobile });
+    await consent(page);
+    await click(page, '#start');
+    await until(page, 'document.querySelector("#app").dataset.phase === "active"');
+    await until(
+      page,
+      '!document.querySelector(".explore-loader") || document.querySelector(".explore-loader").hidden',
+    );
+    await click(page, '#tutorial-skip');
+    await attachScene(page);
+    await evaluate(
+      page,
+      `(() => {
+      testScene.combat.enemies=[]; testScene.combat.updateSpawns=()=>[];
+      globalThis.cloakClock=Date.now(); testScene.clock=()=>cloakClock;
+      for (const id of ['cloak-a','cloak-b']) testScene.services.inventory.addLoot({
+        instanceId:id,itemId:'silent-cloak',origin:{kind:'raid-loot',obtainedInRaidId:testScene.services.controller.getView().raidId}});
+    })()`,
+    );
+    assert.equal(await evaluate(page, 'testScene.view.silentCloakEffect.sprite.visible'), false);
+    await click(page, '#inventory [data-item-id="silent-cloak"] button');
+    await evaluate(page, 'cloakClock+=100');
+    await until(page, 'testScene.view.silentCloakEffect.sprite.visible');
+    assert.equal(
+      await evaluate(
+        page,
+        "testScene.services.inventory.getCarriedItems().filter(i=>i.itemId==='silent-cloak').length",
+      ),
+      1,
+    );
+    await screenshot(page, `silent-cloak-${label}-appearance`);
+    await click(page, '#inventory [data-item-id="silent-cloak"] button');
+    assert.equal(
+      await evaluate(
+        page,
+        "testScene.services.inventory.getCarriedItems().filter(i=>i.itemId==='silent-cloak').length",
+      ),
+      1,
+    );
+    assert.equal(await evaluate(page, 'testScene.frame().silentCloakEffect.elapsedMs'), 100);
+    await evaluate(
+      page,
+      `(() => {
+      if(!document.querySelector('#inventory-panel').hidden) document.querySelector('#toggle-inventory').click();
+      cloakClock+=600;
+    })()`,
+    );
+    await until(page, 'testScene.frame().silentCloakEffect.elapsedMs===700');
+    await delay(150);
+    const texture = await evaluate(
+      page,
+      `(() => {
+      const sprite=testScene.view.silentCloakEffect.sprite, image=sprite.material.map.image;
+      const c=document.createElement('canvas');c.width=c.height=1024;const ctx=c.getContext('2d');ctx.drawImage(image,0,0);
+      return {size:[image.naturalWidth,image.naturalHeight],center:ctx.getImageData(128,384,1,1).data[3],
+        offset:sprite.material.map.offset.toArray(),depthTest:sprite.material.depthTest,depthWrite:sprite.material.depthWrite};
+    })()`,
+    );
+    assert.deepEqual(texture.size, [1024, 1024]);
+    assert.equal(texture.center, 0);
+    assert.equal(texture.depthWrite, false);
+    assert.equal(texture.depthTest, true);
+    assert.deepEqual(texture.offset, [0.75, 0.5]);
+    if (!mobile) await move(page, 120);
+    await evaluate(page, 'testScene.view.orbitCamera(240,0)');
+    await delay(350);
+    await until(page, 'document.querySelector("#notice").hidden');
+    assert(
+      await evaluate(
+        page,
+        `(() => {
+      const s=testScene.view.silentCloakEffect.sprite,p=testScene.position,c=testScene.view.followCamera.matrixWorld.elements;
+      return Math.abs(s.position.x-p.x/32-c[4]*.75-c[8]*.025)<.001 &&
+        Math.abs(s.position.z-p.y/32-c[6]*.75-c[10]*.025)<.001;
+    })()`,
+      ),
+      'smoke follows the player body through movement and camera orbit',
+    );
+    const sizes = mobile
+      ? [
+          [390, 844],
+          [844, 390],
+        ]
+      : [
+          [1280, 720],
+          [1440, 900],
+          [1024, 576],
+        ];
+    for (const [width, height] of sizes) {
+      await command(
+        'Emulation.setDeviceMetricsOverride',
+        { width, height, deviceScaleFactor: 1, mobile },
+        page.id,
+      );
+      await delay(250);
+      assert(
+        await evaluate(
+          page,
+          'document.documentElement.scrollWidth===document.documentElement.clientWidth && document.documentElement.scrollHeight===document.documentElement.clientHeight',
+        ),
+      );
+      await screenshot(page, `silent-cloak-${label}-${width}x${height}`);
+    }
+    await click(page, '#open-raid-settings');
+    await until(page, '!testScene.view.silentCloakEffect.sprite.visible');
+    await click(page, '#resume-raid');
+    await until(page, 'testScene.view.silentCloakEffect.sprite.visible');
+    await evaluate(page, 'cloakClock+=7300');
+    await until(page, 'testScene.view.silentCloakEffect.sprite.material.map.offset.y===0');
+    await screenshot(page, `silent-cloak-${label}-dissolve`);
+    await evaluate(page, 'cloakClock+=400');
+    await until(
+      page,
+      '!testScene.frame().silentCloakEffect && !testScene.view.silentCloakEffect.sprite.visible',
+    );
+    await screenshot(page, `silent-cloak-${label}-finished`);
+    await click(page, '#inventory [data-item-id="silent-cloak"] button');
+    await evaluate(page, 'cloakClock+=100');
+    await until(page, 'testScene.view.silentCloakEffect.sprite.visible');
+    await evaluate(page, 'testScene.services.controller.applyDamage(999)');
+    await until(page, '!testScene.view.silentCloakEffect.sprite.visible');
+    pass(
+      `${label} silent cloak: real consumption, rejected repeat, appearance/loop/dissolve, transparent center, body/camera tracking, pause, expiry, reuse, death and zero scroll`,
+    );
+    await command('Target.disposeBrowserContext', { browserContextId: page.browserContextId });
+  }
+}
+
 async function verifyBroomEffectFlow() {
   for (const mobile of [false, true]) {
     const page = await newPage(mobile ? 'broommob' : 'broompc', { mobile });
@@ -2029,6 +2717,179 @@ async function verifyCatFlow() {
         ' cat: proximity ambush, small silhouette, hidden markers, telegraph, fast pounce, single damage, invisibility and return; zero page scroll',
     );
     await command('Target.disposeBrowserContext', { browserContextId: page.browserContextId });
+  }
+}
+
+async function verifyCompassFlow() {
+  for (const mobile of [false, true]) {
+    const label = mobile ? 'mobile' : 'desktop';
+    const page = await newPage(mobile ? 'compmob' : 'comppc', { mobile, touchLandscape: mobile });
+    await consent(page);
+    await click(page, '#start');
+    await until(page, 'document.querySelector("#app").dataset.phase === "active"');
+    await until(
+      page,
+      '!document.querySelector(".explore-loader") || document.querySelector(".explore-loader").hidden',
+    );
+    await click(page, '#tutorial-skip');
+    await attachScene(page);
+    if (!mobile)
+      await command(
+        'Emulation.setDeviceMetricsOverride',
+        {
+          width: 1280,
+          height: 720,
+          deviceScaleFactor: 1,
+          mobile: false,
+        },
+        page.id,
+      );
+    await evaluate(
+      page,
+      `(() => {
+      testScene.combat.enemies=[]; testScene.combat.updateSpawns=()=>[];
+      globalThis.compassClock=Date.now(); testScene.clock=()=>compassClock;
+      for(const id of ['compass-a','compass-b']) testScene.services.inventory.addLoot({
+        instanceId:id,itemId:'star-compass',origin:{kind:'raid-loot',obtainedInRaidId:testScene.services.controller.getView().raidId}});
+    })()`,
+    );
+    assert.equal(await evaluate(page, 'testScene.view.compassEffect.questMarker.visible'), false);
+    await click(page, '#inventory [data-item-id="star-compass"] button');
+    await evaluate(
+      page,
+      `(() => { compassClock+=450; if(!document.querySelector('#inventory-panel').hidden) document.querySelector('#toggle-inventory').click(); })()`,
+    );
+    await until(
+      page,
+      'testScene.view.compassEffect.activation.sprite.visible && testScene.view.compassEffect.questMarker.visible && testScene.view.compassEffect.extractionMarker.visible',
+    );
+    assert.deepEqual(
+      await evaluate(
+        page,
+        `(() => {
+      const v=testScene.view.compassEffect;
+      return [v.activation.sprite.material.map.image.naturalWidth,v.questMarker.material.map.image.naturalWidth,v.extractionMarker.material.map.image.naturalWidth];
+    })()`,
+      ),
+      [1024, 256, 256],
+    );
+    assert(
+      await evaluate(
+        page,
+        'document.documentElement.scrollWidth===document.documentElement.clientWidth && document.documentElement.scrollHeight===document.documentElement.clientHeight',
+      ),
+    );
+    assert.equal(await evaluate(page, 'document.documentElement.dataset.touch'), String(mobile));
+    await screenshot(page, `compass-${label}-activation`);
+    await click(page, '#inventory [data-item-id="star-compass"] button');
+    assert.equal(
+      await evaluate(
+        page,
+        `testScene.services.inventory.getCarriedItems().filter(i=>i.itemId==='star-compass').length`,
+      ),
+      1,
+    );
+    assert.equal(await evaluate(page, 'testScene.frame().compassEffect.elapsedMs'), 450);
+    await evaluate(
+      page,
+      `(() => { compassClock+=1550; if(!document.querySelector('#inventory-panel').hidden) document.querySelector('#toggle-inventory').click(); })()`,
+    );
+    await until(
+      page,
+      '!testScene.view.compassEffect.activation.sprite.visible && testScene.view.compassEffect.questMarker.visible',
+    );
+    const before = await evaluate(
+      page,
+      'testScene.view.compassEffect.questMarker.material.rotation',
+    );
+    await evaluate(page, 'testScene.view.orbitCamera(240,0)');
+    await delay(250);
+    const after = await evaluate(
+      page,
+      'testScene.view.compassEffect.questMarker.material.rotation',
+    );
+    assert(Math.abs(after - before) > 0.2, 'compass rotates with the camera');
+    assert(
+      await evaluate(
+        page,
+        `(() => {
+      const v=testScene.view.compassEffect,c=testScene.view.followCamera.matrixWorld.elements;
+      const state=testScene.frame().compassEffect,p=testScene.position;
+      return [[v.questMarker,state.questTarget],[v.extractionMarker,state.extractionTarget]].every(([m,t])=>{
+        const x=(t.x-p.x)*c[0]+(t.y-p.y)*c[2],y=(t.x-p.x)*c[4]+(t.y-p.y)*c[6];
+        return Math.abs(m.material.rotation-Math.atan2(-x,y))<0.001;
+      });
+    })()`,
+      ),
+      'both arrows project the actual world destinations',
+    );
+    await screenshot(page, `compass-${label}-navigation`);
+    if (!mobile) {
+      for (const [width, height] of [
+        [1440, 900],
+        [1024, 576],
+      ]) {
+        await command(
+          'Emulation.setDeviceMetricsOverride',
+          { width, height, deviceScaleFactor: 1, mobile: false },
+          page.id,
+        );
+        await delay(250);
+        assert(
+          await evaluate(
+            page,
+            'document.documentElement.scrollWidth===document.documentElement.clientWidth && document.documentElement.scrollHeight===document.documentElement.clientHeight',
+          ),
+        );
+        await screenshot(page, `compass-desktop-${width}x${height}`);
+      }
+    }
+    await evaluate(
+      page,
+      `(() => {
+      testScene.services.inventory.addLoot({instanceId:'compass-note',itemId:'torn-notebook',origin:{kind:'raid-loot',obtainedInRaidId:testScene.services.controller.getView().raidId}});
+    })()`,
+    );
+    if (await evaluate(page, '!!document.querySelector("#story-dialog[open]")'))
+      await click(page, '#story-skip');
+    await until(page, '!!testScene.frame().compassEffect');
+    assert(
+      await evaluate(
+        page,
+        `(() => {
+      const t=testScene.frame().compassEffect.questTarget,s=testScene.storyMarkers().find(m=>m.kind==='stele');
+      return t.x===s.x && t.y===s.y;
+    })()`,
+      ),
+      'gold updates to the next evidence destination',
+    );
+    await click(page, '#open-raid-settings');
+    await until(
+      page,
+      '!testScene.view.compassEffect.questMarker.visible && !testScene.view.compassEffect.extractionMarker.visible',
+    );
+    await click(page, '#resume-raid');
+    await until(page, 'testScene.view.compassEffect.questMarker.visible');
+    await evaluate(page, 'compassClock+=28000');
+    await until(
+      page,
+      '!testScene.frame().compassEffect && !testScene.view.compassEffect.questMarker.visible && !testScene.view.compassEffect.extractionMarker.visible',
+    );
+    await screenshot(page, `compass-${label}-expired`);
+    await click(page, '#inventory [data-item-id="star-compass"] button');
+    await evaluate(
+      page,
+      `(() => {compassClock+=300;if(!document.querySelector('#inventory-panel').hidden)document.querySelector('#toggle-inventory').click();})()`,
+    );
+    await until(page, 'testScene.view.compassEffect.activation.sprite.visible');
+    await evaluate(page, 'testScene.services.controller.applyDamage(1000)');
+    await until(
+      page,
+      '!testScene.view.compassEffect.activation.sprite.visible && !testScene.view.compassEffect.questMarker.visible && !testScene.view.compassEffect.extractionMarker.visible',
+    );
+    pass(
+      `${label} compass: authorized sprites, consumption, rejected repeat, dual camera-relative navigation, evidence update, pause, thirty-second expiry and death cleanup`,
+    );
   }
 }
 
@@ -3192,6 +4053,14 @@ try {
     );
   } else if (spawningOnly) {
     await verifySpawningFlow();
+  } else if (reflectiveFilterOnly) {
+    await verifyReflectiveFilterFlow();
+  } else if (medkitOnly) {
+    await verifyMedkitFlow();
+  } else if (helmetOnly) {
+    await verifyHelmetFlow();
+  } else if (silentCloakOnly) {
+    await verifySilentCloakFlow();
   } else if (broomOnly) {
     await verifyBroomEffectFlow();
   } else if (rulerOnly) {
@@ -3200,6 +4069,8 @@ try {
     await verifyCatFlow();
   } else if (quickNoteOnly) {
     await verifyQuickNoteFlow();
+  } else if (compassOnly) {
+    await verifyCompassFlow();
   } else if (detectorOnly) {
     await verifyDetectorFlow();
   } else if (chestsOnly) {

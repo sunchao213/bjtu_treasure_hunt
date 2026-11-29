@@ -11,7 +11,10 @@ import {
 import {
   BANDAGE_HEALING_EFFECT,
   COFFEE_HEALING_EFFECT,
+  MEDKIT_HEALING_EFFECT,
+  REFLECTIVE_FILTER_EFFECT,
   QUICK_NOTE_EFFECT,
+  SILENT_CLOAK_EFFECT,
 } from '../../config/item-effects';
 import { UtilityItemEffects } from './utility-item-effects';
 import { ITEM_DEFINITIONS, itemValueFor, RAID_RULES } from '../../config/game-config';
@@ -151,6 +154,8 @@ export class FormalWorld {
   private readonly releaseItemConsumed: () => void;
   private bandageHealingStartedAt: number | null = null;
   private coffeeHealingStartedAt: number | null = null;
+  private medkitHealingStartedAt: number | null = null;
+  private reflectiveFilterStartedAt: number | null = null;
   private quickNoteStartedAt: number | null = null;
   private readonly utilityItemEffects = new UtilityItemEffects();
   private readonly releaseShieldAbsorbed: () => void;
@@ -160,7 +165,9 @@ export class FormalWorld {
   private detectorTargetId: string | null = null;
   private detectorStartedAt: number | null = null;
   private detectorUntilMs = 0;
+  private compassStartedAt: number | null = null;
   private compassUntilMs = 0;
+  private silentCloakStartedAt: number | null = null;
   private silentCloakUntilMs = 0;
   private silentCloakDetectionMultiplier = 1;
 
@@ -208,14 +215,21 @@ export class FormalWorld {
       ) {
         if (itemId === 'bandage') this.bandageHealingStartedAt = this.clock();
         else if (itemId === 'morning-coffee') this.coffeeHealingStartedAt = this.clock();
+        else if (itemId === 'portable-medkit') this.medkitHealingStartedAt = -view.remainingMs;
+        else if (itemId === 'reflective-filter') this.reflectiveFilterStartedAt = -view.remainingMs;
         else if (itemId === 'quick-note-card') this.quickNoteStartedAt = this.clock();
         else if (itemId === 'simple-detector') this.detectorStartedAt = this.clock();
-        else this.utilityItemEffects.consume(itemId, this.clock());
+        else if (itemId === 'star-compass') this.compassStartedAt = this.clock();
+        // Remaining raid time freezes during pause, just like controller-owned buffs.
+        else this.utilityItemEffects.consume(itemId, -view.remainingMs);
       }
     });
     this.releaseShieldAbsorbed = services.events.on('ShieldAbsorbed', ({ raidId, remaining }) => {
       if (raidId === services.controller.getView().raidId) {
-        this.utilityItemEffects.shieldAbsorbed(remaining, this.clock());
+        this.utilityItemEffects.shieldAbsorbed(
+          remaining,
+          -services.controller.getView().remainingMs,
+        );
       }
     });
     this.releaseDamage = services.events.on('DamageTaken', ({ amount, health }) => {
@@ -328,6 +342,8 @@ export class FormalWorld {
     this.broomAttack = null;
     this.bandageHealingStartedAt = null;
     this.coffeeHealingStartedAt = null;
+    this.medkitHealingStartedAt = null;
+    this.reflectiveFilterStartedAt = null;
     this.quickNoteStartedAt = null;
     this.utilityItemEffects.clear();
     this.position = { ...activeMap().spawn };
@@ -345,7 +361,9 @@ export class FormalWorld {
     this.detectorTargetId = null;
     this.detectorStartedAt = null;
     this.detectorUntilMs = 0;
+    this.compassStartedAt = null;
     this.compassUntilMs = 0;
+    this.silentCloakStartedAt = null;
     this.silentCloakUntilMs = 0;
     this.silentCloakDetectionMultiplier = 1;
     if (raidId && this.questChapterId() === 'soothe-monster') {
@@ -667,6 +685,14 @@ export class FormalWorld {
         : this.clock() - this.bandageHealingStartedAt;
     const coffeeElapsedMs =
       this.coffeeHealingStartedAt === null ? undefined : this.clock() - this.coffeeHealingStartedAt;
+    const medkitElapsedMs =
+      this.medkitHealingStartedAt === null
+        ? undefined
+        : -view.remainingMs - this.medkitHealingStartedAt;
+    const reflectiveFilterElapsedMs =
+      this.reflectiveFilterStartedAt === null
+        ? undefined
+        : -view.remainingMs - this.reflectiveFilterStartedAt;
     const detectorTarget = this.searchPoints.find(
       (point) => point.id === this.detectorTargetId && !this.search.isOpened(point.id),
     );
@@ -676,7 +702,38 @@ export class FormalWorld {
     const quickNoteStatus = this.search.nextDurationState();
     const rulerElapsedMs = this.rulerAttack ? this.clock() - this.rulerAttack.startedAt : -1;
     const broomElapsedMs = this.broomAttack ? this.clock() - this.broomAttack.startedAt : -1;
+    const cloakRemainingMs = this.silentCloakUntilMs - this.clock();
+    const compassRemainingMs = this.compassUntilMs - this.clock();
+    const extraction = activeMap().extraction;
     return {
+      compassEffect:
+        this.compassStartedAt !== null &&
+        this.clock() >= this.compassStartedAt &&
+        compassRemainingMs > 0 &&
+        view.health > 0 &&
+        !spectatorId &&
+        !this.services.controller.isPaused() &&
+        ['active', 'extracting'].includes(view.phase)
+          ? {
+              elapsedMs: this.clock() - this.compassStartedAt,
+              remainingMs: compassRemainingMs,
+              questTarget: this.compassQuestTarget(),
+              extractionTarget: {
+                x: extraction.x + extraction.width / 2,
+                y: extraction.y + extraction.height / 2,
+              },
+            }
+          : undefined,
+      silentCloakEffect:
+        this.silentCloakStartedAt !== null &&
+        this.clock() >= this.silentCloakStartedAt &&
+        cloakRemainingMs > -SILENT_CLOAK_EFFECT.endMs &&
+        view.health > 0 &&
+        !spectatorId &&
+        !this.services.controller.isPaused() &&
+        ['active', 'extracting'].includes(view.phase)
+          ? { elapsedMs: this.clock() - this.silentCloakStartedAt, remainingMs: cloakRemainingMs }
+          : undefined,
       broomEffect:
         this.broomAttack &&
         broomElapsedMs >= 0 &&
@@ -723,6 +780,26 @@ export class FormalWorld {
               target: { x: detectorTarget.x, y: detectorTarget.y },
             }
           : undefined,
+      reflectiveFilterElapsedMs:
+        reflectiveFilterElapsedMs !== undefined &&
+        reflectiveFilterElapsedMs >= 0 &&
+        reflectiveFilterElapsedMs < REFLECTIVE_FILTER_EFFECT.durationMs &&
+        view.health > 0 &&
+        !spectatorId &&
+        !this.services.controller.isPaused() &&
+        ['active', 'extracting'].includes(view.phase)
+          ? reflectiveFilterElapsedMs
+          : undefined,
+      medkitHealingElapsedMs:
+        medkitElapsedMs !== undefined &&
+        medkitElapsedMs >= 0 &&
+        medkitElapsedMs < MEDKIT_HEALING_EFFECT.durationMs &&
+        view.health > 0 &&
+        !spectatorId &&
+        !this.services.controller.isPaused() &&
+        ['active', 'extracting'].includes(view.phase)
+          ? medkitElapsedMs
+          : undefined,
       coffeeHealingElapsedMs:
         coffeeElapsedMs !== undefined &&
         coffeeElapsedMs >= 0 &&
@@ -732,8 +809,11 @@ export class FormalWorld {
           ? coffeeElapsedMs
           : undefined,
       utilityEffects:
-        view.health > 0 && ['active', 'extracting'].includes(view.phase)
-          ? this.utilityItemEffects.frames(this.clock())
+        view.health > 0 &&
+        !spectatorId &&
+        !this.services.controller.isPaused() &&
+        ['active', 'extracting'].includes(view.phase)
+          ? this.utilityItemEffects.frames(-view.remainingMs)
           : [],
       bandageHealingElapsedMs:
         healingElapsedMs !== undefined &&
@@ -837,10 +917,15 @@ export class FormalWorld {
     this.utilityItemEffects.clear();
     this.bandageHealingStartedAt = null;
     this.coffeeHealingStartedAt = null;
+    this.medkitHealingStartedAt = null;
+    this.reflectiveFilterStartedAt = null;
     this.quickNoteStartedAt = null;
     this.detectorStartedAt = null;
     this.detectorTargetId = null;
     this.detectorUntilMs = 0;
+    this.compassStartedAt = null;
+    this.compassUntilMs = 0;
+    this.silentCloakStartedAt = null;
     this.teammates.clear();
   }
 
@@ -863,6 +948,31 @@ export class FormalWorld {
     this.detectorTargetId = target.id;
     this.detectorUntilMs = now + durationMs;
     return true;
+  }
+
+  private compassQuestTarget(): Point | null {
+    const chapterId = this.questChapterId();
+    if (chapterId === null) return null;
+    const view = this.services.controller.getView();
+    const items = this.services.inventory.getCarriedItems();
+    const pending = questChapterById(chapterId).evidence.find(
+      (evidence) => !hasEvidence(items, evidence.itemId, view.raidId),
+    );
+    if (!pending) return null;
+    // Follow discarded current-raid evidence rather than an already opened site.
+    const dropped = [...this.ground.values()]
+      .filter(
+        ({ item }) =>
+          item.itemId === pending.itemId &&
+          item.origin.kind === 'raid-loot' &&
+          item.origin.obtainedInRaidId === view.raidId,
+      )
+      .sort((a, b) => distance(this.position, a.position) - distance(this.position, b.position))[0];
+    if (dropped) return { ...dropped.position };
+    const target = this.storyMarkers()
+      .filter((marker) => marker.status === 'active' && marker.kind !== 'exit')
+      .sort((a, b) => distance(this.position, a) - distance(this.position, b))[0];
+    return target ? { x: target.x, y: target.y } : null;
   }
 
   activateCompass(durationMs: number): boolean {
@@ -888,6 +998,7 @@ export class FormalWorld {
     ) {
       return false;
     }
+    this.silentCloakStartedAt = now;
     this.silentCloakUntilMs = now + durationMs;
     this.silentCloakDetectionMultiplier = detectionMultiplier;
     return true;

@@ -163,7 +163,7 @@ describe('utility visuals follow successful gameplay effects', () => {
     s.world.dispose();
     s.controller.dispose();
     const effects = new UtilityItemEffects();
-    effects.consume('electric-bike-helmet', 0);
+    effects.consume('campus-card', 0);
     expect(effects.frames(100)).toEqual([]);
   });
 });
