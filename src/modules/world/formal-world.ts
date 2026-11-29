@@ -1,7 +1,13 @@
+import { RoomLootSearch } from '../network/room-loot-search';
 import { CHEST_TIERS } from '../../config/chest-config';
 import { RaidHotbar } from '../inventory/raid-hotbar';
 import { COMBAT_RULES } from '../../config/combat-config';
-import { RULER_EFFECT, type RulerEffectFrame } from '../../config/weapon-effects';
+import {
+  BROOM_EFFECT,
+  RULER_EFFECT,
+  type BroomEffectFrame,
+  type RulerEffectFrame,
+} from '../../config/weapon-effects';
 import {
   BANDAGE_HEALING_EFFECT,
   COFFEE_HEALING_EFFECT,
@@ -108,6 +114,7 @@ export class FormalWorld {
   combat = new NightCombat();
   readonly search: SearchInteraction;
   searchPoints: LootSpawn[] = [];
+  private readonly roomSearch?: RoomLootSearch;
   chargingStations: ChargingStation[] = [];
   readonly ground = new Map<string, { item: ItemInstance; position: Point }>();
   readonly teammates = new Map<
@@ -134,6 +141,7 @@ export class FormalWorld {
   private hurtUntil = 0;
   private attackUntil = 0;
   private rulerAttack: (Omit<RulerEffectFrame, 'elapsedMs'> & { startedAt: number }) | null = null;
+  private broomAttack: (Omit<BroomEffectFrame, 'elapsedMs'> & { startedAt: number }) | null = null;
   private hitStopMs = 0;
   private interaction = '准备好后，开始本次校园探索';
   private keyPrompt: KeyPrompt | null = null;
@@ -161,6 +169,36 @@ export class FormalWorld {
     private readonly clock = Date.now,
   ) {
     this.search = new SearchInteraction(RAID_RULES.searchDurationMs, clock);
+    if (services.network)
+      this.roomSearch = new RoomLootSearch(
+        services.network,
+        (chest) => {
+          const view = services.controller.getView();
+          if (
+            activeMap().id !== 'east-campus' ||
+            !view.raidId ||
+            services.controller.isPaused() ||
+            view.phase !== 'active' ||
+            view.health <= 0 ||
+            !services.network?.getRoomState()?.started ||
+            distance(this.position, chest) >= 60
+          )
+            return false;
+          const result = services.inventory.addLoot({
+            instanceId: view.raidId + ':' + chest.id,
+            itemId: chest.itemId,
+            origin: { kind: 'raid-loot', obtainedInRaidId: view.raidId },
+          });
+          if (result.ok) {
+            this.search.markOpened(chest.id);
+            services.sound.play('pick');
+            services.notify('搜索完成，物资进入本局背包。');
+          }
+          return result.ok;
+        },
+        services.notify,
+        clock,
+      );
     this.releaseItemConsumed = services.events.on('ItemConsumed', ({ raidId, itemId }) => {
       const view = services.controller.getView();
       if (
@@ -190,12 +228,17 @@ export class FormalWorld {
     });
   }
   private questChapterId() {
-    return this.services.questChapter ? this.services.questChapter() : QUEST_CHAPTER_ID;
+    return activeMap().hasStory
+      ? this.services.questChapter
+        ? this.services.questChapter()
+        : QUEST_CHAPTER_ID
+      : null;
   }
   clearInteractions(_preserveMouse = false): void {
     // Rendering adapters may keep start-gesture capture while resetting the new raid.
     void _preserveMouse;
     this.search.cancel();
+    this.roomSearch?.cancel();
     this.previousInteract =
       this.previousAttack =
       this.previousLight =
@@ -282,6 +325,7 @@ export class FormalWorld {
   private resetRaid(raidId: string | null): void {
     this.lastRaidId = raidId;
     this.rulerAttack = null;
+    this.broomAttack = null;
     this.bandageHealingStartedAt = null;
     this.coffeeHealingStartedAt = null;
     this.quickNoteStartedAt = null;
@@ -292,6 +336,7 @@ export class FormalWorld {
     this.combat = new NightCombat(roundRandom(round ?? raidId ?? 'preparing'));
     this.lighting.reset();
     this.search.reset();
+    this.roomSearch?.reset();
     this.ground.clear();
     this.clearInteractions(true);
     this.discovered.clear();
@@ -331,7 +376,7 @@ export class FormalWorld {
       ? generateChargingStations(map, roundRandom(`${round ?? raidId}:charging-stations`), [
           // Use all ordinary slots and authored sites, independent of a player's chapter.
           ...generateLootSpawns(roundRandom(round ?? raidId), []),
-          ...STORY_SITES,
+          ...(map.hasStory ? STORY_SITES : []),
           ...(map.stone ? [map.stone] : []),
           ...map.lamps,
         ])
@@ -354,6 +399,12 @@ export class FormalWorld {
         x: remote.position.x + (remote.target.x - remote.position.x) * t,
         y: remote.position.y + (remote.target.y - remote.position.y) * t,
       };
+    }
+    const sharedRoom = this.services.network?.getRoomState();
+    if (activeMap().id === 'east-campus' && sharedRoom?.started) {
+      this.searchPoints = (sharedRoom.chests ?? []).map((chest) => ({ ...chest }));
+      for (const chest of sharedRoom.chests ?? [])
+        if (chest.claimedBy) this.search.markOpened(chest.id);
     }
     const playable = !controller.isPaused() && ['active', 'extracting'].includes(view.phase);
     this.moving = false;
@@ -439,6 +490,13 @@ export class FormalWorld {
             weapon.instanceId,
           );
           if (before <= 0 && this.combat.attackCooldown > 0) {
+            if (weaponId === 'long-broom') {
+              this.broomAttack = {
+                startedAt: this.clock(),
+                origin: { ...this.position },
+                aim: this.aim,
+              };
+            }
             if (weaponId === 'folding-ruler') {
               this.rulerAttack = {
                 startedAt: this.clock(),
@@ -563,6 +621,15 @@ export class FormalWorld {
       if (site) this.discover(site.id, site.title, STORY_APPROACHES[site.id]!);
     }
     controller.tick();
+    if (
+      this.roomSearch?.current() &&
+      (this.search.current() !== this.roomSearch.current() ||
+        !input.interact ||
+        !playable ||
+        this.moving ||
+        this.hurtThisFrame)
+    )
+      this.roomSearch.cancel();
     this.services.onFrame(
       this.nearbyHug()
         ? this.interaction
@@ -608,7 +675,21 @@ export class FormalWorld {
       this.quickNoteStartedAt === null ? undefined : this.clock() - this.quickNoteStartedAt;
     const quickNoteStatus = this.search.nextDurationState();
     const rulerElapsedMs = this.rulerAttack ? this.clock() - this.rulerAttack.startedAt : -1;
+    const broomElapsedMs = this.broomAttack ? this.clock() - this.broomAttack.startedAt : -1;
     return {
+      broomEffect:
+        this.broomAttack &&
+        broomElapsedMs >= 0 &&
+        broomElapsedMs < BROOM_EFFECT.durationMs &&
+        view.health > 0 &&
+        !this.services.controller.isPaused() &&
+        ['active', 'extracting'].includes(view.phase)
+          ? {
+              elapsedMs: broomElapsedMs,
+              origin: this.broomAttack.origin,
+              aim: this.broomAttack.aim,
+            }
+          : undefined,
       rulerEffect:
         this.rulerAttack &&
         rulerElapsedMs >= 0 &&
@@ -747,7 +828,9 @@ export class FormalWorld {
   }
   dispose(): void {
     this.rulerAttack = null;
+    this.broomAttack = null;
     this.services.sound.setTinnitus?.(false);
+    this.roomSearch?.dispose();
     this.releaseDamage();
     this.releaseItemConsumed();
     this.releaseShieldAbsorbed();
@@ -859,7 +942,10 @@ export class FormalWorld {
   storyObjective(): { title: string; hint: string } {
     const chapterId = this.questChapterId();
     if (chapterId === null)
-      return { title: '自由探索', hint: '全部剧情已完成，搜集物资并安全撤离' };
+      return {
+        title: activeMap().hasStory ? '自由探索' : '东校区 · 自由探索',
+        hint: '搜集物资并安全撤离',
+      };
     const markers = this.storyMarkers();
     const target = markers.find((p) => p.status === 'active');
     if (!target) return { title: '思源记录册', hint: '开始探索，寻找校园中的剧情线索' };
@@ -1100,6 +1186,12 @@ export class FormalWorld {
       this.search.begin(chest.id, CHEST_TIERS[chest.tier ?? 'normal'].durationMs);
       if (!wasSearching) {
         this.services.sound.play('box');
+      }
+      const room = this.services.network?.getRoomState();
+      if (activeMap().id === 'east-campus' && room?.started) {
+        const shared = room.chests?.find((p) => p.id === chest.id && !p.claimedBy);
+        if (shared) this.roomSearch?.hold(shared);
+        return;
       }
       if (this.search.progress() >= 1 && view.raidId) {
         const item: ItemInstance = {

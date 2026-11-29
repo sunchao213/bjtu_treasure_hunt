@@ -5,8 +5,20 @@ using System.Text.Json;
 // recipient confirms local insertion; a rejected receipt or disconnect releases it.
 sealed class RoomLoot
 {
+    private static readonly ChestRuleSet ChestRules = LoadChestRules();
+    private static ChestRuleSet LoadChestRules()
+    {
+        using var stream = typeof(RoomLoot).Assembly.GetManifestResourceStream("chest-rules.json")!;
+        return JsonSerializer.Deserialize<ChestRuleSet>(stream, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+    }
     public static LootRules Rules { get; } = LoadRules();
-    public List<RoomChest> Chests { get; } = Generate();
+    private readonly CampusWorld world;
+    public List<RoomChest> Chests { get; }
+    public RoomLoot(CampusWorld world, string mapId)
+    {
+        this.world = world;
+        Chests = Generate(world, mapId);
+    }
     public List<RelicChest> Relics { get; } = new();
     private readonly Dictionary<string, Search> searches = new();
     private readonly Dictionary<string, Offer> offers = new();
@@ -25,10 +37,10 @@ sealed class RoomLoot
         return JsonSerializer.Deserialize<LootRules>(stream, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
     }
 
-    private static List<RoomChest> Generate()
+    private static List<RoomChest> Generate(CampusWorld world, string mapId)
     {
         var result = new List<RoomChest>();
-        var geometry = CampusWorld.Geometry;
+        var geometry = world.Geometry;
         foreach (var zone in geometry.LootZones)
         {
             var candidates = new List<Point>();
@@ -39,7 +51,8 @@ sealed class RoomLoot
                     if (x - 35 < geometry.Bounds.X || x + 35 > geometry.Bounds.X + geometry.Bounds.Width
                         || y - 35 < geometry.Bounds.Y || y + 35 > geometry.Bounds.Y + geometry.Bounds.Height) continue;
                     if (geometry.Obstacles.Any(w => x + 35 > w.X && x - 35 < w.X + w.Width && y + 35 > w.Y && y - 35 < w.Y + w.Height)) continue;
-                    if (Rules.Fixed.Any(q => Distance(p, new Point(q.X, q.Y)) < 90) || result.Any(q => Distance(p, new Point(q.X, q.Y)) < 120)) continue;
+                    if ((mapId == "campus" && Rules.Fixed.Any(q => Distance(p, new Point(q.X, q.Y)) < 90)) || result.Any(q => Distance(p, new Point(q.X, q.Y)) < 120)) continue;
+                    if (mapId == "east-campus" && !world.CanSpawn(p)) continue;
                     candidates.Add(p);
                 }
             var selected = Choose(candidates.ToArray(), zone.Id == "lake" ? 1 : 3)
@@ -47,7 +60,35 @@ sealed class RoomLoot
             for (var i = 0; i < selected.Count; i++)
                 result.Add(new RoomChest($"{zone.Id}-{i}", selected[i].X, selected[i].Y, zone.Id, Rules.Pool[RandomNumberGenerator.GetInt32(Rules.Pool.Length)]));
         }
+        if (mapId == "east-campus")
+        {
+            var random = result.ToArray();
+            Random.Shared.Shuffle(random);
+            var advanced = random.First(q => Distance(new Point(q.X, q.Y), geometry.Spawn) >= 900);
+            var chosen = new List<RoomChest> { advanced with { Tier = "advanced" } };
+            var nearZone = geometry.LootZones.MinBy(z => Distance(
+                new Point(z.X + z.Width / 2, z.Y + z.Height / 2), geometry.Spawn))!.Id;
+            var zones = geometry.LootZones.Where(z => z.Id != nearZone).ToArray();
+            Random.Shared.Shuffle(zones);
+            foreach (var zone in zones.Take(ChestRules.Counts["intermediate"]))
+                chosen.Add(random.First(q => q.ZoneId == zone.Id && q.Id != advanced.Id) with { Tier = "intermediate" });
+            chosen.AddRange(random.Where(q => chosen.All(c => c.Id != q.Id))
+                .Take(ChestRules.Counts["normal"]).Select(q => q with { Tier = "normal" }));
+            return chosen.Select(q => q with { ItemId = Roll(q.Tier!) }).ToList();
+        }
         return result;
+    }
+
+    private static string Roll(string tier)
+    {
+        var remaining = Random.Shared.NextDouble();
+        var pool = ChestRules.Loot[tier];
+        foreach (var entry in pool)
+        {
+            remaining -= entry.Weight;
+            if (remaining < 0) return entry.ItemId;
+        }
+        return pool[^1].ItemId;
     }
 
     private static List<Point>? Choose(Point[] candidates, int count)
@@ -88,7 +129,7 @@ sealed class RoomLoot
             ? Relics.SelectMany(relic => relic.Slots).FirstOrDefault(slot => slot.Id == chestId)
             : Chests.Find(q => q.Id == chestId);
         if (chest is null || client.Position is null || Distance(client.Position, new Point(chest.X, chest.Y)) >= Rules.Range
-            || !CampusWorld.LineOfSight(client.Position, new Point(chest.X, chest.Y)))
+            || !world.LineOfSight(client.Position, new Point(chest.X, chest.Y)))
         {
             Cancel(client);
             usedRequests.Add(key);
@@ -120,7 +161,7 @@ sealed class RoomLoot
         }
         searches[client.Id] = search with { LastAt = now };
         if (stage != "claim") return null;
-        if (now - search.StartedAt < Rules.SearchDurationMs)
+        if (now - search.StartedAt < (chest.Tier is {} tier ? ChestRules.Tiers[tier].DurationMs : Rules.SearchDurationMs))
             return Reply(roundId, requestId, chestId, "rejected", reason: "SEARCH_INCOMPLETE");
         searches.Remove(client.Id);
         usedRequests.Add(key);
@@ -158,6 +199,11 @@ sealed record FixedLootPoint(float X, float Y);
 sealed record RoomChest(string Id, float X, float Y, string ZoneId, string ItemId)
 {
     public string? ClaimedBy { get; set; }
+    public string? Tier { get; init; }
 }
 sealed record RelicChest(string OwnerId, float X, float Y, RoomChest[] Slots);
 sealed record LootReply(string Type, string RoundId, string RequestId, string ChestId, string Status, string? ItemId = null, string? Reason = null);
+
+sealed record ChestRuleSet(Dictionary<string,int> Counts, Dictionary<string,ChestTierRules> Tiers, Dictionary<string,WeightedLoot[]> Loot);
+sealed record ChestTierRules(int DurationMs);
+sealed record WeightedLoot(string ItemId,double Weight);

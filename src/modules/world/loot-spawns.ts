@@ -69,7 +69,7 @@ export interface QuestSpawnPlan {
 }
 
 export function questSpawnPlan(chapterId: string | null = QUEST_CHAPTER_ID): QuestSpawnPlan[] {
-  if (chapterId === null) return [];
+  if (chapterId === null || !activeMap().hasStory) return [];
   const chapter = questChapterById(chapterId);
   const plan: QuestSpawnPlan[] = chapter.evidence
     .filter((entry) => entry.spawnZoneId !== '')
@@ -123,7 +123,7 @@ export function generateLootSpawns(
   // Reserve every chapter's authored landmarks before sampling any random
   // chest. Room members may be on different chapters but share one layout.
   const reserved = [
-    ...STORY_SITES,
+    ...(map.hasStory ? STORY_SITES : []),
     ...(map.questChest ? [map.questChest] : []),
     ...(map.chapterTwoPoints ? Object.values(map.chapterTwoPoints) : []),
     ...fixedQuestPoints.map((quest) => quest.fixedPoint!),

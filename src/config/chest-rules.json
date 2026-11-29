@@ -1,0 +1,107 @@
+{
+  "counts": {
+    "normal": 6,
+    "intermediate": 4,
+    "advanced": 1
+  },
+  "tiers": {
+    "normal": {
+      "name": "普通宝箱",
+      "durationMs": 2000,
+      "texture": "treasure-chest",
+      "color": 16044413
+    },
+    "intermediate": {
+      "name": "中级宝箱",
+      "durationMs": 4000,
+      "texture": "treasure-chest-intermediate",
+      "color": 7912191
+    },
+    "advanced": {
+      "name": "高级宝箱",
+      "durationMs": 6000,
+      "texture": "treasure-chest-advanced",
+      "color": 13601535
+    }
+  },
+  "loot": {
+    "normal": [
+      {
+        "itemId": "window-seat",
+        "weight": 0.3
+      },
+      {
+        "itemId": "morning-coffee",
+        "weight": 0.3
+      },
+      {
+        "itemId": "school-badge",
+        "weight": 0.3
+      },
+      {
+        "itemId": "roller-skates",
+        "weight": 0.08
+      },
+      {
+        "itemId": "hunter-binoculars",
+        "weight": 0.018
+      },
+      {
+        "itemId": "strange-veined-ginkgo-leaf",
+        "weight": 0.002
+      }
+    ],
+    "intermediate": [
+      {
+        "itemId": "window-seat",
+        "weight": 0.13333333333333333
+      },
+      {
+        "itemId": "morning-coffee",
+        "weight": 0.13333333333333333
+      },
+      {
+        "itemId": "school-badge",
+        "weight": 0.13333333333333333
+      },
+      {
+        "itemId": "gpa-charm",
+        "weight": 0.19333333333333333
+      },
+      {
+        "itemId": "library-reward-ticket",
+        "weight": 0.19333333333333333
+      },
+      {
+        "itemId": "hunter-binoculars",
+        "weight": 0.19333333333333333
+      },
+      {
+        "itemId": "silver-watch",
+        "weight": 0.01
+      },
+      {
+        "itemId": "strange-veined-ginkgo-leaf",
+        "weight": 0.01
+      }
+    ],
+    "advanced": [
+      {
+        "itemId": "hunter-binoculars",
+        "weight": 0.45
+      },
+      {
+        "itemId": "david-head-statue",
+        "weight": 0.45
+      },
+      {
+        "itemId": "silver-watch",
+        "weight": 0.05
+      },
+      {
+        "itemId": "strange-veined-ginkgo-leaf",
+        "weight": 0.05
+      }
+    ]
+  }
+}

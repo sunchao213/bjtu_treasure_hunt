@@ -5,6 +5,8 @@ import { acquireSaveLock } from '../modules/save/single-writer';
 import { SoundManager } from '../modules/ui/sound-manager';
 import {
   AREA_NAME,
+  IS_EAST,
+  EAST_LAYOUT,
   IS_DISTRICT,
   DISTRICT_LAYOUT,
   CONTEXT_LANDMARKS,
@@ -24,7 +26,8 @@ import { MODEL_URL } from './map';
 import type { NightAction } from './night';
 import { isCombatWeaponId, type CombatWeaponId } from '../modules/world/night-systems';
 
-const NIGHT_MODE = new URLSearchParams(location.search).get('time') !== 'day';
+const requestedTime = new URLSearchParams(location.search).get('time');
+const NIGHT_MODE = requestedTime === 'night' || (!IS_EAST && requestedTime !== 'day');
 document.body.classList.toggle('night', NIGHT_MODE);
 const modeLink = new URL(location.href);
 modeLink.searchParams.set('time', NIGHT_MODE ? 'day' : 'night');
@@ -36,7 +39,7 @@ root.innerHTML = `
     <div id="world" class="world"></div>
     <header class="masthead">
       <div class="brand"><span class="brand-mark" aria-hidden="true">交</span><div><h1>${AREA_NAME}漫游</h1><p>三维试验区 · 独立存档</p></div></div>
-      <nav aria-label="试验区操作"><a class="area-link" href="?area=${IS_DISTRICT ? 'siyuan' : 'district'}">${IS_DISTRICT ? '思源楼样板' : '连续校园区块'}</a>${IS_DISTRICT ? '<button id="overview-button" class="quiet" aria-pressed="false">区域总览</button>' : ''}<button id="bag-button" class="quiet" disabled>背包 <kbd>B</kbd></button><button id="pause-button" class="quiet" disabled>暂停 <kbd>Esc</kbd></button></nav>
+      <nav aria-label="试验区操作"><a class="area-link" href="?area=${IS_EAST ? 'district' : 'east'}&time=day">${IS_EAST ? '第一张 · 南部校园' : '第二张 · 东校区'}</a>${IS_EAST ? '' : `<a class="area-link" href="?area=${IS_DISTRICT ? 'siyuan' : 'district'}">${IS_DISTRICT ? '思源楼样板' : '连续校园区块'}</a>`}${IS_DISTRICT || IS_EAST ? '<button id="overview-button" class="quiet" aria-pressed="false">区域总览</button>' : ''}<button id="bag-button" class="quiet" disabled>背包 <kbd>B</kbd></button><button id="pause-button" class="quiet" disabled>暂停 <kbd>Esc</kbd></button></nav>
     </header>
     <section id="hud" class="hud" aria-label="本局状态" hidden>
       <div><span>撤离目标</span><strong><b id="value">0</b><small> / 100</small></strong><progress id="value-progress" max="100" value="0" aria-label="撤离价值"></progress></div>
@@ -44,13 +47,15 @@ root.innerHTML = `
       ${NIGHT_MODE ? '<div class="health-status"><span>生命</span><strong><b id="health">100</b><small> / 100</small></strong><progress id="health-progress" max="100" value="100" aria-label="生命值"></progress></div>' : ''}
     </section>
     <aside class="map-card" aria-label="${AREA_NAME}周边地图">
-      <div class="map-label"><span>${AREA_NAME}周边</span><span>${IS_SIYUAN || IS_DISTRICT ? '参考布局' : '↑ 北'}</span></div>
+      <div class="map-label"><span>${AREA_NAME}周边</span><span>${IS_SIYUAN || IS_DISTRICT || IS_EAST ? '参考布局' : '↑ 北'}</span></div>
       <svg viewBox="0 0 ${TRIAL_MAP.width} ${TRIAL_MAP.height}" role="img" aria-label="校园示意图，金色点为宝箱，绿色区域为撤离点">
         <rect width="${TRIAL_MAP.width}" height="${TRIAL_MAP.height}" rx="24" fill="#a7bb91"/>
         ${IS_DISTRICT ? `<polygon points="${DISTRICT_LAYOUT.forecourt.lawn.polygon.map((p) => `${p.x},${p.y}`).join(' ')}" fill="#6d983e"/><polygon points="${DISTRICT_LAYOUT.forecourt.plaza.polygon.map((p) => `${p.x},${p.y}`).join(' ')}" fill="#c7bb8a" stroke="#a67e68" stroke-width="10"/>` : ''}
         ${IS_DISTRICT ? `<polygon points="${DISTRICT_LAYOUT.lake.map((p) => `${p.x},${p.y}`).join(' ')}" fill="#4d92a5"/>` : ''}
+        ${IS_EAST ? `<rect x="${EAST_LAYOUT.track.x}" y="${EAST_LAYOUT.track.y}" width="${EAST_LAYOUT.track.width}" height="${EAST_LAYOUT.track.height}" rx="${EAST_LAYOUT.track.radius}" fill="#ad5a45"/><rect x="${EAST_LAYOUT.track.pitch.x}" y="${EAST_LAYOUT.track.pitch.y}" width="${EAST_LAYOUT.track.pitch.width}" height="${EAST_LAYOUT.track.pitch.height}" fill="#64934d"/>${EAST_LAYOUT.courts.map((c) => `<rect x="${c.x}" y="${c.y}" width="${c.width}" height="${c.height}" fill="#4c80ae"/>`).join('')}` : ''}
         ${MAP_ROADS.map((road) => `<polyline points="${road.points.map((p) => `${p.x},${p.y}`).join(' ')}" stroke="#e9dfbf" stroke-width="${road.width}" fill="none"/>`).join('')}
-        ${MAP_BUILDINGS.map((building) => `<rect x="${building.x}" y="${building.y}" width="${building.width}" height="${building.height}" fill="#657c70" rx="6"/>`).join('')}
+        ${MAP_BUILDINGS.map((building) => (building.footprint ? `<polygon points="${building.footprint.map((p) => `${p.x},${p.y}`).join(' ')}" fill="#657c70"/>` : `<rect x="${building.x}" y="${building.y}" width="${building.width}" height="${building.height}" fill="#657c70" rx="6"/>`)).join('')}
+        ${IS_EAST ? `<g aria-label="篮球场围栏，西侧入口"><path d="${[...EAST_LAYOUT.courtFence.segments, EAST_LAYOUT.courtFence.openLeaf].map(({ a, b }) => `M ${a.x} ${a.y} L ${b.x} ${b.y}`).join(' ')}" stroke="#293b32" stroke-width="8" fill="none"/></g>` : ''}
         ${CONTEXT_LANDMARKS.map((landmark) => `<g class="context-landmark" aria-label="${landmark.title}，${landmark.status}"><circle cx="${landmark.x}" cy="${landmark.y}" r="26" fill="none" stroke="#617c72" stroke-width="6" stroke-dasharray="10 8"/><text x="${landmark.x}" y="${landmark.y - 48}" text-anchor="middle" style="font-size:72px">${landmark.title}</text></g>`).join('')}
         ${TREES.map((tree) => `<circle cx="${tree.x}" cy="${tree.y}" r="24" fill="#6c8b59"/>`).join('')}
         <rect x="${TRIAL_MAP.extraction.x}" y="${TRIAL_MAP.extraction.y}" width="${TRIAL_MAP.extraction.width}" height="${TRIAL_MAP.extraction.height}" fill="#dbeab0" stroke="#506e41" stroke-width="6"/>
@@ -65,8 +70,8 @@ root.innerHTML = `
       <p class="mode-choice">${NIGHT_MODE ? '月下校园 · 夜间探索' : '白昼校园 · 自由探索'} <a href="${modeLink.href}">切换${NIGHT_MODE ? '白昼' : '黑夜'}</a></p>
       ${NIGHT_MODE ? '<p class="night-intro">用手电照亮宝箱再搜索。F 开关手电，T 更换电池，G 放置照明弹。电量可连续使用约 3 分钟，每局有 2 节备用电池和 2 枚持续 30 秒的照明弹。移动鼠标转动视角，手电照向镜头前方。Esc 释放鼠标并暂停。</p>' : ''}
       ${NIGHT_MODE ? '<p class="night-intro">巡逻动物会追击，红圈提示攻击将至。左键或空格攻击镜头前方，长按 Q 安抚抱抱怪；攻击它或请求超时会触发变异。受伤会中断搜索和撤离，生命归零本局失败。</p><label class="weapon-choice">本局武器 <select id="starter-weapon"><option value="training-bat">训练棍 · 10伤害，100次耐久</option><option value="stun-baton">电击器 · 25伤害，眩晕，100次耐久</option></select></label>' : ''}
-      <h2 id="welcome-title">${IS_DISTRICT ? '从南门到明湖，<br/>走进这一片校园。' : IS_SIYUAN ? '走近思源楼，<br/>沿银杏大道漫游。' : '从南门出发，<br/>逛一小段校园。'}</h2>
-      <p class="intro">${IS_DISTRICT ? '按你选取的区域重建思源楼一带、图书馆、教学楼、明湖和天佑会堂，以道路和庭园连成一片。<br/>可切换区域总览，沿途搜集四件物资，再回南门。建筑细部与尺寸为参考估算。' : IS_SIYUAN ? '左侧思源西楼，中间思源楼，右侧思源东楼，三栋楼之间可沿道路通行。西楼后方为信息中心，东楼后方为科学会堂（后方两栋待建）。<br/>找到四件物资，再回到楼前集合点。' : '穿过树影，沿着小路寻找宝箱。带上四件物资，再回到红色拱门。<br/>参考交大虚拟校园南门外观，按探索尺度重建。'}</p>
+      <h2 id="welcome-title">${IS_EAST ? '绕过跑道与树影，<br/>走遍整个东校区。' : IS_DISTRICT ? '从南门到明湖，<br/>走进这一片校园。' : IS_SIYUAN ? '走近思源楼，<br/>沿银杏大道漫游。' : '从南门出发，<br/>逛一小段校园。'}</h2>
+      <p class="intro">${IS_EAST ? '按你提供的整幅东校区图与已授权官网资料重建，串联运动场、体育馆、学生餐厅、宿舍、教学楼、图书馆与塔楼群。<br/>沿路寻找物资，穿过校门，到南门外横路上的撤离区。楼高、背侧和道路宽度为参考估算。' : IS_DISTRICT ? '按你选取的区域重建思源楼一带、图书馆、教学楼、明湖和天佑会堂，以道路和庭园连成一片。<br/>可切换区域总览，沿途搜集四件物资，再回南门。建筑细部与尺寸为参考估算。' : IS_SIYUAN ? '左侧思源西楼，中间思源楼，右侧思源东楼，三栋楼之间可沿道路通行。西楼后方为信息中心，东楼后方为科学会堂（后方两栋待建）。<br/>找到四件物资，再回到楼前集合点。' : '穿过树影，沿着小路寻找宝箱。带上四件物资，再回到红色拱门。<br/>参考交大虚拟校园南门外观，按探索尺度重建。'}</p>
       <div class="rules-grid"><div><strong>8</strong><span>只宝箱</span></div><div><strong>100</strong><span>撤离价值</span></div><div><strong>5 秒</strong><span>${IS_SIYUAN ? '集合点撤离' : '南门撤离'}</span></div></div>
       <p class="instruction"><kbd>W A S D</kbd> / 方向键移动<br/>移动鼠标转向 · <kbd>R</kbd> 重置镜头<br/><kbd>E</kbd> 长按搜索，按下开始撤离<br/><kbd>B</kbd> 背包 <kbd>Esc</kbd> 暂停</p>
       <p class="risk">每局 10 分钟，背包 6 格。失败或局中刷新会失去本局物资。试验进度独立保存。</p>
@@ -301,7 +306,7 @@ async function bootstrap(): Promise<void> {
       notify('上次探索已中断，本局物资已按失败处理。已保存收藏不受影响。');
     }
     view = new CampusView(element('world'), NIGHT_MODE, {
-      area: IS_DISTRICT ? 'district' : IS_SIYUAN ? 'siyuan' : 'south-gate',
+      area: IS_EAST ? 'east' : IS_DISTRICT ? 'district' : IS_SIYUAN ? 'siyuan' : 'south-gate',
       name: AREA_NAME,
       modelUrl: MODEL_URL,
       map: TRIAL_MAP,
@@ -587,12 +592,20 @@ async function bootstrap(): Promise<void> {
       }
       animationId = requestAnimationFrame(animate);
     };
-    animationId = requestAnimationFrame(animate);
+    // Resource initialization must finish before render() can clone chest textures.
     await view.init();
     if (disposed) {
       return;
     }
     resourcesReady = true;
+    if (IS_EAST) {
+      view.toggleOverview();
+      const overview = element<HTMLButtonElement>('overview-button');
+      overview.textContent = '返回人物';
+      overview.setAttribute('aria-pressed', 'true');
+    }
+    lastTime = performance.now();
+    animationId = requestAnimationFrame(animate);
     start.textContent = '开始这次漫游　→';
     start.disabled = !consent.checked || contextLost;
     element('loading').textContent = '校园已准备好 · 推荐使用电脑键鼠探索';

@@ -1,0 +1,97 @@
+{
+  "date": "2026-11-27",
+  "authorization": "用户于本会话明确授权参考官网建筑图片。",
+  "site": "https://map.bjtu.edu.cn/",
+  "files": [
+    {
+      "file": "east-campus-user.png",
+      "source": "用户提供整幅东校区图"
+    },
+    {
+      "file": "official-northeast.jpg",
+      "source": "官网地图：北部塔楼、图书馆、东侧楼群"
+    },
+    {
+      "file": "official-southwest.jpg",
+      "source": "官网地图：宿舍、教学楼、科教大厦与南门"
+    },
+    {
+      "file": "south-gate-user.png",
+      "source": "用户提供南门外观参考，2026-11-27"
+    },
+    {
+      "file": "south-gate-placement.png",
+      "source": "用户红圈指定的南侧入口位置，2026-11-27"
+    },
+    {
+      "file": "south-gate-spacing-user.png",
+      "source": "用户要求扩大门外地面并拉开校门与建筑距离的截图，2026-11-27"
+    },
+    {
+      "file": "youth-dorm3-separation-reference.png",
+      "source": "用户提供官网建筑参考，青年楼与3号宿舍楼独立分离，2026-11-27"
+    },
+    {
+      "file": "youth-dorm3-overlap-before.png",
+      "source": "用户指出重叠问题的修改前截图，2026-11-27"
+    },
+    {
+      "file": "teaching2-user-reference.png",
+      "source": "用户提供东教二楼建模参考：两端白色高楼与中部低矮红顶长廊，2026-11-27"
+    },
+    {
+      "file": "science-user-map.png",
+      "source": "用户提供官网科教大厦选中截图：主体、门洞、玻璃基座与屋顶，2026-11-28"
+    },
+    {
+      "file": "science-front-user-view.png",
+      "source": "用户指出东侧道路所见端面才是科教大厦正面，2026-11-28"
+    },
+    {
+      "file": "science-user-photo.png",
+      "source": "用户提供科教大厦入口实景：多层连桥、台阶及竖向金字，2026-11-28"
+    },
+    {
+      "file": "dining-user-map.png",
+      "source": "用户提供官网东区学生餐厅截图，要求独立且不与其他建筑相连，2026-11-28"
+    },
+    {
+      "file": "dining-east-front-user.png",
+      "source": "用户指认朝运动场的东向立面为餐厅正面，2026-11-29"
+    },
+    {
+      "file": "dining-remove-front-buildings-user.png",
+      "source": "用户要求删除餐厅前方体育馆与配套用房，2026-11-29"
+    },
+    {
+      "file": "dining-diagonal-front-user.png",
+      "source": "用户要求餐厅正面偏转约45度，朝向运动场与体育馆之间，2026-11-29"
+    },
+    {
+      "file": "gym-offset-user.png",
+      "source": "用户指出体育馆应与餐厅错位，不正对餐厅入口，2026-11-29"
+    },
+    {
+      "file": "basketball-fence-user-photo.png",
+      "source": "用户提供篮球场黑色菱形围网与敞开入口实景，2026-11-29"
+    },
+    {
+      "file": "continuing-user-map.png",
+      "source": "用户提供远程与继续教育学院官网外观：两层长条、橙色坡顶与中央门厅，2026-11-29"
+    },
+    {
+      "file": "continuing-user-photo.png",
+      "source": "用户提供继续教育学院正面实景：浅色瓷砖、竖窗、红字金属雨棚及玻璃门厅，2026-11-29"
+    },
+    {
+      "file": "gym-location-user.png",
+      "source": "用户标注近景：体育馆在餐厅南、5号宿舍北，配套用房在餐厅西侧围合院落，2026-11-29"
+    },
+    {
+      "file": "dining-user-photo.png",
+      "source": "用户提供东区学生餐厅入口实景：金字、露台、玻璃门厅与外梯，2026-11-28"
+    }
+  ],
+  "panorama": "https://map.bjtu.edu.cn/qj/bjddxq36/index.html",
+  "method": "人工参考重建，不是官网原始网格"
+}

@@ -1,9 +1,12 @@
+import type { PlayMapId } from '../../config/map-access';
 import { NetworkSession } from '../network/network-session';
 import { ROOM_CAPACITY, type RoomState } from '../network/network-protocol';
 import type { ConfirmHandle } from './confirm-dialog';
 
 interface LobbyOptions {
   readonly network: NetworkSession;
+  readonly selectedMap?: () => PlayMapId;
+  readonly onRoomState?: (state: RoomState | null) => void;
   readonly confirm: ConfirmHandle;
   readonly unlock: () => { unlocked: boolean; hint: string };
   readonly canPrepare: () => boolean;
@@ -96,7 +99,10 @@ export function bindRoomLobby(options: LobbyOptions) {
     const allReady =
       !!state &&
       state.players.every(
-        (player) => player.connected && (player.playerId === state?.hostId || player.ready),
+        (player) =>
+          player.connected &&
+          player.mapLoaded === true &&
+          (player.playerId === state?.hostId || player.ready),
       );
     const canPrepare = options.canPrepare();
     const hasActiveRoom = Boolean(activeRoomId);
@@ -123,6 +129,9 @@ export function bindRoomLobby(options: LobbyOptions) {
       : pendingAction === 'start'
         ? '正在开始…'
         : '开始游戏 ↗';
+    get('network-map-name').textContent =
+      (state?.mapId === 'east-campus' ? '东校区' : '南部校园') +
+      (state && state.players.some((player) => !player.mapLoaded) ? ' · 等待地图加载' : '');
     get('room-count').textContent = `${state?.players.length ?? 0} / ${capacity} 人`;
     get('room-readiness').textContent = state?.started
       ? `${state.players.filter((player) => player.finished).length} / ${state.players.length} 人已结束`
@@ -249,7 +258,11 @@ export function bindRoomLobby(options: LobbyOptions) {
   get<HTMLSelectElement>('network-admission').onchange = changeSettings;
   button('network-create').onclick = () => {
     if (!options.canEnter()) return;
-    request('create', () => network.createRoom(), '正在创建房间…');
+    request(
+      'create',
+      () => network.createRoom(options.selectedMap?.() ?? 'campus'),
+      '正在创建房间…',
+    );
   };
   roomInput.oninput = () => roomInput.setCustomValidity('');
   get<HTMLFormElement>('network-form').onsubmit = (event) => {
@@ -308,6 +321,7 @@ export function bindRoomLobby(options: LobbyOptions) {
       return;
     network.leave();
     state = null;
+    options.onRoomState?.(null);
     clearPending();
     lastStartedRound = lastFinishedRound = '';
     message = '已退出房间，可以创建或加入其他房间。';
@@ -341,6 +355,7 @@ export function bindRoomLobby(options: LobbyOptions) {
     if (incoming.type === 'room-state') {
       const previous = state;
       state = incoming;
+      options.onRoomState?.(state);
       clearPending();
       message = `房间 ${state.roomId} · ${state.players.length} / ${state.maxPlayers} 人${state.started ? ' · 游戏中' : state.admissionOpen === false ? ' · 已关闭加入' : ''}`;
       if (
@@ -370,7 +385,10 @@ export function bindRoomLobby(options: LobbyOptions) {
     else if (incoming.type === 'error') {
       clearPending();
       message = incoming.message;
-      if (!network.isInRoom()) state = null;
+      if (!network.isInRoom()) {
+        state = null;
+        options.onRoomState?.(null);
+      }
       options.onChange();
     }
   });
@@ -389,7 +407,11 @@ export function bindRoomLobby(options: LobbyOptions) {
     },
     createRoom: () => {
       if (!options.canEnter()) return;
-      request('create', () => network.createRoom(), '正在创建房间…');
+      request(
+        'create',
+        () => network.createRoom(options.selectedMap?.() ?? 'campus'),
+        '正在创建房间…',
+      );
     },
     joinRoom: (roomId: string) => {
       if (!options.canEnter()) return;

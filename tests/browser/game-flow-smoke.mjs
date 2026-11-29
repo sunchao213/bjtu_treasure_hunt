@@ -10,7 +10,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 // Real production frontend, browser, HTTP account saves, and WebSocket room service.
 // All accounts and saves belong to a separate local database. No production writes.
 const geometry = JSON.parse(await readFile('src/config/formal-campus.json', 'utf8'));
-const directory = resolve(`artifacts/game-flow-${Date.now()}`);
+const directory = resolve(
+  process.env.BROWSER_TEST_ARTIFACT_DIR ?? 'artifacts',
+  `game-flow-${Date.now()}`,
+);
 await mkdir(directory, { recursive: true });
 // Serve an isolated release copy so the cache upgrade test never edits the build under review.
 const contentRoot = join(directory, 'server');
@@ -67,9 +70,12 @@ const utilityEffectsOnly = process.argv.includes('--utility-effects-only');
 const detectorOnly = process.argv.includes('--detector-only');
 const quickNoteOnly = process.argv.includes('--quick-note-only');
 const rulerOnly = process.argv.includes('--ruler-only');
+const broomOnly = process.argv.includes('--broom-only');
 const catOnly = process.argv.includes('--cat-only');
 const spawningOnly = process.argv.includes('--spawning-only');
 const mallOnly = process.argv.includes('--mall-only');
+const eastOnly = process.argv.includes('--east-only');
+const eastRecoveryOnly = process.argv.includes('--east-recovery-only');
 
 function command(method, params = {}, sessionId) {
   const id = ++nextId;
@@ -91,8 +97,8 @@ async function evaluate(page, expression) {
   if (reply.exceptionDetails) throw new Error(JSON.stringify(reply.exceptionDetails));
   return reply.result.value;
 }
-async function until(page, expression) {
-  for (let attempt = 0; attempt < 150; attempt++) {
+async function until(page, expression, attempts = 150) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
     try {
       if (await evaluate(page, expression)) return;
     } catch (error) {
@@ -356,7 +362,14 @@ async function searchEvidence(page, itemId, screenshotName) {
 }
 async function newPage(
   name,
-  { mobile = false, failAsset = false, legacyCache = false, currency = 0, warehouse = [] } = {},
+  {
+    mobile = false,
+    failAsset = false,
+    legacyCache = false,
+    currency = 0,
+    warehouse = [],
+    chapters = [],
+  } = {},
 ) {
   const { browserContextId } = await command('Target.createBrowserContext', {
     disposeOnDetach: true,
@@ -375,13 +388,23 @@ async function newPage(
   await command(
     'Emulation.setDeviceMetricsOverride',
     {
-      width: mobile ? 390 : 1440,
-      height: mobile ? 844 : 900,
+      width: mobile ? 844 : 1440,
+      height: mobile ? 390 : 900,
       deviceScaleFactor: 1,
       mobile,
     },
     sessionId,
   );
+  if (mobile)
+    await command(
+      'Network.setUserAgentOverride',
+      {
+        userAgent:
+          'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+        platform: 'Linux armv8l',
+      },
+      sessionId,
+    );
   if (mobile)
     await command(
       'Emulation.setTouchEmulationEnabled',
@@ -417,7 +440,7 @@ async function newPage(
     }
     await screenshot(page, '36-login');
   }
-  if (currency === 0 && !warehouse.length) await click(page, '#tab-register');
+  if (currency === 0 && !warehouse.length && !chapters.length) await click(page, '#tab-register');
   else {
     await evaluate(
       page,
@@ -434,7 +457,7 @@ async function newPage(
       const { leaseToken, revision } = await post('/api/save/open', { clientId: crypto.randomUUID() });
       await post('/api/save', { leaseToken, revision, data: {
         schemaVersion: 4, currency: ${currency}, warehouse: ${JSON.stringify(warehouse)}, mailbox: [], codexIds: [],
-        unlockedChapterIds: [], settledRaidIds: [], activeRaid: null, lastResult: null,
+        unlockedChapterIds: ${JSON.stringify(chapters)}, settledRaidIds: [], activeRaid: null, lastResult: null,
       } });
       await post('/api/auth/logout', {});
     })()`,
@@ -1328,6 +1351,176 @@ async function verifyHealingFlow(itemId = 'bandage') {
     await screenshot(page, `${label}-${mobile ? 'mobile' : 'desktop'}-finished`);
     pass(
       `${mobile ? 'Mobile' : 'Desktop'} ${itemId}: full-health rejection, successful use, transparent sheet, head clearance, and animation completion`,
+    );
+    await command('Target.disposeBrowserContext', { browserContextId: page.browserContextId });
+  }
+}
+
+async function verifyBroomEffectFlow() {
+  for (const mobile of [false, true]) {
+    const page = await newPage(mobile ? 'broommob' : 'broompc', { mobile });
+    await consent(page);
+    await click(page, '#start');
+    await until(page, 'document.querySelector("#app").dataset.phase === "active"');
+    await until(
+      page,
+      '!document.querySelector(".explore-loader") || document.querySelector(".explore-loader").hidden',
+    );
+    await click(page, '#tutorial-skip');
+    await attachScene(page);
+    if (!mobile)
+      await command(
+        'Emulation.setDeviceMetricsOverride',
+        { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false },
+        page.id,
+      );
+    await evaluate(
+      page,
+      `(() => {
+      const combat = testScene.combat;
+      const map = combat.map();
+      const source = combat.enemies.find(e => e.kind === 'patrol' && e.species !== 'cat');
+      if (!source) throw Error('No patrol target');
+      globalThis.broomTarget = structuredClone(source);
+      combat.enemies = [];
+      combat.updateSpawns = () => [];
+      // Keep real attack collision/damage/cooldowns, hold enemy movement for stable screenshots.
+      combat.update = (dt) => { combat.tick(Math.min(100,dt)); return {
+        damage:0,calmed:[],slowHit:false,tinnitusHit:false,soundWaveHit:false,amplifierWindups:[]}; };
+      const origin = testScene.position;
+      const clear = p => !map.obstacles.some(r => p.x+120>r.x && p.x-120<r.x+r.width && p.y+120>r.y && p.y-120<r.y+r.height);
+      let found;
+      for(let dy=-160;dy<=160&&!found;dy+=40) for(let dx=-160;dx<=160&&!found;dx+=40) {
+        const p={x:origin.x+dx,y:origin.y+dy};
+        if(p.x>100&&p.y>100&&p.x<map.width-100&&p.y<map.height-100&&clear(p))found=p;
+      }
+      if(!found)throw Error('No clear broom test area');
+      testScene.position=found; testScene.aim=-Math.PI/2; testScene.view.resetCamera();
+      testScene.services.inventory.addLoot({instanceId:'broom-vfx',itemId:'long-broom',
+        origin:{kind:'raid-loot',obtainedInRaidId:testScene.services.controller.getView().raidId}});
+      testScene.syncHotbar(); testScene.assignQuickSlot(0,'broom-vfx');testScene.selectQuickSlot(0);
+      globalThis.broomClock=Date.now(); testScene.clock=()=>broomClock;
+      globalThis.broomInput={move:{x:0,y:0},aim:-Math.PI/2,interact:false,attack:false,hug:false,flashlight:false,refill:false,flare:false};
+      globalThis.broomStrike=(aim=-Math.PI/2)=>{
+        combat.attackCooldown=0; testScene.hitStopMs=0; broomClock+=700;
+        testScene.tick(0,{...broomInput,aim,attack:true});broomClock+=105;
+      };
+    })()`,
+    );
+
+    await until(
+      page,
+      'document.querySelectorAll("[data-hotbar-slot]")[0].dataset.instanceId === "broom-vfx"',
+    );
+    await until(page, 'document.querySelector("#notice").hidden');
+    await evaluate(page, 'broomStrike(-Math.PI/2)');
+    await until(
+      page,
+      'testScene.view.broomEffect.sweep.visible && testScene.view.broomEffect.dust.some(p=>p.visible)',
+    );
+    assert.equal(await evaluate(page, 'testScene.frame().rulerEffect'), undefined);
+    await screenshot(page, 'broom-' + (mobile ? 'mobile' : 'desktop') + '-miss');
+    const atlas = await evaluate(
+      page,
+      `(() => {
+      const v=testScene.view.broomEffect;const image=v.sweep.material.map.image;
+      const c=document.createElement('canvas');c.width=image.width;c.height=image.height;
+      const ctx=c.getContext('2d');ctx.drawImage(image,0,0);
+      const p=ctx.getImageData(0,0,c.width,c.height).data;
+      let transparent=0;for(let i=3;i<p.length;i+=4)if(p[i]===0)transparent++;
+      const last=ctx.getImageData(768,256,256,256).data;
+      return {size:[image.width,image.height],transparent:transparent/(c.width*c.height),lastEmpty:!last.some((a,i)=>i%4===3&&a>0),src:image.src,depthWrite:v.sweep.material.depthWrite,dustCount:v.dust.length};
+    })()`,
+    );
+    assert.deepEqual(atlas.size, [1024, 512]);
+    assert(atlas.transparent > 0.85);
+    assert(atlas.lastEmpty);
+    assert(atlas.src.includes('broom-sweep.png'));
+    assert.equal(atlas.depthWrite, false);
+    assert.equal(atlas.dustCount, 10);
+    await evaluate(
+      page,
+      `(() => {
+      broomTarget.position={x:testScene.position.x,y:testScene.position.y-70};broomTarget.health=70;broomTarget.state='patrol';
+      testScene.combat.enemies=[broomTarget];broomStrike(-Math.PI/2);
+    })()`,
+    );
+    await until(page, 'broomTarget.health===55 && testScene.view.broomEffect.sweep.visible');
+    const locked = await evaluate(page, 'structuredClone(testScene.frame().broomEffect)');
+    await evaluate(page, 'testScene.tick(0,{...broomInput,aim:Math.PI,attack:true})');
+    assert.deepEqual(
+      await evaluate(page, 'structuredClone(testScene.frame().broomEffect)'),
+      locked,
+    );
+    await screenshot(page, 'broom-' + (mobile ? 'mobile' : 'desktop') + '-hit');
+    const sizes = mobile
+      ? [[390, 844]]
+      : [
+          [1280, 720],
+          [1440, 900],
+          [1024, 576],
+        ];
+    for (const [width, height] of sizes) {
+      await command(
+        'Emulation.setDeviceMetricsOverride',
+        { width, height, deviceScaleFactor: 1, mobile },
+        page.id,
+      );
+      await delay(250);
+      assert(
+        await evaluate(
+          page,
+          'document.documentElement.scrollWidth===document.documentElement.clientWidth && document.documentElement.scrollHeight===document.documentElement.clientHeight',
+        ),
+      );
+      await screenshot(
+        page,
+        'broom-' + (mobile ? 'mobile' : 'desktop') + '-' + width + 'x' + height,
+      );
+    }
+    for (const aim of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+      await evaluate(page, 'testScene.combat.enemies=[];broomStrike(' + aim + ')');
+      await until(
+        page,
+        `(() => {const s=testScene.view.broomEffect.sweep,o=testScene.frame().broomEffect.origin;return s.visible&&Math.abs(s.position.x-o.x/32-Math.cos(${aim})*42/32)<.001&&Math.abs(s.position.z-o.y/32-Math.sin(${aim})*42/32)<.001;})()`,
+      );
+      const p = await evaluate(page, 'testScene.view.broomEffect.sweep.position.toArray()');
+      const origin = await evaluate(page, 'testScene.frame().broomEffect.origin');
+      assert(Math.abs(p[0] - origin.x / 32 - (Math.cos(aim) * 42) / 32) < 0.001);
+      assert(Math.abs(p[2] - origin.y / 32 - (Math.sin(aim) * 42) / 32) < 0.001);
+      assert(Math.abs(p[1] - 0.24) < 0.001);
+    }
+    await evaluate(page, 'broomClock+=160');
+    await until(
+      page,
+      '!testScene.view.broomEffect.sweep.visible && testScene.view.broomEffect.dust.some(p=>p.visible)',
+    );
+    await screenshot(page, 'broom-' + (mobile ? 'mobile' : 'desktop') + '-dust');
+    await evaluate(page, 'broomClock+=200');
+    await until(
+      page,
+      '!testScene.view.broomEffect.sweep.visible && !testScene.view.broomEffect.dust.some(p=>p.visible)',
+    );
+    await evaluate(page, 'testScene.combat.attackCooldown=0;testScene.hitStopMs=0');
+    if (mobile) await touchDrag(page, '[data-touch-action="SPACE"]', 0, 0);
+    else await press(page, ' ', 'Space', 32);
+    await until(page, 'testScene.view.broomEffect.sweep.visible');
+    await evaluate(page, 'broomClock+=105');
+    await screenshot(page, 'broom-' + (mobile ? 'mobile' : 'desktop') + '-input');
+    await click(page, '#open-raid-settings');
+    await until(
+      page,
+      '!testScene.view.broomEffect.sweep.visible && !testScene.view.broomEffect.dust.some(p=>p.visible)',
+    );
+    await evaluate(page, 'broomClock+=400');
+    await click(page, '#resume-raid');
+    await until(
+      page,
+      '!testScene.view.broomEffect.sweep.visible && !testScene.view.broomEffect.dust.some(p=>p.visible)',
+    );
+    pass(
+      (mobile ? 'Mobile' : 'Desktop') +
+        ' broom: transparent eight-frame sweep, delayed ground dust, real damage/miss, locked direction, four directions, expiry, pause, input and zero scroll',
     );
     await command('Target.disposeBrowserContext', { browserContextId: page.browserContextId });
   }
@@ -2346,6 +2539,390 @@ const marker = `(() => {
   return n ? {x:x/n,y:y/n} : null;
 })()`;
 
+async function navigateEast(page, target, aimAt = target) {
+  const geometry = JSON.parse(await readFile('src/config/formal-east-campus.json', 'utf8'));
+  const step = 16,
+    columns = Math.ceil(geometry.width / step),
+    rows = Math.ceil(geometry.height / step);
+  const clear = (p) =>
+    p.x >= 42 &&
+    p.y >= 47 &&
+    p.x <= geometry.width - 42 &&
+    p.y <= geometry.height - 47 &&
+    !geometry.obstacles.some(
+      (w) =>
+        p.x + 12 > w.x && p.x - 12 < w.x + w.width && p.y + 12 > w.y && p.y - 12 < w.y + w.height,
+    );
+  const center = (i) => ({
+    x: ((i % columns) + 0.5) * step,
+    y: (Math.floor(i / columns) + 0.5) * step,
+  });
+  const cells = new Uint8Array(columns * rows);
+  const from = await evaluate(page, '({...testScene.position})');
+  let start = 0,
+    end = 0,
+    fromDistance = Infinity,
+    toDistance = Infinity;
+  for (let i = 0; i < cells.length; i++) {
+    const p = center(i);
+    if (!clear(p)) continue;
+    cells[i] = 1;
+    const a = Math.hypot(p.x - from.x, p.y - from.y),
+      b = Math.hypot(p.x - target.x, p.y - target.y);
+    if (a < fromDistance) {
+      fromDistance = a;
+      start = i;
+    }
+    if (b < toDistance) {
+      toDistance = b;
+      end = i;
+    }
+  }
+  const parents = new Int32Array(cells.length).fill(-1),
+    queue = [start];
+  parents[start] = start;
+  for (let head = 0; head < queue.length && parents[end] === -1; head++) {
+    const i = queue[head];
+    for (const [dx, dy] of [
+      [-1, 0],
+      [1, 0],
+      [0, -1],
+      [0, 1],
+    ]) {
+      const x = (i % columns) + dx,
+        y = Math.floor(i / columns) + dy,
+        n = y * columns + x;
+      if (x < 0 || y < 0 || x >= columns || y >= rows || !cells[n] || parents[n] !== -1) continue;
+      parents[n] = i;
+      queue.push(n);
+    }
+  }
+  assert(parents[end] !== -1, 'reachable east-campus network route');
+  const route = [];
+  for (let i = end; ; i = parents[i]) {
+    route.push(center(i));
+    if (i === start) break;
+  }
+  route.reverse();
+  await evaluate(
+    page,
+    '(()=>{globalThis.eastRoute=' +
+      JSON.stringify(route) +
+      ';globalThis.eastAim=' +
+      JSON.stringify(aimAt) +
+      ';if(!testScene.originalEastRead)testScene.originalEastRead=testScene.controls.read.bind(testScene.controls);testScene.controls.read=(...args)=>{const input=testScene.originalEastRead(...args),p=testScene.position;while(eastRoute.length&&Math.hypot(eastRoute[0].x-p.x,eastRoute[0].y-p.y)<10)eastRoute.shift();const t=eastRoute[0];return {...input,move:t?{x:t.x-p.x,y:t.y-p.y}:{x:0,y:0},aim:Math.atan2(eastAim.y-p.y,eastAim.x-p.x)};};})()',
+  );
+  await until(page, 'eastRoute.length===0', 900);
+  await delay(200);
+}
+async function verifyEastRecoveryFlow() {
+  const chapters = ['siyuan-code', 'siyuan-key', 'soothe-monster'];
+  const page = await newPage('easterr', { chapters });
+  await consent(page);
+  await click(page, '#v19-map-open');
+  await command(
+    'Fetch.enable',
+    { patterns: [{ urlPattern: '*bjtu-east-campus/east-campus.glb*' }] },
+    page.id,
+  );
+  await click(page, '[data-play-map=east-campus]');
+  await until(page, 'document.querySelector("#game-load-status").dataset.state === "error"');
+  assert.equal(await evaluate(page, 'document.querySelector("#start").disabled'), true);
+  assert.equal(await evaluate(page, 'document.querySelector("[data-map-retry]").hidden'), false);
+  assert(
+    (await evaluate(page, 'document.querySelector("#map-select-status").textContent')).includes(
+      '加载失败',
+    ),
+  );
+  assert.equal(await evaluate(page, 'document.querySelector("#app").dataset.phase'), 'preparing');
+  await screenshot(page, 'east-load-failed');
+  await command('Fetch.disable', {}, page.id);
+  await click(page, '[data-map-retry]');
+  await until(page, 'document.querySelector("#game-load-status").dataset.state === "ready"');
+  assert.equal(
+    await evaluate(page, 'document.querySelector("#lobby-map-name").textContent'),
+    '东校区',
+  );
+  await evaluate(
+    page,
+    'for(const id of ["campus","east-campus","campus","east-campus"])document.querySelector("[data-play-map="+id+"]").click()',
+  );
+  await until(page, 'document.querySelector("#game-load-status").dataset.state === "ready"');
+  await delay(1000);
+  assert.equal(await evaluate(page, 'document.querySelectorAll("#game-canvas canvas").length'), 1);
+  await attachScene(page);
+  assert.equal(await evaluate(page, 'testScene.view.config.map.id'), 'east-campus');
+  assert.equal(await evaluate(page, 'testScene.services.controller.getView().phase'), 'preparing');
+  await screenshot(page, 'east-retry-and-rapid-switch');
+  await click(page, '[data-map-close]');
+  await command(
+    'Emulation.setDeviceMetricsOverride',
+    { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false },
+    page.id,
+  );
+  await click(page, '#start');
+  await until(
+    page,
+    'document.querySelector("#app").dataset.phase === "active" && document.querySelector(".explore-loader").hidden',
+  );
+  if (await evaluate(page, 'document.querySelector("#tutorial-skip").checkVisibility()'))
+    await click(page, '#tutorial-skip');
+  await screenshot(page, 'east-recovered-exploration');
+  await abandon(page);
+  pass(
+    'East GLB failure blocks launch, in-dialog retry preserves selection, rapid switching retains one live scene, and recovered exploration starts',
+  );
+  await verifyEastTouchFlow();
+}
+async function verifyEastTouchFlow() {
+  const chapters = ['siyuan-code', 'siyuan-key', 'soothe-monster'];
+  const mobile = await newPage('easttouch', { mobile: true, chapters });
+  await command(
+    'Emulation.setDeviceMetricsOverride',
+    { width: 844, height: 390, deviceScaleFactor: 1, mobile: true },
+    mobile.id,
+  );
+  await click(mobile, '#v19-map-open');
+  assert(
+    await evaluate(
+      mobile,
+      'document.documentElement.scrollWidth===document.documentElement.clientWidth && document.documentElement.scrollHeight===document.documentElement.clientHeight',
+    ),
+  );
+  const card = await evaluate(
+    mobile,
+    '(()=>{const r=document.querySelector("[data-play-map=east-campus]").getBoundingClientRect();return {width:r.width,height:r.height};})()',
+  );
+  assert(
+    card.width > 150 && card.height > 80,
+    'touch map choices remain readable after stage scaling',
+  );
+  await screenshot(mobile, 'east-selector-touch-landscape');
+  await click(mobile, '[data-play-map=east-campus]');
+  await until(mobile, 'document.querySelector("#game-load-status").dataset.state === "ready"');
+  await click(mobile, '[data-map-close]');
+  await consent(mobile);
+  await click(mobile, '#start');
+  await until(
+    mobile,
+    'document.querySelector("#app").dataset.phase === "active" && document.querySelector(".explore-loader").hidden',
+  );
+  await attachScene(mobile);
+  if (await evaluate(mobile, 'document.querySelector("#tutorial-skip").checkVisibility()'))
+    await click(mobile, '#tutorial-skip');
+  assert.equal(await evaluate(mobile, 'document.documentElement.dataset.touch'), 'true');
+  const before = await evaluate(mobile, '({...testScene.position})');
+  await touchDrag(mobile, '.touch-stick', 25, 0);
+  const after = await evaluate(mobile, '({...testScene.position})');
+  assert(
+    Math.hypot(after.x - before.x, after.y - before.y) > 1,
+    'the real touch movement control moves the player',
+  );
+  await screenshot(mobile, 'east-exploration-touch-landscape');
+  await abandon(mobile);
+  pass('Landscape touch simulation: east-campus selector, exploration and movement controls');
+}
+async function verifyEastCampusFlow() {
+  const chapters = ['siyuan-code', 'siyuan-key', 'soothe-monster'];
+  const page = await newPage('eaststory', { chapters: chapters.slice(0, 2) });
+  await attachScene(page);
+  await click(page, '#v19-map-open');
+  assert.equal(
+    await evaluate(page, 'document.querySelector("[data-play-map=east-campus]").disabled'),
+    true,
+  );
+  assert(
+    (
+      await evaluate(
+        page,
+        'document.querySelector("[data-play-map=east-campus] small").textContent',
+      )
+    ).includes('2/3'),
+  );
+  await screenshot(page, 'east-locked-two-chapters');
+  await click(page, '[data-map-close]');
+  await consent(page);
+  await click(page, '#start');
+  await until(
+    page,
+    'document.querySelector("#app").dataset.phase === "active" && document.querySelector(".explore-loader").hidden',
+  );
+  if (await evaluate(page, 'document.querySelector("#tutorial-skip").checkVisibility()'))
+    await click(page, '#tutorial-skip');
+  await searchEvidence(page, 'soothe-charm');
+  await searchEvidence(page, 'complete-record');
+  const addValue =
+    '(()=>{const {inventory,controller}=testScene.services;const raidId=controller.getView().raidId;for(let i=0;i<4;i++)inventory.addLoot({instanceId:raidId+":east-value:"+i,itemId:"gpa-charm",origin:{kind:"raid-loot",obtainedInRaidId:raidId}});})()';
+  await evaluate(page, addValue);
+  await standAt(page, geometry.spawn, 0);
+  await interact(page);
+  await until(
+    page,
+    'document.querySelector("#app").dataset.phase === "success" && document.querySelector("#story-dialog").open',
+  );
+  await click(page, '#story-skip');
+  await until(page, '!!document.querySelector("[data-chapter-story=soothe-monster]")');
+  await click(page, '#next');
+  await click(page, '#v19-map-open');
+  await until(page, '!document.querySelector("[data-play-map=east-campus]").disabled');
+  for (const [width, height] of [
+    [1280, 720],
+    [1440, 900],
+    [1024, 576],
+  ]) {
+    await command(
+      'Emulation.setDeviceMetricsOverride',
+      { width, height, deviceScaleFactor: 1, mobile: false },
+      page.id,
+    );
+    assert(
+      await evaluate(
+        page,
+        'document.documentElement.scrollWidth===document.documentElement.clientWidth && document.documentElement.scrollHeight===document.documentElement.clientHeight',
+      ),
+    );
+    const box = await evaluate(
+      page,
+      '(()=>{const b=document.querySelector("#map-select-dialog").getBoundingClientRect();return {x:b.x,y:b.y,right:b.right,bottom:b.bottom};})()',
+    );
+    assert(box.x >= 0 && box.y >= 0 && box.right <= width + 1 && box.bottom <= height + 1);
+    await screenshot(page, 'east-selector-' + width);
+  }
+  const chooseEast = async (target) => {
+    await click(target, '[data-play-map=east-campus]');
+    await until(
+      target,
+      'document.querySelector("#game-load-status").dataset.state === "ready" && document.querySelector("#lobby-map-name").textContent === "东校区"',
+    );
+    await click(target, '[data-map-close]');
+    await attachScene(target);
+  };
+  await chooseEast(page);
+  await consent(page);
+  await click(page, '#start');
+  await until(
+    page,
+    'document.querySelector("#app").dataset.phase === "active" && document.querySelector(".explore-loader").hidden',
+  );
+  assert.equal(await evaluate(page, 'testScene.searchPoints.length'), 11);
+  assert.equal(await evaluate(page, 'testScene.storyMarkers().length'), 0);
+  const point = await evaluate(page, 'testScene.searchPoints.find(p=>p.tier==="normal")');
+  await standAt(page, point);
+  await interact(page, 2300);
+  await until(page, 'testScene.search.isOpened(' + JSON.stringify(point.id) + ')');
+  await screenshot(page, 'east-solo-exploration');
+  await evaluate(page, addValue);
+  await standAt(page, { x: 2100, y: 4890 }, 0);
+  await interact(page);
+  await until(page, 'document.querySelector("#app").dataset.phase === "success"');
+  assert.equal(
+    await evaluate(page, 'testScene.services.controller.getView().result.questComplete'),
+    false,
+  );
+  await screenshot(page, 'east-solo-settlement');
+  await click(page, '#next');
+  await command('Page.reload', {}, page.id);
+  await until(page, 'document.querySelector("#game-load-status")?.dataset.state === "ready"');
+  await click(page, '#v19-map-open');
+  await chooseEast(page);
+  pass(
+    'Third chapter interactions, ending-gated unlock, east solo search/extraction, reload persistence, and three desktop selector sizes',
+  );
+  const guest = await newPage('eastguest', { chapters });
+  const locked = await newPage('eastlocked');
+  await click(page, '#mode-room');
+  await until(page, '!document.querySelector("#network-create").disabled');
+  await click(page, '#network-create');
+  await until(page, '/^[0-9]{6}$/.test(document.querySelector("#room-state-title").textContent)');
+  const code = await evaluate(page, 'document.querySelector("#room-state-title").textContent');
+  for (const other of [locked, guest]) {
+    await click(other, '#mode-room');
+    await until(other, '!document.querySelector("#network-join").disabled');
+    await evaluate(other, 'document.querySelector("#network-room").value=' + JSON.stringify(code));
+    await click(other, '#network-join');
+    if (other === locked)
+      await until(
+        other,
+        'document.querySelector("#network-status").textContent.includes("三个剧情")',
+      );
+  }
+  await until(
+    guest,
+    'document.querySelector("#network-map-name").textContent.includes("东校区") && document.querySelector("#game-load-status").dataset.state === "ready"',
+  );
+  await consent(page);
+  await consent(guest);
+  await click(guest, '#network-ready');
+  await until(page, '!document.querySelector("#network-start").disabled');
+  await screenshot(page, 'east-room-ready');
+  await click(page, '#network-start');
+  for (const member of [page, guest]) {
+    await until(
+      member,
+      'document.querySelector("#app").dataset.phase === "active" && document.querySelector(".explore-loader").hidden',
+    );
+    await attachScene(member);
+    if (await evaluate(member, 'document.querySelector("#tutorial-skip").checkVisibility()'))
+      await click(member, '#tutorial-skip');
+    await evaluate(
+      member,
+      'testScene.services.controller.activateInvulnerability(120000);testScene.combat.enemies=[];testScene.combat.updateSpawns=()=>[]',
+    );
+  }
+  assert.equal(
+    await evaluate(page, 'testScene.services.network.getRoomState().mapId'),
+    'east-campus',
+  );
+  assert.deepEqual(
+    await evaluate(page, 'testScene.searchPoints.map(p=>[p.id,p.x,p.y])'),
+    await evaluate(guest, 'testScene.searchPoints.map(p=>[p.id,p.x,p.y])'),
+  );
+  const before = await evaluate(page, '({...testScene.position})');
+  await move(page, 550);
+  await delay(250);
+  const after = await evaluate(page, '({...testScene.position})');
+  assert(Math.hypot(after.x - before.x, after.y - before.y) > 10);
+  const selfId = await evaluate(page, 'testScene.services.network.getPlayerId()');
+  assert(await evaluate(guest, 'testScene.teammates.has(' + JSON.stringify(selfId) + ')'));
+  await screenshot(guest, 'east-room-teammates');
+  const shared = await evaluate(
+    page,
+    'testScene.searchPoints.filter(p=>p.tier==="normal").sort((a,b)=>Math.hypot(a.x-testScene.position.x,a.y-testScene.position.y)-Math.hypot(b.x-testScene.position.x,b.y-testScene.position.y))[0]',
+  );
+  const standing = { x: shared.x, y: shared.y + 35 };
+  await navigateEast(page, standing, shared);
+  await interact(page, 2500);
+  await until(
+    page,
+    'testScene.services.inventory.getCarriedItems().some(i=>i.instanceId.endsWith(' +
+      JSON.stringify(':' + shared.id) +
+      '))',
+  );
+  await until(guest, 'testScene.search.isOpened(' + JSON.stringify(shared.id) + ')');
+  assert.equal(
+    await evaluate(
+      guest,
+      'testScene.services.inventory.getCarriedItems().some(i=>i.instanceId.endsWith(' +
+        JSON.stringify(':' + shared.id) +
+        '))',
+    ),
+    false,
+  );
+  await screenshot(page, 'east-room-shared-search');
+  for (const member of [page, guest]) {
+    await evaluate(member, addValue);
+    await navigateEast(member, { x: 2100, y: 4890 });
+    await interact(member);
+    await until(member, 'document.querySelector("#app").dataset.phase === "success"');
+    await screenshot(member, 'east-room-settlement-' + member.name);
+  }
+  for (const member of [page, guest]) await click(member, '#next');
+  pass(
+    'Unlocked duo loads east campus, synchronizes movement, collects a server-confirmed shared chest once, and extracts successfully; an incomplete account is rejected',
+  );
+  await verifyEastTouchFlow();
+}
+
 try {
   for (let attempt = 0; attempt < 100; attempt++) {
     if (server.exitCode !== null) throw new Error(logs);
@@ -2420,7 +2997,11 @@ try {
     }
   });
 
-  if (lobbySkinOnly) {
+  if (eastRecoveryOnly) {
+    await verifyEastRecoveryFlow();
+  } else if (eastOnly) {
+    await verifyEastCampusFlow();
+  } else if (lobbySkinOnly) {
     const page = await newPage('lobbyskin', { currency: 1376 });
     assert.equal(
       await evaluate(page, 'document.querySelector("#mail-unread-badge").textContent'),
@@ -2611,6 +3192,8 @@ try {
     );
   } else if (spawningOnly) {
     await verifySpawningFlow();
+  } else if (broomOnly) {
+    await verifyBroomEffectFlow();
   } else if (rulerOnly) {
     await verifyRulerEffectFlow();
   } else if (catOnly) {
@@ -3518,7 +4101,7 @@ try {
     );
     await screenshot(mobile, '06-mobile-game');
     pass(
-      'Portrait touch device: landscape layout, movement and aim sticks, attack isolation and map camera drag',
+      'Landscape touch device: landscape layout, movement and aim sticks, attack isolation and map camera drag',
     );
 
     const failed = await newPage('missing', { failAsset: true });

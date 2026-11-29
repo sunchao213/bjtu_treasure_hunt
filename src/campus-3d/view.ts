@@ -20,7 +20,8 @@ import {
   UTILITY_ITEM_EFFECTS,
 } from '../config/item-effects';
 import { RulerEffectView } from './ruler-effect-view';
-import { RULER_EFFECT } from '../config/weapon-effects';
+import { BROOM_EFFECT, RULER_EFFECT } from '../config/weapon-effects';
+import { BroomEffectView } from './broom-effect-view';
 import { QuickNoteEffectView } from './quick-note-effect-view';
 import { DetectorEffectView } from './detector-effect-view';
 import { UtilityItemEffectsView } from './utility-item-effects-view';
@@ -134,12 +135,16 @@ export class CampusView implements WorldView {
   private detectorEffect?: DetectorEffectView;
   private quickNoteEffect?: QuickNoteEffectView;
   private rulerEffect?: RulerEffectView;
+  private broomEffect?: BroomEffectView;
   private utilityEffects?: UtilityItemEffectsView;
   private readonly treePlayerProbe = new THREE.Vector3();
   private readonly treeLandmarkProbes: THREE.Vector3[];
 
   private get isDistrict() {
-    return this.config.area === 'district';
+    return this.config.area === 'district' || this.config.area === 'east';
+  }
+  private mapCenter(): THREE.Vector3 {
+    return new THREE.Vector3(this.config.map.width / 64, 0, this.config.map.height / 64);
   }
   private get isSiyuan() {
     return this.config.area === 'siyuan';
@@ -242,8 +247,9 @@ export class CampusView implements WorldView {
     }
     if (this.isDistrict) {
       sun.position.set(-20, 105, 50);
-      sun.target.position.set(51, 0, 52);
-      this.target.set(51, 0, 52);
+      const center = this.mapCenter();
+      sun.target.position.copy(center);
+      this.target.copy(center);
       this.camera.far = 400;
     }
     sun.castShadow = true;
@@ -442,6 +448,7 @@ export class CampusView implements WorldView {
       load(RULER_EFFECT.sparksAsset),
     ]);
     this.rulerEffect = new RulerEffectView(this.scene, rulerSlash, rulerSparks);
+    this.broomEffect = new BroomEffectView(this.scene, await load(BROOM_EFFECT.asset));
     await this.enemyView?.init();
     await Promise.all(
       (Object.keys(CHEST_TIERS) as ChestTier[]).map(async (tier) => {
@@ -539,7 +546,9 @@ export class CampusView implements WorldView {
     this.renderer.setSize(width, height, false);
     const aspect = width / height;
     if (this.isDistrict) {
-      const halfHeight = this.overview ? Math.max(59, 59 / aspect) : 20;
+      const halfHeight = this.overview
+        ? Math.max(this.config.map.height / 64 + 8, (this.config.map.width / 64 + 8) / aspect)
+        : 20;
       this.camera.top = halfHeight;
       this.camera.bottom = -halfHeight;
     }
@@ -595,7 +604,7 @@ export class CampusView implements WorldView {
     this.playerMaterial.color.set(frame.night.enabled ? 0xa6b7d1 : 0xffffff);
     const destination = this.isDistrict
       ? this.overview
-        ? new THREE.Vector3(51, 0, 52)
+        ? this.mapCenter()
         : new THREE.Vector3(
             THREE.MathUtils.clamp(focus.x, 17, this.config.map.width / 32 - 17),
             0,
@@ -654,6 +663,7 @@ export class CampusView implements WorldView {
     this.detectorEffect?.update(frame.detectorEffect, frame.position, camera);
     this.quickNoteEffect?.update(frame.quickNoteEffect, frame.position, camera);
     this.rulerEffect?.update(frame.rulerEffect, camera, frame.position);
+    this.broomEffect?.update(frame.broomEffect, camera);
     this.utilityEffects?.update(
       frame.utilityEffects ?? [],
       frame.position,
@@ -1222,19 +1232,28 @@ export class CampusView implements WorldView {
       }
     }
     const zone = this.config.map.extraction;
+    const extractionHeight = this.config.area === 'east' ? 0.075 : 0.025;
     const extraction = new THREE.Mesh(
       new THREE.PlaneGeometry(zone.width / 32, zone.height / 32),
       this.extractionMaterial,
     );
     extraction.rotation.x = -Math.PI / 2;
-    extraction.position.set((zone.x + zone.width / 2) / 32, 0.025, (zone.y + zone.height / 2) / 32);
+    extraction.position.set(
+      (zone.x + zone.width / 2) / 32,
+      extractionHeight,
+      (zone.y + zone.height / 2) / 32,
+    );
     this.scene.add(extraction);
     const outline = new THREE.LineLoop(
       new THREE.BufferGeometry().setFromPoints([
-        new THREE.Vector3(zone.x / 32, 0.035, zone.y / 32),
-        new THREE.Vector3((zone.x + zone.width) / 32, 0.035, zone.y / 32),
-        new THREE.Vector3((zone.x + zone.width) / 32, 0.035, (zone.y + zone.height) / 32),
-        new THREE.Vector3(zone.x / 32, 0.035, (zone.y + zone.height) / 32),
+        new THREE.Vector3(zone.x / 32, extractionHeight + 0.01, zone.y / 32),
+        new THREE.Vector3((zone.x + zone.width) / 32, extractionHeight + 0.01, zone.y / 32),
+        new THREE.Vector3(
+          (zone.x + zone.width) / 32,
+          extractionHeight + 0.01,
+          (zone.y + zone.height) / 32,
+        ),
+        new THREE.Vector3(zone.x / 32, extractionHeight + 0.01, (zone.y + zone.height) / 32),
       ]),
       new THREE.LineBasicMaterial({ color: 0xeff4cb }),
     );

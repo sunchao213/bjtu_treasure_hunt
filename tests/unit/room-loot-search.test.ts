@@ -44,6 +44,8 @@ function setup(accept = true) {
   network.createRoom();
   socket.receive({
     type: 'room-state',
+    mapId: 'campus',
+    mapRevision: 1,
     roomId: '123456',
     tick: 1,
     hostId: 'p1',
@@ -112,6 +114,8 @@ describe('room loot receipt boundary', () => {
       if (mode === 'old-round')
         t.socket.receive({
           type: 'room-state',
+          mapId: 'campus',
+          mapRevision: 1,
           roomId: '123456',
           tick: 2,
           hostId: 'p1',

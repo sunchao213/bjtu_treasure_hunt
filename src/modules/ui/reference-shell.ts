@@ -45,7 +45,7 @@ export function prepViewMarkup(): string {
               <button class="v19-hotspot v19-teammate v19-teammate-two" type="button" aria-label="邀请队友" data-open-room></button>
               <button class="v19-hotspot v19-teammate v19-teammate-three" type="button" aria-label="邀请队友" data-open-room></button>
               <div class="v19-fill-cost"><span>需要消耗</span><b aria-hidden="true">●</b><span>100</span></div>
-              <button id="v19-map-open" class="v19-hotspot v19-map-card" type="button" aria-label="查看海淀校区地图"></button>
+              <button id="v19-map-open" class="v19-hotspot v19-map-card" type="button" aria-label="选择地图：南部校园"><span id="lobby-map-name">南部校园</span></button>
               <button id="mode-room" class="v19-hotspot v19-hidden-mode" type="button" aria-label="组队探索"></button>
               <!-- 联机房间页的程序化入口；v19 大厅的好友图标改为打开好友面板，房间仍由队友位与模式按钮进入。 -->
               <button id="open-room" class="v19-sr-only" type="button" tabindex="-1" aria-hidden="true">联机房间</button>
@@ -68,6 +68,16 @@ export function prepViewMarkup(): string {
               <p class="v19-sr-only" id="lobby-prepare-title">行前准备</p>
             </div>
 
+            <dialog id="map-select-dialog" class="v19-dialog map-select-dialog" aria-labelledby="map-select-title">
+              <header><h2 id="map-select-title">选择探索地图</h2><button type="button" data-map-close>关闭</button></header>
+              <p id="map-select-status" role="status"></p>
+              <div class="map-select-list">
+                <button type="button" data-play-map="campus" aria-pressed="true"><strong>南部校园</strong><span>思源楼、明湖与三章校园剧情</span><small>已选择</small></button>
+                <button type="button" data-play-map="east-campus" aria-pressed="false"><strong>东校区</strong><span>教学楼群、运动场与南门外撤离点</span><small>完成三个剧情章节后解锁</small></button>
+              </div>
+              <button type="button" class="rules-button" data-map-retry hidden>重新加载地图</button>
+              <button type="button" class="rules-button" data-map-preview>预览当前地图</button>
+            </dialog>
             <dialog id="v19-mission-dialog" class="v19-dialog" aria-labelledby="v19-mission-title">
               <header><h2 id="v19-mission-title">本局任务</h2><button type="button" data-v19-close>关闭</button></header>
               <div id="lobby-missions"></div><ol id="prep-goals" class="prep-goals" aria-label="本局目标"></ol>
