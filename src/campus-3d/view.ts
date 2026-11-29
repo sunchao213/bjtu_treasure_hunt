@@ -20,7 +20,8 @@ import {
   UTILITY_ITEM_EFFECTS,
 } from '../config/item-effects';
 import { RulerEffectView } from './ruler-effect-view';
-import { RULER_EFFECT } from '../config/weapon-effects';
+import { BROOM_EFFECT, RULER_EFFECT } from '../config/weapon-effects';
+import { BroomEffectView } from './broom-effect-view';
 import { QuickNoteEffectView } from './quick-note-effect-view';
 import { DetectorEffectView } from './detector-effect-view';
 import { UtilityItemEffectsView } from './utility-item-effects-view';
@@ -134,6 +135,7 @@ export class CampusView implements WorldView {
   private detectorEffect?: DetectorEffectView;
   private quickNoteEffect?: QuickNoteEffectView;
   private rulerEffect?: RulerEffectView;
+  private broomEffect?: BroomEffectView;
   private utilityEffects?: UtilityItemEffectsView;
   private readonly treePlayerProbe = new THREE.Vector3();
   private readonly treeLandmarkProbes: THREE.Vector3[];
@@ -442,6 +444,7 @@ export class CampusView implements WorldView {
       load(RULER_EFFECT.sparksAsset),
     ]);
     this.rulerEffect = new RulerEffectView(this.scene, rulerSlash, rulerSparks);
+    this.broomEffect = new BroomEffectView(this.scene, await load(BROOM_EFFECT.asset));
     await this.enemyView?.init();
     await Promise.all(
       (Object.keys(CHEST_TIERS) as ChestTier[]).map(async (tier) => {
@@ -654,6 +657,7 @@ export class CampusView implements WorldView {
     this.detectorEffect?.update(frame.detectorEffect, frame.position, camera);
     this.quickNoteEffect?.update(frame.quickNoteEffect, frame.position, camera);
     this.rulerEffect?.update(frame.rulerEffect, camera, frame.position);
+    this.broomEffect?.update(frame.broomEffect, camera);
     this.utilityEffects?.update(
       frame.utilityEffects ?? [],
       frame.position,

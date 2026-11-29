@@ -10,7 +10,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 // Real production frontend, browser, HTTP account saves, and WebSocket room service.
 // All accounts and saves belong to a separate local database. No production writes.
 const geometry = JSON.parse(await readFile('src/config/formal-campus.json', 'utf8'));
-const directory = resolve(`artifacts/game-flow-${Date.now()}`);
+const directory = resolve(
+  process.env.BROWSER_TEST_ARTIFACT_DIR ?? 'artifacts',
+  `game-flow-${Date.now()}`,
+);
 await mkdir(directory, { recursive: true });
 // Serve an isolated release copy so the cache upgrade test never edits the build under review.
 const contentRoot = join(directory, 'server');
@@ -67,6 +70,7 @@ const utilityEffectsOnly = process.argv.includes('--utility-effects-only');
 const detectorOnly = process.argv.includes('--detector-only');
 const quickNoteOnly = process.argv.includes('--quick-note-only');
 const rulerOnly = process.argv.includes('--ruler-only');
+const broomOnly = process.argv.includes('--broom-only');
 const catOnly = process.argv.includes('--cat-only');
 const spawningOnly = process.argv.includes('--spawning-only');
 const mallOnly = process.argv.includes('--mall-only');
@@ -1328,6 +1332,176 @@ async function verifyHealingFlow(itemId = 'bandage') {
     await screenshot(page, `${label}-${mobile ? 'mobile' : 'desktop'}-finished`);
     pass(
       `${mobile ? 'Mobile' : 'Desktop'} ${itemId}: full-health rejection, successful use, transparent sheet, head clearance, and animation completion`,
+    );
+    await command('Target.disposeBrowserContext', { browserContextId: page.browserContextId });
+  }
+}
+
+async function verifyBroomEffectFlow() {
+  for (const mobile of [false, true]) {
+    const page = await newPage(mobile ? 'broommob' : 'broompc', { mobile });
+    await consent(page);
+    await click(page, '#start');
+    await until(page, 'document.querySelector("#app").dataset.phase === "active"');
+    await until(
+      page,
+      '!document.querySelector(".explore-loader") || document.querySelector(".explore-loader").hidden',
+    );
+    await click(page, '#tutorial-skip');
+    await attachScene(page);
+    if (!mobile)
+      await command(
+        'Emulation.setDeviceMetricsOverride',
+        { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false },
+        page.id,
+      );
+    await evaluate(
+      page,
+      `(() => {
+      const combat = testScene.combat;
+      const map = combat.map();
+      const source = combat.enemies.find(e => e.kind === 'patrol' && e.species !== 'cat');
+      if (!source) throw Error('No patrol target');
+      globalThis.broomTarget = structuredClone(source);
+      combat.enemies = [];
+      combat.updateSpawns = () => [];
+      // Keep real attack collision/damage/cooldowns, hold enemy movement for stable screenshots.
+      combat.update = (dt) => { combat.tick(Math.min(100,dt)); return {
+        damage:0,calmed:[],slowHit:false,tinnitusHit:false,soundWaveHit:false,amplifierWindups:[]}; };
+      const origin = testScene.position;
+      const clear = p => !map.obstacles.some(r => p.x+120>r.x && p.x-120<r.x+r.width && p.y+120>r.y && p.y-120<r.y+r.height);
+      let found;
+      for(let dy=-160;dy<=160&&!found;dy+=40) for(let dx=-160;dx<=160&&!found;dx+=40) {
+        const p={x:origin.x+dx,y:origin.y+dy};
+        if(p.x>100&&p.y>100&&p.x<map.width-100&&p.y<map.height-100&&clear(p))found=p;
+      }
+      if(!found)throw Error('No clear broom test area');
+      testScene.position=found; testScene.aim=-Math.PI/2; testScene.view.resetCamera();
+      testScene.services.inventory.addLoot({instanceId:'broom-vfx',itemId:'long-broom',
+        origin:{kind:'raid-loot',obtainedInRaidId:testScene.services.controller.getView().raidId}});
+      testScene.syncHotbar(); testScene.assignQuickSlot(0,'broom-vfx');testScene.selectQuickSlot(0);
+      globalThis.broomClock=Date.now(); testScene.clock=()=>broomClock;
+      globalThis.broomInput={move:{x:0,y:0},aim:-Math.PI/2,interact:false,attack:false,hug:false,flashlight:false,refill:false,flare:false};
+      globalThis.broomStrike=(aim=-Math.PI/2)=>{
+        combat.attackCooldown=0; testScene.hitStopMs=0; broomClock+=700;
+        testScene.tick(0,{...broomInput,aim,attack:true});broomClock+=105;
+      };
+    })()`,
+    );
+
+    await until(
+      page,
+      'document.querySelectorAll("[data-hotbar-slot]")[0].dataset.instanceId === "broom-vfx"',
+    );
+    await until(page, 'document.querySelector("#notice").hidden');
+    await evaluate(page, 'broomStrike(-Math.PI/2)');
+    await until(
+      page,
+      'testScene.view.broomEffect.sweep.visible && testScene.view.broomEffect.dust.some(p=>p.visible)',
+    );
+    assert.equal(await evaluate(page, 'testScene.frame().rulerEffect'), undefined);
+    await screenshot(page, 'broom-' + (mobile ? 'mobile' : 'desktop') + '-miss');
+    const atlas = await evaluate(
+      page,
+      `(() => {
+      const v=testScene.view.broomEffect;const image=v.sweep.material.map.image;
+      const c=document.createElement('canvas');c.width=image.width;c.height=image.height;
+      const ctx=c.getContext('2d');ctx.drawImage(image,0,0);
+      const p=ctx.getImageData(0,0,c.width,c.height).data;
+      let transparent=0;for(let i=3;i<p.length;i+=4)if(p[i]===0)transparent++;
+      const last=ctx.getImageData(768,256,256,256).data;
+      return {size:[image.width,image.height],transparent:transparent/(c.width*c.height),lastEmpty:!last.some((a,i)=>i%4===3&&a>0),src:image.src,depthWrite:v.sweep.material.depthWrite,dustCount:v.dust.length};
+    })()`,
+    );
+    assert.deepEqual(atlas.size, [1024, 512]);
+    assert(atlas.transparent > 0.85);
+    assert(atlas.lastEmpty);
+    assert(atlas.src.includes('broom-sweep.png'));
+    assert.equal(atlas.depthWrite, false);
+    assert.equal(atlas.dustCount, 10);
+    await evaluate(
+      page,
+      `(() => {
+      broomTarget.position={x:testScene.position.x,y:testScene.position.y-70};broomTarget.health=70;broomTarget.state='patrol';
+      testScene.combat.enemies=[broomTarget];broomStrike(-Math.PI/2);
+    })()`,
+    );
+    await until(page, 'broomTarget.health===55 && testScene.view.broomEffect.sweep.visible');
+    const locked = await evaluate(page, 'structuredClone(testScene.frame().broomEffect)');
+    await evaluate(page, 'testScene.tick(0,{...broomInput,aim:Math.PI,attack:true})');
+    assert.deepEqual(
+      await evaluate(page, 'structuredClone(testScene.frame().broomEffect)'),
+      locked,
+    );
+    await screenshot(page, 'broom-' + (mobile ? 'mobile' : 'desktop') + '-hit');
+    const sizes = mobile
+      ? [[390, 844]]
+      : [
+          [1280, 720],
+          [1440, 900],
+          [1024, 576],
+        ];
+    for (const [width, height] of sizes) {
+      await command(
+        'Emulation.setDeviceMetricsOverride',
+        { width, height, deviceScaleFactor: 1, mobile },
+        page.id,
+      );
+      await delay(250);
+      assert(
+        await evaluate(
+          page,
+          'document.documentElement.scrollWidth===document.documentElement.clientWidth && document.documentElement.scrollHeight===document.documentElement.clientHeight',
+        ),
+      );
+      await screenshot(
+        page,
+        'broom-' + (mobile ? 'mobile' : 'desktop') + '-' + width + 'x' + height,
+      );
+    }
+    for (const aim of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+      await evaluate(page, 'testScene.combat.enemies=[];broomStrike(' + aim + ')');
+      await until(
+        page,
+        `(() => {const s=testScene.view.broomEffect.sweep,o=testScene.frame().broomEffect.origin;return s.visible&&Math.abs(s.position.x-o.x/32-Math.cos(${aim})*42/32)<.001&&Math.abs(s.position.z-o.y/32-Math.sin(${aim})*42/32)<.001;})()`,
+      );
+      const p = await evaluate(page, 'testScene.view.broomEffect.sweep.position.toArray()');
+      const origin = await evaluate(page, 'testScene.frame().broomEffect.origin');
+      assert(Math.abs(p[0] - origin.x / 32 - (Math.cos(aim) * 42) / 32) < 0.001);
+      assert(Math.abs(p[2] - origin.y / 32 - (Math.sin(aim) * 42) / 32) < 0.001);
+      assert(Math.abs(p[1] - 0.24) < 0.001);
+    }
+    await evaluate(page, 'broomClock+=160');
+    await until(
+      page,
+      '!testScene.view.broomEffect.sweep.visible && testScene.view.broomEffect.dust.some(p=>p.visible)',
+    );
+    await screenshot(page, 'broom-' + (mobile ? 'mobile' : 'desktop') + '-dust');
+    await evaluate(page, 'broomClock+=200');
+    await until(
+      page,
+      '!testScene.view.broomEffect.sweep.visible && !testScene.view.broomEffect.dust.some(p=>p.visible)',
+    );
+    await evaluate(page, 'testScene.combat.attackCooldown=0;testScene.hitStopMs=0');
+    if (mobile) await touchDrag(page, '[data-touch-action="SPACE"]', 0, 0);
+    else await press(page, ' ', 'Space', 32);
+    await until(page, 'testScene.view.broomEffect.sweep.visible');
+    await evaluate(page, 'broomClock+=105');
+    await screenshot(page, 'broom-' + (mobile ? 'mobile' : 'desktop') + '-input');
+    await click(page, '#open-raid-settings');
+    await until(
+      page,
+      '!testScene.view.broomEffect.sweep.visible && !testScene.view.broomEffect.dust.some(p=>p.visible)',
+    );
+    await evaluate(page, 'broomClock+=400');
+    await click(page, '#resume-raid');
+    await until(
+      page,
+      '!testScene.view.broomEffect.sweep.visible && !testScene.view.broomEffect.dust.some(p=>p.visible)',
+    );
+    pass(
+      (mobile ? 'Mobile' : 'Desktop') +
+        ' broom: transparent eight-frame sweep, delayed ground dust, real damage/miss, locked direction, four directions, expiry, pause, input and zero scroll',
     );
     await command('Target.disposeBrowserContext', { browserContextId: page.browserContextId });
   }
@@ -2611,6 +2785,8 @@ try {
     );
   } else if (spawningOnly) {
     await verifySpawningFlow();
+  } else if (broomOnly) {
+    await verifyBroomEffectFlow();
   } else if (rulerOnly) {
     await verifyRulerEffectFlow();
   } else if (catOnly) {

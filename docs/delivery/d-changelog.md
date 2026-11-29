@@ -307,3 +307,14 @@
 npm run check被仓库原有8处Prettier问题阻断，未修改这些无关文件。ESLint、TypeScript、数据库3项测试及最终生产构建通过。全量单测以npx vitest run --testTimeout=30000复跑，90文件/655项全部通过（东校区路径测试需要超过默认5秒的执行时间）；首次并行验证时的东校区超时和生成中模型体积失败已在当前模型复测通过。未推送。
 
 正式游戏补验收：用户明确要求以主游戏人物为准。确认src/game.ts → FormalWorldScene → CampusView加载同一张characters/player/player-walk.png；本修复作用于正式游戏人物。复用正式游戏浏览器测试工具，在独立服务端、临时数据库与Chrome档案中完成注册登录 → 大厅 → 开始夜间探索 → W/S/A/D实际移动，读取实际人物材质确认已加载清理后的行走贴图，头顶透明区无残留像素。正式页面在1280×720、1600×900、960×540均无滚动，未捕获运行时异常。证据：artifacts/game-flow-1795926367237/production-player-report.json、production-player-walk-w.png。补验收后的npm run check被当前工作区10处无关Prettier问题阻断（包括另两份正在修改的地图文档）；本次涉及文件单独检查通过。本轮仅暂存并本地提交人物贴图、生成脚本、回归测试及CHG-60文档，其他未提交改动保留。
+
+## 十六、2026-11-26 长柄扫帚局内特效（CHG-45）
+
+- 需求：将用户提供的像素横扫弧光图集接入长柄扫帚，形成宽弧扫痕和少量尘土。
+- 素材：原图按字节备份；新增 `scripts/prepare_broom_effects.py`，固定裁切与等比缩小为 1024×512 的 8 帧透明图集，最后一帧全透明。深浅底检查通过，重复生成字节一致，运行素材约 89KB。
+- 正式场景：新增 `BroomEffectView` 和内部表现状态，仅在 `long-broom` 实际获准出手时启动；记录原出手坐标及方向，冷却拒绝不重播，挥空和隔墙不会改变原伤害判定。扫痕 240ms；配套 10 个复用尘粒延后 30ms 出现、360ms 内淡出。截图检查后将扫痕尺寸收敛至 3.0、不透明度 0.72，减轻人物遮挡。
+- 生命周期：暂停、死亡、结算、换局及销毁隐藏或清理；原铁尺头顶残影不变。未调整玩法数值、共享接口、网络协议或存档。
+- 文件：`src/config/weapon-effects.ts`、`src/campus-3d/broom-effect-view.ts`、`src/campus-3d/world-frame.ts`、`src/campus-3d/view.ts`、`src/modules/world/formal-world.ts`、`tests/unit/broom-effect.test.ts`、`tests/browser/game-flow-smoke.mjs` 及素材导入文件。浏览器脚本支持 `BROWSER_TEST_ARTIFACT_DIR`，以在目标盘空间不足时将临时产物写入其他盘。
+- 验证：新增 8 条扫帚回归测试；全量测试排除 `artifacts/**` 后 87 文件 / 623 条通过，ESLint、数据库 3 条、TypeScript 及生产构建通过。最终尺寸调整后，扫帚与铁尺 16 条专项、构建及浏览器再测通过。
+- 浏览器：`--broom-only` 覆盖桌面 1280×720、1440×900、1024×576 和手机 390×844 触屏横屏模拟，检查透明图集、真实伤害 70→48、挥空、四方向、锁定出手方向、扫痕结束后的尘土、动画消隐、暂停、键盘/触屏输入和页面零滚动；错误列表为空。最终截图和结果复制至 `artifacts/broom-vfx/final/`，完整临时证据在 `C:/Users/74286/AppData/Local/Temp/bjtu-broom-vfx-20261126/artifacts/game-flow-1795682295340/`。未在真实手机上验收。
+- 门禁：已运行 `npm run check`，仍被 8 处既有 Prettier 格式问题阻断：`mail-panel.ts`、`warehouse-panel.ts`、`style.css` 及 5 个历史探测脚本；未修改这些无关文件。改动留在原特性分支工作区，未提交、未推送。

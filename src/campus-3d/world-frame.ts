@@ -1,4 +1,4 @@
-import type { RulerEffectFrame } from '../config/weapon-effects';
+import type { BroomEffectFrame, RulerEffectFrame } from '../config/weapon-effects';
 import type { ChestTier } from '../config/chest-config';
 import type { ChargingStation } from '../modules/world/charging-stations';
 import type { Point, ItemInstance } from '../shared/types/game';
@@ -19,6 +19,7 @@ export interface GroundItem {
 }
 export interface WorldFrame {
   rulerEffect?: RulerEffectFrame;
+  broomEffect?: BroomEffectFrame;
   chargingStations?: readonly ChargingStation[];
   utilityEffects?: readonly UtilityItemEffectFrame[];
   detectorEffect?: DetectorEffectFrame;

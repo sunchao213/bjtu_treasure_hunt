@@ -1,7 +1,12 @@
 import { CHEST_TIERS } from '../../config/chest-config';
 import { RaidHotbar } from '../inventory/raid-hotbar';
 import { COMBAT_RULES } from '../../config/combat-config';
-import { RULER_EFFECT, type RulerEffectFrame } from '../../config/weapon-effects';
+import {
+  BROOM_EFFECT,
+  RULER_EFFECT,
+  type BroomEffectFrame,
+  type RulerEffectFrame,
+} from '../../config/weapon-effects';
 import {
   BANDAGE_HEALING_EFFECT,
   COFFEE_HEALING_EFFECT,
@@ -134,6 +139,7 @@ export class FormalWorld {
   private hurtUntil = 0;
   private attackUntil = 0;
   private rulerAttack: (Omit<RulerEffectFrame, 'elapsedMs'> & { startedAt: number }) | null = null;
+  private broomAttack: (Omit<BroomEffectFrame, 'elapsedMs'> & { startedAt: number }) | null = null;
   private hitStopMs = 0;
   private interaction = '准备好后，开始本次校园探索';
   private keyPrompt: KeyPrompt | null = null;
@@ -282,6 +288,7 @@ export class FormalWorld {
   private resetRaid(raidId: string | null): void {
     this.lastRaidId = raidId;
     this.rulerAttack = null;
+    this.broomAttack = null;
     this.bandageHealingStartedAt = null;
     this.coffeeHealingStartedAt = null;
     this.quickNoteStartedAt = null;
@@ -439,6 +446,13 @@ export class FormalWorld {
             weapon.instanceId,
           );
           if (before <= 0 && this.combat.attackCooldown > 0) {
+            if (weaponId === 'long-broom') {
+              this.broomAttack = {
+                startedAt: this.clock(),
+                origin: { ...this.position },
+                aim: this.aim,
+              };
+            }
             if (weaponId === 'folding-ruler') {
               this.rulerAttack = {
                 startedAt: this.clock(),
@@ -608,7 +622,21 @@ export class FormalWorld {
       this.quickNoteStartedAt === null ? undefined : this.clock() - this.quickNoteStartedAt;
     const quickNoteStatus = this.search.nextDurationState();
     const rulerElapsedMs = this.rulerAttack ? this.clock() - this.rulerAttack.startedAt : -1;
+    const broomElapsedMs = this.broomAttack ? this.clock() - this.broomAttack.startedAt : -1;
     return {
+      broomEffect:
+        this.broomAttack &&
+        broomElapsedMs >= 0 &&
+        broomElapsedMs < BROOM_EFFECT.durationMs &&
+        view.health > 0 &&
+        !this.services.controller.isPaused() &&
+        ['active', 'extracting'].includes(view.phase)
+          ? {
+              elapsedMs: broomElapsedMs,
+              origin: this.broomAttack.origin,
+              aim: this.broomAttack.aim,
+            }
+          : undefined,
       rulerEffect:
         this.rulerAttack &&
         rulerElapsedMs >= 0 &&
@@ -747,6 +775,7 @@ export class FormalWorld {
   }
   dispose(): void {
     this.rulerAttack = null;
+    this.broomAttack = null;
     this.services.sound.setTinnitus?.(false);
     this.releaseDamage();
     this.releaseItemConsumed();
