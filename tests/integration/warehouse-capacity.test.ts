@@ -69,13 +69,42 @@ describe('warehouse capacity 100', () => {
     expect(save.view().currency).toBe(490);
   });
 
-  it('routes extraction overflow into the mailbox instead of growing the warehouse', async () => {
-    const save = new PersistentSave(seed(WAREHOUSE_CAPACITY - 2));
+  it.each([
+    ['training-bat', 10],
+    ['stun-baton', 40],
+    ['long-broom', 25],
+  ])('buys %s, deducts its price and persists it in the warehouse', (itemId, price) => {
+    const storage = seed(0, price);
+    const save = new PersistentSave(storage);
+    const result = save.purchaseItem(itemId);
+    expect(result).toMatchObject({
+      ok: true,
+      value: { itemId, origin: { kind: 'carry-in', source: 'purchase' } },
+    });
+    expect(save.purchaseItem(itemId)).toEqual({ ok: false, error: 'INSUFFICIENT_FUNDS' });
+    expect(new PersistentSave(storage).view()).toMatchObject({
+      currency: 0,
+      warehouse: [expect.objectContaining({ itemId })],
+    });
+  });
+
+  it('routes duplicate collectibles that exceed capacity to the mailbox without paying currency', async () => {
+    const save = new PersistentSave(seed(WAREHOUSE_CAPACITY - 2, 38));
     await save.beginRaid('overflow-raid', []);
-    await save.finalizeRaid(success('overflow-raid', 5));
+    const extraction = success('overflow-raid', 5);
+    await save.finalizeRaid({
+      ...extraction,
+      items: extraction.items.map((entry) => ({ ...entry, itemId: 'school-badge' })),
+      value: 125,
+    });
 
     const view = save.view();
     expect(view.warehouse).toHaveLength(WAREHOUSE_CAPACITY);
+    expect(view.currency).toBe(38);
+    expect(view.warehouse.slice(-2).map((entry) => entry.itemId)).toEqual([
+      'school-badge',
+      'school-badge',
+    ]);
     expect(view.mailbox).toHaveLength(1);
     const mail = view.mailbox[0]!;
     expect(mail.attachments).toHaveLength(3);

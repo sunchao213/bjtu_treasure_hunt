@@ -1,10 +1,12 @@
 import type {
   ActionResult,
+  CampaignMail,
   ItemInstance,
   MailClaimResult,
   RaidResult,
   SavePort,
 } from '../../shared/types/game';
+import type { SkinId } from './persistent-save';
 import {
   FORMAL_SAVE_KEY,
   PersistentSave,
@@ -12,7 +14,12 @@ import {
   type SaveImportResult,
 } from './persistent-save';
 import type { StoragePort } from './reference-save';
-import { CloudSaveError, type CloudSaveApi, type CloudSnapshot } from './cloud-save-api';
+import {
+  CloudSaveError,
+  type CampaignMailClaimReply,
+  type CloudSaveApi,
+  type CloudSnapshot,
+} from './cloud-save-api';
 
 const memorySave = (raw: string | null): PersistentSave => {
   let value = raw;
@@ -115,8 +122,54 @@ export class CloudSave implements SavePort {
       return next.purchaseItem(itemId);
     }, true);
   }
+  sellWarehouseItems(instanceIds: readonly string[]) {
+    const ids = [...instanceIds];
+    return this.update((next) => next.sellWarehouseItems(ids), true);
+  }
+
+  purchaseSkin(skinId: SkinId): Promise<{ ok: boolean; owned: boolean }> {
+    return this.update((next) => {
+      if (next.view().activeRaid) return { ok: false, owned: false };
+      return next.purchaseSkin(skinId);
+    }, true);
+  }
+  equipSkin(skinId: SkinId): Promise<boolean> {
+    return this.update((next) => next.equipSkin(skinId), true);
+  }
   claimMail(mailId: string | null): Promise<MailClaimResult> {
     return this.update((next) => next.claimMail(mailId), true);
+  }
+
+  listCampaignMail(): Promise<CampaignMail[]> {
+    if (!this.api.listCampaignMail) return Promise.resolve([]);
+    return this.api.listCampaignMail();
+  }
+
+  claimCampaignMail(mailId: string): Promise<CampaignMailClaimReply> {
+    const commit = this.pending.then(async () => {
+      if (this.closed) throw new Error('云存档连接已关闭，请刷新后重试。');
+      if (!this.api.claimCampaignMail) throw new Error('活动邮件服务暂不可用，请刷新后重试。');
+      this.options.onStatus?.('正在领取邮件奖励…');
+      let reply: CampaignMailClaimReply;
+      try {
+        reply = await this.api.claimCampaignMail(this.token, this.revision, mailId);
+      } catch (error) {
+        this.failure(error);
+        throw error;
+      }
+      if (reply.revision < this.revision || reply.revision > this.revision + 1)
+        throw new CloudSaveError('云存档已更新，请刷新读取最新进度。', 409);
+      this.current = memorySave(JSON.stringify(reply.data));
+      this.revision = reply.revision;
+      this.extend(reply.leaseExpiresAt);
+      this.backup();
+      return reply;
+    });
+    this.pending = commit.then(
+      () => undefined,
+      () => undefined,
+    );
+    return commit;
   }
 
   private update<T>(

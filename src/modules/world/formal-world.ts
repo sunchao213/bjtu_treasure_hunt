@@ -20,6 +20,7 @@ import type {
   RaidControllerPort,
 } from '../../shared/types/game';
 import type { NetworkSession, PlayerSnapshot } from '../network/network-session';
+import type { RelicChestSnapshot, RoomCameraSnapshot } from '../network/network-protocol';
 import {
   occupiedSlots,
   sectionCanFit,
@@ -70,6 +71,9 @@ export interface KeyPrompt {
 }
 export interface FormalWorldServices {
   displayName?: string;
+  skinId?(): string;
+  spectating?(): string | null;
+  openRelics?(ownerId: string): void;
   controller: RaidControllerPort;
   inventory: InventoryPort;
   inventoryCapacities?: InventoryCapacities;
@@ -82,6 +86,7 @@ export interface FormalWorldServices {
   onFrame(interaction: string, progress: number, prompt?: KeyPrompt | null): void;
 }
 export interface WorldInput {
+  camera?: RoomCameraSnapshot;
   quickSlot?: number;
   usePressed?: boolean;
   move: Point;
@@ -107,7 +112,15 @@ export class FormalWorld {
   readonly ground = new Map<string, { item: ItemInstance; position: Point }>();
   readonly teammates = new Map<
     string,
-    { id: string; name: string; position: Point; aim: number; moving: boolean; target: Point }
+    {
+      id: string;
+      name: string;
+      position: Point;
+      aim: number;
+      moving: boolean;
+      target: Point;
+      skinId?: string;
+    }
   >();
   private lastRaidId: string | null = null;
   private networkInputElapsed = 0;
@@ -235,6 +248,7 @@ export class FormalWorld {
         existing.target = { ...player.position };
         existing.aim = player.aim;
         existing.name = player.displayName;
+        existing.skinId = player.skinId;
       } else
         this.teammates.set(player.playerId, {
           id: player.playerId,
@@ -243,6 +257,7 @@ export class FormalWorld {
           target: { ...player.position },
           aim: player.aim,
           moving: false,
+          skinId: player.skinId,
         });
     }
     for (const id of this.teammates.keys()) if (!ids.has(id)) this.teammates.delete(id);
@@ -363,11 +378,16 @@ export class FormalWorld {
       this.networkInputElapsed += deltaMs;
       if (this.networkInputElapsed >= 50) {
         this.networkInputElapsed %= 50;
-        this.services.network?.sendInput(input.move, this.aim, [
-          ...(input.interact ? ['interact' as const] : []),
-          ...(attacking ? ['attack' as const] : []),
-          ...(input.hug ? ['hug' as const] : []),
-        ]);
+        this.services.network?.sendInput(
+          input.move,
+          this.aim,
+          [
+            ...(input.interact ? ['interact' as const] : []),
+            ...(attacking ? ['attack' as const] : []),
+            ...(input.hug ? ['hug' as const] : []),
+          ],
+          input.camera,
+        );
       }
       if (
         !(this.services.network?.isInRoom() && this.services.network.getRoomState()?.started) &&
@@ -391,14 +411,15 @@ export class FormalWorld {
         this.search.cancel();
         if (weapon) {
           const weaponId = isCombatWeaponId(weapon.itemId) ? weapon.itemId : 'training-bat';
-          const baton = weaponId === 'stun-baton';
           const stats = combatWeaponConfig(weaponId);
           if (
-            baton &&
-            this.combat.getWeaponUsesRemaining('stun-baton') === 0 &&
+            stats.maxUses !== null &&
+            this.combat.getWeaponUsesRemaining(weaponId, weapon.instanceId) === 0 &&
             !this.previousAttack
           ) {
-            this.services.notify('电击器次数已耗尽，请切换道具。');
+            this.services.notify(
+              `${ITEM_DEFINITIONS[weaponId]?.name ?? '武器'}次数已耗尽，请切换武器。`,
+            );
           }
           const before = this.combat.attackCooldown;
           const rulerTargets =
@@ -415,6 +436,7 @@ export class FormalWorld {
             map.obstacles,
             stats.damage,
             weaponId,
+            weapon.instanceId,
           );
           if (before <= 0 && this.combat.attackCooldown > 0) {
             if (weaponId === 'folding-ruler') {
@@ -433,8 +455,12 @@ export class FormalWorld {
             }
             this.attackUntil = this.clock() + COMBAT_RULES.player.attack.swingMs + 140;
             this.services.sound.play('hit');
-            if (baton && this.combat.weaponUsesRemaining === 0) {
-              this.services.notify('电击器次数已耗尽，请切换道具。');
+            if (stats.maxUses !== null && this.combat.weaponUsesRemaining === 0) {
+              const scrapped =
+                !this.services.network?.getRoomState()?.started &&
+                this.services.inventory.remove(weapon.instanceId).ok;
+              const name = ITEM_DEFINITIONS[weaponId]?.name ?? '武器';
+              this.services.notify(`${name}${scrapped ? '已报废' : '次数已耗尽'}，请切换武器。`);
             }
             if (this.combat.attackHit) this.hitStopMs = COMBAT_RULES.feedback.playerAttackHitStopMs;
           }
@@ -552,6 +578,22 @@ export class FormalWorld {
   frame(): WorldFrame {
     const map = activeMap();
     const view = this.services.controller.getView();
+    const spectatorId = this.services.spectating?.() ?? '';
+    const spectator = this.teammates.get(spectatorId);
+    const spectatorSnapshot = this.services.network
+      ?.getRoomState()
+      ?.players.find((player) => player.playerId === spectatorId);
+    const visibleFrom = spectator?.position ?? this.position;
+    const visibleAim = spectator?.aim ?? this.aim;
+    const flashlight = spectator
+      ? (spectatorSnapshot?.camera?.flashlight ?? false)
+      : this.lighting.enabled && this.lighting.battery > 0;
+    const relics = this.services.network?.getRoomState()?.relics ?? [];
+    const relicMarkers = relics.map((relic) => ({
+      id: `relic-${relic.ownerId}`,
+      x: relic.x,
+      y: relic.y,
+    }));
     const healingElapsedMs =
       this.bandageHealingStartedAt === null
         ? undefined
@@ -628,6 +670,8 @@ export class FormalWorld {
         progress: view.extractionProgress,
       },
       position: { ...this.position },
+      skinId: this.services.skinId?.(),
+      aim: this.aim,
       facing: facingFromDirection({ x: Math.cos(this.aim), y: Math.sin(this.aim) }),
       moving: this.moving,
       action:
@@ -640,30 +684,52 @@ export class FormalWorld {
               : this.moving
                 ? 'walk'
                 : 'idle',
-      chests: this.searchPoints,
+      cameraTarget: spectator?.position,
+      camera: spectatorSnapshot?.camera,
+      hidePlayer:
+        view.health <= 0 &&
+        relics.some((relic) => relic.ownerId === this.services.network?.getPlayerId()),
+      chests: [...this.searchPoints, ...relicMarkers],
       teammates: [...this.teammates.values()],
       opened: this.searchPoints.filter((p) => this.search.isOpened(p.id)).map((p) => p.id),
       ground: [...this.ground.values()],
       prompt: this.interaction,
       searchProgress: this.search.progress(),
       target: this.search.current() ?? this.alertAnchor?.id ?? null,
-      visibleChests: this.searchPoints
-        .filter((p) => this.lighting.flashlightReveals(p, this.position, this.aim, map.obstacles))
+      visibleChests: [...this.searchPoints, ...relicMarkers]
+        .filter(
+          (p) =>
+            p.id.startsWith('relic-') ||
+            (flashlight &&
+              this.lighting.inFlashlightCone(p, visibleFrom, visibleAim, map.obstacles)),
+        )
         .map((p) => p.id),
       night: {
         enabled: true,
-        flashlight: this.lighting.enabled && this.lighting.battery > 0,
+        flashlight,
         battery: this.lighting.battery,
         spareBatteries: this.lighting.spareBatteries,
         flareCount: this.lighting.flareCount,
-        aim: this.aim,
-        flares: this.lighting.flares,
+        aim: visibleAim,
+        flares: spectator ? [] : this.lighting.flares,
       },
       combat: {
         enabled: true,
         enemies: this.combat.enemies,
         visibleEnemies: this.combat.enemies
-          .filter((e) => this.lighting.visible(e.position, this.position, this.aim, map.obstacles))
+          .filter((e) =>
+            spectator
+              ? (distance(e.position, visibleFrom) <= 62 &&
+                  lineOfSight(visibleFrom, e.position, map.obstacles)) ||
+                (flashlight &&
+                  this.lighting.inFlashlightCone(
+                    e.position,
+                    visibleFrom,
+                    visibleAim,
+                    map.obstacles,
+                  ))
+              : this.lighting.visible(e.position, this.position, this.aim, map.obstacles),
+          )
           .map((e) => e.id),
         soundWaves: this.combat.soundWaves.map((wave) => ({
           ...wave,
@@ -933,6 +999,14 @@ export class FormalWorld {
       this.search.cancel();
       return;
     }
+    const relic = this.nearbyRelic();
+    if (relic) {
+      this.search.cancel();
+      this.keyPrompt = { key: 'E', label: '遗物箱' };
+      this.interaction = '打开队友遗物箱';
+      if (held && !this.previousInteract) this.services.openRelics?.(relic.ownerId);
+      return;
+    }
     const carried = this.services.inventory.getCarriedItems();
     const equippedIds = new Set(
       Object.values(this.services.inventory.getEquipment()).map((item) => item.instanceId),
@@ -1167,5 +1241,15 @@ export class FormalWorld {
             : '校园夜巡';
       }
     }
+  }
+
+  nearbyRelic(): RelicChestSnapshot | undefined {
+    return this.services.network
+      ?.getRoomState()
+      ?.relics?.find(
+        (relic) =>
+          distance(relic, this.position) < 60 &&
+          lineOfSight(this.position, relic, activeMap().obstacles),
+      );
   }
 }

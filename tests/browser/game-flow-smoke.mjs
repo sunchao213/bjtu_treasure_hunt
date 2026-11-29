@@ -57,6 +57,7 @@ const passed = [];
 const stamp = Date.now().toString(36);
 const chestsOnly = process.argv.includes('--chests-only');
 const roomsOnly = process.argv.includes('--rooms-only');
+const lobbySkinOnly = process.argv.includes('--lobby-skin-only');
 const immersiveOnly = process.argv.includes('--immersive-only');
 const steleOnly = process.argv.includes('--stele-only');
 const healingOnly = process.argv.includes('--healing-only');
@@ -68,6 +69,7 @@ const quickNoteOnly = process.argv.includes('--quick-note-only');
 const rulerOnly = process.argv.includes('--ruler-only');
 const catOnly = process.argv.includes('--cat-only');
 const spawningOnly = process.argv.includes('--spawning-only');
+const mallOnly = process.argv.includes('--mall-only');
 
 function command(method, params = {}, sessionId) {
   const id = ++nextId;
@@ -352,7 +354,10 @@ async function searchEvidence(page, itemId, screenshotName) {
   await click(page, '#story-skip');
   await delay(150);
 }
-async function newPage(name, { mobile = false, failAsset = false, legacyCache = false } = {}) {
+async function newPage(
+  name,
+  { mobile = false, failAsset = false, legacyCache = false, currency = 0, warehouse = [] } = {},
+) {
   const { browserContextId } = await command('Target.createBrowserContext', {
     disposeOnDetach: true,
   });
@@ -388,13 +393,59 @@ async function newPage(name, { mobile = false, failAsset = false, legacyCache = 
   await command('Page.navigate', { url: origin }, sessionId);
   await until(page, '!!document.querySelector("#auth-form")');
   if (legacyCache) await primeLegacySpriteCache(page);
-  await click(page, '#tab-register');
+  const username = `flow_${stamp}_${name}`;
+  const displayName = `测试${name}`;
+  const password = randomBytes(24).toString('base64url');
+  if (name === 'host') {
+    for (const [width, height] of [
+      [1280, 720],
+      [1024, 576],
+      [1440, 900],
+    ]) {
+      await command(
+        'Emulation.setDeviceMetricsOverride',
+        { width, height, deviceScaleFactor: 1, mobile: false },
+        page.id,
+      );
+      assert(
+        await evaluate(
+          page,
+          '(() => { const box = document.querySelector("#auth-submit").getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight; })()',
+        ),
+        'login button stays in the viewport',
+      );
+    }
+    await screenshot(page, '36-login');
+  }
+  if (currency === 0 && !warehouse.length) await click(page, '#tab-register');
+  else {
+    await evaluate(
+      page,
+      `(async () => {
+      const post = async (url, body) => {
+        const response = await fetch(url, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Game-Request': '1' },
+          body: JSON.stringify(body),
+        });
+        if (!response.ok) throw Error(url + ' returned ' + response.status);
+        return response.status === 204 ? null : response.json();
+      };
+      await post('/api/auth/register', ${JSON.stringify({ username, displayName, password })});
+      const { leaseToken, revision } = await post('/api/save/open', { clientId: crypto.randomUUID() });
+      await post('/api/save', { leaseToken, revision, data: {
+        schemaVersion: 4, currency: ${currency}, warehouse: ${JSON.stringify(warehouse)}, mailbox: [], codexIds: [],
+        unlockedChapterIds: [], settledRaidIds: [], activeRaid: null, lastResult: null,
+      } });
+      await post('/api/auth/logout', {});
+    })()`,
+    );
+  }
   await evaluate(
     page,
     `(() => {
-    document.querySelector('#auth-username').value = ${JSON.stringify(`flow_${stamp}_${name}`)};
-    document.querySelector('#auth-name').value = ${JSON.stringify(`测试${name}`)};
-    document.querySelector('#auth-password').value = document.querySelector('#auth-confirm').value = ${JSON.stringify(randomBytes(24).toString('base64url'))};
+    document.querySelector('#auth-username').value = ${JSON.stringify(username)};
+    document.querySelector('#auth-name').value = ${JSON.stringify(displayName)};
+    document.querySelector('#auth-password').value = document.querySelector('#auth-confirm').value = ${JSON.stringify(password)};
   })()`,
   );
   await click(page, '#auth-submit');
@@ -801,6 +852,7 @@ async function verifyWeaponDurabilityFlow() {
       `(() => {
       testScene.combat.enemies = [];
       testScene.combat.updateSpawns = () => [];
+      globalThis.durabilityWeaponId = testScene.hotbar.selected().instanceId;
       globalThis.durabilityInput = {
         move: {x:0, y:0}, aim:0, interact:false, attack:false,
         hug:false, flashlight:false, refill:false, flare:false
@@ -809,13 +861,13 @@ async function verifyWeaponDurabilityFlow() {
     );
     await until(
       page,
-      '!document.querySelector("#hotbar-weapon-durability").hidden && document.querySelector("#hotbar-weapon-durability progress").value === 15',
+      '!document.querySelector("#hotbar-weapon-durability").hidden && document.querySelector("#hotbar-weapon-durability progress").value === 100',
     );
     await screenshot(page, 'durability-full-' + device);
     await evaluate(
       page,
       `(() => {
-      for (let i=0; i<12; i++) {
+      for (let i=0; i<80; i++) {
         testScene.combat.tick(1200);
         testScene.tick(16, {...durabilityInput, attack:true});
       }
@@ -823,39 +875,9 @@ async function verifyWeaponDurabilityFlow() {
     );
     await until(
       page,
-      'document.querySelector("#hotbar-weapon-durability").dataset.state === "low" && document.querySelector("#hotbar-weapon-durability progress").value === 3',
+      'document.querySelector("#hotbar-weapon-durability").dataset.state === "low" && document.querySelector("#hotbar-weapon-durability progress").value === 20',
     );
     await screenshot(page, 'durability-low-' + device);
-    await evaluate(
-      page,
-      `(() => {
-      for (let i=0; i<3; i++) {
-        testScene.combat.tick(1200);
-        testScene.tick(16, {...durabilityInput, attack:true});
-      }
-    })()`,
-    );
-    await until(
-      page,
-      'document.querySelector("#hotbar-weapon-durability").dataset.state === "empty" && document.querySelector("#hotbar-weapon-durability progress").value === 0 && document.querySelector("#hotbar-hint").textContent.includes("次数已耗尽")',
-    );
-    assert(
-      (await evaluate(page, 'document.querySelector("#map-toast").textContent')).includes(
-        '次数已耗尽',
-      ),
-    );
-    await screenshot(page, 'durability-empty-' + device);
-    await evaluate(
-      page,
-      `(() => {
-      testScene.tick(16, {...durabilityInput, quickSlot:3});
-      testScene.tick(16, {...durabilityInput, quickSlot:0});
-      testScene.combat.tick(1200);
-      testScene.tick(16, {...durabilityInput, attack:true});
-    })()`,
-    );
-    assert.equal(await evaluate(page, 'testScene.combat.getWeaponUsesRemaining("stun-baton")'), 0);
-    assert.equal(await evaluate(page, 'testScene.combat.swingMs'), 0);
     const rect = await evaluate(
       page,
       `(() => {
@@ -883,19 +905,45 @@ async function verifyWeaponDurabilityFlow() {
       ),
       'durability does not overlap interactions, shortcuts or touch sticks',
     );
+    await evaluate(
+      page,
+      `(() => {
+      for (let i=0; i<20; i++) {
+        testScene.combat.tick(1200);
+        testScene.tick(16, {...durabilityInput, attack:true});
+      }
+      testScene.tick(16, durabilityInput);
+    })()`,
+    );
+    await until(
+      page,
+      'document.querySelector("#hotbar-weapon-durability").hidden && document.querySelector("#hotbar-hint").textContent.includes("空手")',
+    );
+    assert.match(
+      await evaluate(page, 'document.querySelector("#map-toast").textContent'),
+      /电击器已报废/,
+    );
+    assert.equal(
+      await evaluate(
+        page,
+        'testScene.combat.getWeaponUsesRemaining("stun-baton", durabilityWeaponId)',
+      ),
+      0,
+    );
+    await screenshot(page, 'durability-empty-' + device);
     await abandon(page);
     await until(page, 'document.querySelector("#raid-hotbar").hidden');
     await consent(page);
     await click(page, '#start');
     await until(
       page,
-      'document.querySelector("#app").dataset.phase === "active" && document.querySelector("#hotbar-weapon-durability progress").value === 15',
+      'document.querySelector("#app").dataset.phase === "active" && document.querySelector("#hotbar-weapon-durability progress").value === 100',
     );
     await command('Target.disposeBrowserContext', { browserContextId: page.browserContextId });
     pass(
       'Baton durability on ' +
         device +
-        ': 15 uses, low warning, exhausted text/toast, no attack at zero, new raid resets',
+        ': 100 uses, low warning, scrapping clears the shortcut, new raid resets',
     );
   }
 }
@@ -2372,7 +2420,196 @@ try {
     }
   });
 
-  if (spawningOnly) {
+  if (lobbySkinOnly) {
+    const page = await newPage('lobbyskin', { currency: 1376 });
+    assert.equal(
+      await evaluate(page, 'document.querySelector("#mail-unread-badge").textContent'),
+      '1',
+    );
+    await click(page, '[data-lobby-tab="mail"]');
+    await until(page, 'document.querySelector(".campaign-mail-item") !== null');
+    assert.equal(
+      await evaluate(page, 'document.querySelector(".campaign-mail-item .mail-body").textContent'),
+      '亲爱的探险者：\n\n欢迎来到《交大摸金录 · 思源密码》。\n从这一刻起，你已正式获得“思源探秘者”资格。校园里的建筑、碑刻、门牌与角落，都可能藏着未被发现的线索；而你要做的，是循着蛛丝马迹，解开属于交大的“思源密码”。',
+    );
+    await click(page, '[data-campaign-mail-claim="siyuan-explorer-welcome-2026"]');
+    await until(
+      page,
+      'document.querySelector("#lobby-currency").textContent === "2376" && document.querySelector("[data-campaign-mail-claim=siyuan-explorer-welcome-2026]").textContent === "已领取"',
+    );
+    await click(page, '[data-lobby-panel="mail"] .v19-back-button');
+    assert.equal(
+      await evaluate(page, 'document.querySelector("#lobby-canvas").dataset.playerSkin'),
+      'school-uniform',
+    );
+    assert.equal(
+      await evaluate(page, 'document.querySelector("#lobby-player-avatar").hidden'),
+      true,
+    );
+
+    await click(page, '#v19-skin-open');
+    await click(page, '#v19-skin-dialog [data-skin-action="red-trailblazer"]');
+    await until(
+      page,
+      'document.querySelector("#v19-skin-dialog [data-skin-action=red-trailblazer]").textContent === "穿戴"',
+    );
+    await click(page, '#v19-skin-dialog [data-skin-action="red-trailblazer"]');
+    await until(
+      page,
+      'document.querySelector("#lobby-player-avatar").src.includes("red-trailblazer-lobby.png") && !document.querySelector("#lobby-player-avatar").hidden',
+    );
+    await click(page, '#v19-skin-dialog [data-v19-close]');
+    await screenshot(page, 'lobby-equipped-skin');
+    await click(page, '#v19-skin-open');
+    await click(page, '#v19-skin-dialog [data-skin-action="school-uniform"]');
+    await until(
+      page,
+      'document.querySelector("#lobby-canvas").dataset.playerSkin === "school-uniform" && document.querySelector("#lobby-player-avatar").hidden',
+    );
+    pass(
+      'New players receive the welcome mail and reward; the lobby avatar follows the equipped skin',
+    );
+  } else if (mallOnly) {
+    const item = (instanceId, itemId) => ({
+      instanceId,
+      itemId,
+      origin: { kind: 'raid-loot', obtainedInRaidId: 'test-extraction' },
+    });
+    const page = await newPage('mall', {
+      warehouse: [
+        item('badge-a', 'school-badge'),
+        item('badge-b', 'school-badge'),
+        item('medkit', 'portable-medkit'),
+        item('bat', 'training-bat'),
+      ],
+    });
+    await consent(page);
+    await click(page, '#start');
+    await until(page, 'document.querySelector("#app").dataset.phase === "active"');
+    await evaluate(page, 'document.querySelector("#tutorial-skip").click()');
+    await attachScene(page);
+    await standAt(page, geometry.spawn, 0);
+    await evaluate(
+      page,
+      `(() => {
+      const { inventory, controller } = testScene.services;
+      const raidId = controller.getView().raidId;
+      for (let index = 0; index < 4; index++) {
+        const result = inventory.addLoot({
+          instanceId: 'extracted-charm-' + index,
+          itemId: 'gpa-charm',
+          origin: { kind: 'raid-loot', obtainedInRaidId: raidId },
+        });
+        if (!result.ok) throw new Error('Unable to add extraction test loot');
+      }
+    })()`,
+    );
+    await interact(page);
+    await until(page, 'document.querySelector("#app").dataset.phase === "success"');
+    await click(page, '#next');
+    await click(page, '.v19-shop-bottom');
+    await until(page, 'document.querySelector("#shop-buy-panel").checkVisibility()');
+    await click(page, '[data-shop-mode="sell"]');
+    await until(page, 'document.querySelector("#shop-sell-panel").checkVisibility()');
+    assert.equal(
+      await evaluate(page, 'document.querySelector("#shop-buy-panel").checkVisibility()'),
+      false,
+    );
+    assert.equal(
+      await evaluate(page, 'document.querySelectorAll("#shop-sell-list input").length'),
+      7,
+    );
+    await click(page, '.shop-sell-card:has(input[value="badge-a"])');
+    await click(page, '.shop-sell-card:has(input[value="medkit"])');
+    assert.equal(
+      await evaluate(page, 'document.querySelectorAll(".shop-sell-card input:checked").length'),
+      2,
+    );
+    assert.equal(
+      await evaluate(page, 'document.querySelectorAll(".shop-sell-card .shop-effect").length'),
+      0,
+    );
+    await click(page, '#shop-sell');
+    await until(page, 'document.querySelector("#confirm-message").textContent.includes("40 交子")');
+    await click(page, '#confirm-cancel');
+    await until(page, '!document.querySelector("#shop-sell").disabled');
+    assert.equal(await evaluate(page, 'document.querySelector("#shop-balance").textContent'), '0');
+    for (const [width, height] of [
+      [1280, 720],
+      [1440, 900],
+      [1024, 576],
+    ]) {
+      await command(
+        'Emulation.setDeviceMetricsOverride',
+        { width, height, deviceScaleFactor: 1, mobile: false },
+        page.id,
+      );
+      await evaluate(
+        page,
+        'new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))',
+      );
+      const layout = await evaluate(
+        page,
+        `(() => {
+        const box = document.querySelector('#shop-sell').getBoundingClientRect();
+        const card = document.querySelector('.shop-sell-card').getBoundingClientRect();
+        const root = document.documentElement;
+        return {
+          width: innerWidth, height: innerHeight, button: box.toJSON(), card: card.toJSON(),
+          fits: box.left >= -1 && box.top >= -1 && box.right <= innerWidth + 1 && box.bottom <= innerHeight + 1,
+          scroll: [root.scrollWidth, root.scrollHeight], client: [root.clientWidth, root.clientHeight],
+        };
+      })()`,
+      );
+      assert(layout.fits, JSON.stringify(layout));
+      assert(Math.abs(layout.card.width - layout.card.height) <= 1, JSON.stringify(layout));
+      assert.deepEqual(layout.scroll, layout.client, JSON.stringify(layout));
+      if (width === 1280) await screenshot(page, 'shop-sell-1280');
+    }
+    await click(page, '#shop-sell');
+    await click(page, '#confirm-ok');
+    await until(
+      page,
+      'document.querySelector("#shop-sell-status").dataset.state === "success" && document.querySelector("#shop-balance").textContent === "40"',
+    );
+    assert.deepEqual(
+      await evaluate(
+        page,
+        '[...document.querySelectorAll("#shop-sell-list input")].map(input => input.value)',
+      ),
+      [
+        'badge-b',
+        'extracted-charm-0',
+        'extracted-charm-1',
+        'extracted-charm-2',
+        'extracted-charm-3',
+      ],
+    );
+    await command('Page.reload', {}, page.id);
+    await until(page, 'document.querySelector("#game-load-status")?.dataset.state === "ready"');
+    if (await evaluate(page, 'document.querySelector("#prologue-skip")?.checkVisibility()'))
+      await click(page, '#prologue-skip');
+    await click(page, '#v19-loadout-open');
+    await click(page, '[data-bp-nav="sell"]');
+    await until(page, 'document.querySelector("#shop-sell-panel").checkVisibility()');
+    await until(page, 'document.querySelector("#shop-balance").textContent === "40"');
+    assert.deepEqual(
+      await evaluate(
+        page,
+        '[...document.querySelectorAll("#shop-sell-list input")].map(input => input.value)',
+      ),
+      [
+        'badge-b',
+        'extracted-charm-0',
+        'extracted-charm-1',
+        'extracted-charm-2',
+        'extracted-charm-3',
+      ],
+    );
+    pass(
+      'Extraction retains every instance without payout, shop and backpack sale entries work, sale filters weapons, cancels, persists and fits three desktop viewports',
+    );
+  } else if (spawningOnly) {
     await verifySpawningFlow();
   } else if (rulerOnly) {
     await verifyRulerEffectFlow();
@@ -2418,10 +2655,77 @@ try {
       pass('Cached 128px sprites → new 176px release → solo launch without clearing browser data');
     }
 
-    const host = await newPage('host');
+    const host = await newPage('host', { currency: 1376 });
     assert.equal(await evaluate(host, 'document.querySelector("#start").disabled'), true);
     assert.equal(await evaluate(host, '!!document.querySelector("#room-panel")'), false);
+    assert.equal(
+      await evaluate(host, 'document.querySelector("#lobby-canvas").dataset.playerSkin'),
+      'school-uniform',
+      'the lobby background initially shows the default uniform',
+    );
+    assert.equal(
+      await evaluate(host, 'document.querySelector("#lobby-player-avatar").hidden'),
+      true,
+      'the default uniform is not redundantly overlaid',
+    );
     await screenshot(host, '01-lobby');
+    await click(host, '.v19-shop-bottom');
+    await click(host, '[data-shop-category="support"]');
+    await until(
+      host,
+      '!document.querySelector("#shop-support").hidden && document.querySelector("#shop-weapons").hidden',
+    );
+    assert.equal(
+      await evaluate(host, 'document.querySelectorAll("#shop-support [data-shop-item]").length'),
+      12,
+    );
+    await click(host, '[data-shop-category="weapons"]');
+    await until(
+      host,
+      '!document.querySelector("#shop-weapons").hidden && document.querySelector("#shop-support").hidden',
+    );
+    await click(host, '[data-shop-category="skins"]');
+    await until(
+      host,
+      '!document.querySelector("#shop-skins").hidden && document.querySelector("#shop-weapons").hidden',
+    );
+    assert.equal(await evaluate(host, 'document.querySelectorAll("[data-skin-shop]").length'), 6);
+    await screenshot(host, '37-shop-skins');
+    await click(host, '#shop-skins [data-skin-action="red-trailblazer"]');
+    await until(
+      host,
+      'document.querySelector("#shop-balance").textContent === "688" && document.querySelector("#shop-skins [data-skin-action=red-trailblazer]").textContent === "已拥有"',
+    );
+    await click(host, '.shop-back');
+    await click(host, '#v19-skin-open');
+    await until(host, 'document.querySelector("#v19-skin-dialog").open');
+    assert.equal(
+      await evaluate(
+        host,
+        'document.querySelectorAll("#v19-skin-dialog [data-skin-action]").length',
+      ),
+      7,
+    );
+    await click(host, '#v19-skin-dialog [data-skin-action="red-trailblazer"]');
+    await until(host, 'document.querySelector("#wardrobe-status").textContent.includes("已穿上")');
+    await click(host, '#v19-skin-dialog [data-skin-action="lavender-mage"]');
+    await until(
+      host,
+      'document.querySelector("#v19-skin-dialog [data-skin-action=lavender-mage]").textContent === "穿戴"',
+    );
+    await until(
+      host,
+      'document.querySelector("#lobby-player-avatar").src.includes("lavender-mage-preview.png") && !document.querySelector("#lobby-player-avatar").hidden',
+    );
+    await screenshot(host, '34-wardrobe');
+    await click(host, '#v19-skin-dialog [data-v19-close]');
+    await click(host, '.v19-shop-bottom');
+    await until(
+      host,
+      'document.querySelector("#shop-balance").textContent === "0" && document.querySelector("#shop-skins [data-skin-action=lavender-mage]").textContent === "已拥有"',
+    );
+    await click(host, '.shop-back');
+    pass('Buy in the shop, equip and buy in the wardrobe, and share the wallet and ownership');
     await consent(host);
     if (!roomsOnly) {
       await click(host, '#start');
@@ -2795,12 +3099,30 @@ try {
         'All three chapters: notebook/stele → map/key → charm/record → extraction → ending-gated cloud unlock and archive replay',
       );
 
-      await click(storyPage, '[data-lobby-tab="shop"]');
+      await click(storyPage, '.v19-shop-bottom');
+      await click(storyPage, '[data-shop-mode="sell"]');
+      assert.equal(
+        await evaluate(storyPage, 'document.querySelector("#shop-balance").textContent'),
+        '0',
+        'settlement never adds currency',
+      );
+      const charms = await evaluate(
+        storyPage,
+        '[...document.querySelectorAll("#shop-sell-list label")].filter(row => row.textContent.includes("GPA 4.0 护符")).map(row => row.querySelector("input").value)',
+      );
+      assert.equal(charms.length, 6, 'all duplicate loot instances were stored');
+      for (const id of charms.slice(0, 4))
+        await click(storyPage, `#shop-sell-list input[value=${JSON.stringify(id)}]`);
+      await click(storyPage, '#shop-sell');
+      await click(storyPage, '#confirm-ok');
+      await until(storyPage, 'document.querySelector("#shop-balance").textContent === "200"');
+      await click(storyPage, '[data-shop-mode="buy"]');
+      await click(storyPage, '[data-shop-category="support"]');
       const initialBalance = await evaluate(
         storyPage,
         'Number(document.querySelector("#shop-balance").textContent)',
       );
-      assert(initialBalance >= 170, 'duplicate collectibles funded the shop through settlement');
+      assert.equal(initialBalance, 200, 'manual sale funded the shop');
       for (const itemId of ['bandage', 'yellow-bike', 'thick-down-jacket']) {
         await click(storyPage, `[data-shop-buy="${itemId}"]`);
         await until(
@@ -2931,8 +3253,9 @@ try {
       );
     }
 
-    await click(host, '#mode-room');
+    await click(host, '.v19-teammate-one');
     await until(host, '!document.querySelector("#network-create").disabled');
+    await screenshot(host, '38-room-entry');
     await click(host, '#network-create');
     await until(host, '/^[0-9]{6}$/.test(document.querySelector("#room-state-title").textContent)');
     const code = await evaluate(host, 'document.querySelector("#room-state-title").textContent');
@@ -2992,6 +3315,7 @@ try {
       assert.equal(await evaluate(page, 'document.querySelector("#team-status").hidden'), false);
       assert.equal(await evaluate(page, 'document.querySelectorAll("#team-players li").length'), 2);
       assert.equal(await evaluate(page, 'document.querySelector("#room-settings").disabled'), true);
+      await until(page, 'document.querySelector(".explore-loader").hidden');
       if (await evaluate(page, 'document.querySelector("#tutorial-skip").checkVisibility()'))
         await click(page, '#tutorial-skip');
       await attachScene(page);
@@ -3020,8 +3344,99 @@ try {
       'peer receives actual server movement',
     );
     await screenshot(host, '05-room-game');
-    await abandon(host);
+    // Place the test death within pickup range of the guest using the room's real positions.
+    const guestPosition = roomAfter.players.find(
+      (player) =>
+        player.playerId === guest.frames.find((frame) => frame.type === 'welcome').playerId,
+    ).position;
+    const hostPosition = roomAfter.players.find((player) => player.playerId === hostId).position;
+    if (Math.hypot(hostPosition.x - guestPosition.x, hostPosition.y - guestPosition.y) >= 55) {
+      await evaluate(
+        host,
+        `(() => {
+        const network = testScene.services.network;
+        const goal = ${JSON.stringify(guestPosition)};
+        return new Promise((done, reject) => {
+          const interval = setInterval(() => {
+            const current = network.getLocalPlayer().position;
+            const x = goal.x - current.x, y = goal.y - current.y;
+            if (Math.hypot(x, y) < 45) { clearInterval(interval); clearTimeout(timeout); done(); }
+            else network.sendInput({ x, y }, 0);
+          }, 70);
+          const timeout = setTimeout(() => { clearInterval(interval); reject(Error('Relic test could not approach teammate')); }, 6000);
+        });
+      })()`,
+      );
+    }
+    const guestId = guest.frames.find((frame) => frame.type === 'welcome').playerId;
+    await evaluate(
+      host,
+      `(() => {
+      const { controller, inventory } = testScene.services;
+      const raidId = controller.getView().raidId;
+      for (const itemId of ['school-badge', 'morning-coffee']) {
+        const item = { instanceId: raidId + ':test:' + itemId, itemId,
+          origin: { kind: 'raid-loot', obtainedInRaidId: raidId } };
+        if (!inventory.addLoot(item).ok) throw Error('Could not seed test loot');
+      }
+      controller.applyDamage(1000);
+    })()`,
+    );
+    await until(
+      host,
+      '!document.querySelector(".spectator-controls").hidden && !!testScene.frame().cameraTarget',
+    );
+    await until(host, 'document.querySelector("#app").dataset.phase === "failed"');
+    assert.equal(
+      await evaluate(
+        host,
+        `testScene.frame().cameraTarget === testScene.teammates.get(${JSON.stringify(guestId)}).position`,
+      ),
+      true,
+    );
     await until(guest, 'testScene.teammates.size === 0 && testScene.view.teammates.size === 0');
+    await command('Page.bringToFront', {}, guest.id);
+    if (await evaluate(guest, 'document.querySelector("#raid-settings").open'))
+      await press(guest, 'Escape', 'Escape', 27);
+    await evaluate(guest, 'testScene.view.orbitCamera(95, 40); testScene.view.zoomCamera(500)');
+    await until(
+      host,
+      'testScene.frame().camera?.yaw < -0.45 && testScene.frame().camera?.pitch > 0.4 && testScene.frame().camera?.distance > 8',
+    );
+    await until(host, 'testScene.view.cameraInfo().includes("缩放 8.2")');
+    await click(guest, '#camera-overview');
+    await until(
+      host,
+      'testScene.frame().camera?.overview && testScene.view.cameraInfo() === "镜头：区域总览"',
+    );
+    await click(guest, '#camera-overview');
+    await until(
+      host,
+      'testScene.frame().camera?.overview === false && testScene.view.cameraInfo().includes("缩放 8.2")',
+    );
+    const flashlight = await evaluate(guest, 'testScene.lighting.enabled');
+    await press(guest, 'l', 'KeyL', 76);
+    await until(
+      host,
+      `testScene.frame().camera?.flashlight === ${!flashlight} && testScene.frame().night.flashlight === ${!flashlight}`,
+    );
+    await press(guest, 'l', 'KeyL', 76);
+    await screenshot(host, '39-spectator');
+    await until(guest, '!!testScene.nearbyRelic()');
+    await press(guest, 'e', 'KeyE', 69);
+    await until(guest, 'document.querySelector("dialog[aria-label=队友遗物箱]").open');
+    await screenshot(guest, '35-relic-chest');
+    await click(guest, 'dialog[aria-label=队友遗物箱] .relic-slots button:first-child');
+    await until(
+      guest,
+      'testScene.services.inventory.getCarriedItems().some((item) => item.itemId === "school-badge")',
+    );
+    await until(
+      guest,
+      'document.querySelectorAll("dialog[aria-label=队友遗物箱] .relic-slots button").length === 1',
+    );
+    await click(guest, 'dialog[aria-label=队友遗物箱] header button');
+    await click(host, '.spectator-controls button:last-child');
     await click(host, '#next');
     await until(host, '!document.querySelector("#room-page").hidden');
     assert.equal(
@@ -3036,7 +3451,10 @@ try {
     await until(host, '!document.querySelector("#network-start").disabled');
     await click(host, '#network-start');
     for (const page of [host, guest])
-      await until(page, 'document.querySelector("#app").dataset.phase === "active"');
+      await until(
+        page,
+        'document.querySelector("#app").dataset.phase === "active" && document.querySelector(".explore-loader").hidden',
+      );
     await abandon(host);
     await abandon(guest);
     await click(host, '#next');
@@ -3051,9 +3469,13 @@ try {
     await click(host, '#mode-solo');
     await click(host, '#start');
     await until(host, 'document.querySelector("#app").dataset.phase === "active"');
+    await until(host, 'document.querySelector(".explore-loader").hidden');
     await abandon(host);
     pass(
       'Two accounts: join → ready → start together → sync movement → finish → next round → return to solo',
+    );
+    pass(
+      'Online death: mirror a surviving teammate’s camera and flashlight, and allow selective relic pickup',
     );
 
     const mobile = await newPage('mobile', { mobile: true });
@@ -3065,6 +3487,7 @@ try {
     );
     assert.equal(await evaluate(mobile, 'document.documentElement.dataset.touch'), 'true');
     assert(await evaluate(mobile, 'document.querySelector("#game-canvas").clientHeight > 100'));
+    await until(mobile, 'document.querySelector(".explore-loader").hidden');
     await click(mobile, '#tutorial-skip');
     await attachScene(mobile);
     const mobileCamera = await evaluate(mobile, 'testScene.view.cameraInfo()');

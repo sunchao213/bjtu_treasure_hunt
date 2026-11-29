@@ -150,7 +150,17 @@ async function connect(index, protocol = 2) {
   const completed = await cloudPost('', {
     leaseToken: opened.leaseToken,
     revision,
-    data: { ...data, unlockedChapterIds: ['siyuan-code', 'siyuan-key', 'soothe-monster'] },
+    data: {
+      ...data,
+      unlockedChapterIds: ['siyuan-code', 'siyuan-key', 'soothe-monster'],
+      ...(index === 0
+        ? {
+            ownedSkinIds: ['school-uniform', 'red-trailblazer'],
+            equippedSkinId: 'red-trailblazer',
+            activeRaidSkinId: null,
+          }
+        : {}),
+    },
   });
   assert.equal(completed.status, 200);
   return peer;
@@ -173,11 +183,14 @@ async function request(
   const offset = peer.messages.length;
   send(peer, message);
   let found;
-  await waitFor(
-    () => (found = peer.messages.slice(offset).find(predicate)),
-    JSON.stringify(message),
+  for (let attempt = 0; attempt < 250; attempt++) {
+    found = peer.messages.slice(offset).find(predicate);
+    if (found) return found;
+    await delay(20);
+  }
+  throw Error(
+    `Timeout: ${JSON.stringify(message)}; exit=${server.exitCode}; socketDestroyed=${peer.socket.destroyed}; readyState=${peer.socket.readyState}; logs=${logs}; received ${JSON.stringify(peer.messages.slice(offset))}`,
   );
-  return found;
 }
 // Concurrent broadcasts can arrive out of order; clients apply the highest tick.
 const lastState = (peer) =>
@@ -197,6 +210,7 @@ try {
   const created = await request(host, { type: 'create-room' });
   assert.match(created.roomId, /^[1-9][0-9]{5}$/);
   assert.equal(created.hostId, host.id);
+  assert.equal(created.players[0].skinId, 'red-trailblazer');
   assert.equal(created.maxPlayers, 10);
   assert.equal(
     created.players[0].displayName,
@@ -340,6 +354,14 @@ try {
     'same round delivered to all members',
   );
   const spawns = new Map(started.players.map((player) => [player.playerId, player.position]));
+  assert.equal(
+    started.players.find((player) => player.playerId === host.id).skinId,
+    'red-trailblazer',
+  );
+  assert.equal(
+    started.players.find((player) => player.playerId === members[1].id).skinId,
+    'school-uniform',
+  );
   for (const { position: point } of started.players) {
     assert(point.x - geometry.playerRadius >= geometry.bounds.x);
     assert(point.y - geometry.playerRadius >= geometry.bounds.y);

@@ -63,12 +63,34 @@ test('schema initialization is repeatable and an online SQLite backup preserves 
       'now',
     );
     db.exec(schema);
-    // user_version=2 起包含好友关系、屏蔽、私聊消息与已读游标（R15）。
-    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 2);
+    // user_version=3 起增加排行榜，v4 增加活动邮件领取记录。
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 4);
+    db.prepare(
+      'INSERT INTO raid_results(user_id, raid_id, settled_at_ms, outcome, value) VALUES(?,?,?,?,?)',
+    ).run('alice-id', 'raid-one', 1, 'success', 100);
+    assert.throws(
+      () =>
+        db
+          .prepare(
+            'INSERT INTO raid_results(user_id, raid_id, settled_at_ms, outcome, value) VALUES(?,?,?,?,?)',
+          )
+          .run('alice-id', 'raid-one', 2, 'success', 200),
+      /UNIQUE/,
+      'a player and raid can only create one immutable result',
+    );
+    assert.throws(
+      () =>
+        db
+          .prepare('UPDATE raid_results SET value=? WHERE user_id=? AND raid_id=?')
+          .run(999, 'alice-id', 'raid-one'),
+      /immutable/,
+      'settled result rows cannot be edited after insertion',
+    );
     await backup(db, join(directory, 'backup.db'));
     const restored = new DatabaseSync(join(directory, 'backup.db'), { readOnly: true });
     try {
       assert.equal(restored.prepare('SELECT revision FROM player_saves').get().revision, 7);
+      assert.equal(restored.prepare('SELECT value FROM raid_results').get().value, 100);
       assert.equal(
         JSON.parse(restored.prepare('SELECT data FROM player_saves').get().data).codexIds[0],
         'school-badge',
@@ -81,5 +103,46 @@ test('schema initialization is repeatable and an online SQLite backup preserves 
     db?.close();
     assert(directory.startsWith(join(tmpdir(), 'bjtu-database-test-')));
     await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('campaign mail records one-time claims per account', () => {
+  const db = open();
+  try {
+    addAccount(db, 'alice-id', 'Alice');
+    db.prepare(
+      'INSERT INTO campaign_mails(mail_id, title, body, reward_currency, created_at_ms) VALUES(?,?,?,?,?)',
+    ).run('welcome', 'Welcome', 'Welcome body', 1000, 1);
+    db.prepare('INSERT INTO campaign_mail_recipients(mail_id, user_id) VALUES(?,?)').run(
+      'welcome',
+      'alice-id',
+    );
+    db.prepare(
+      'UPDATE campaign_mail_recipients SET claimed_at_ms=? WHERE mail_id=? AND user_id=?',
+    ).run(2, 'welcome', 'alice-id');
+    assert.equal(
+      db
+        .prepare('SELECT claimed_at_ms FROM campaign_mail_recipients WHERE mail_id=? AND user_id=?')
+        .get('welcome', 'alice-id').claimed_at_ms,
+      2,
+    );
+    assert.throws(
+      () =>
+        db
+          .prepare('INSERT INTO campaign_mail_recipients(mail_id, user_id) VALUES(?,?)')
+          .run('welcome', 'alice-id'),
+      /UNIQUE/,
+    );
+    assert.throws(
+      () =>
+        db
+          .prepare(
+            'INSERT INTO campaign_mails(mail_id, title, body, reward_currency, created_at_ms) VALUES(?,?,?,?,?)',
+          )
+          .run('invalid', 'Invalid', 'Body', 0, 1),
+      /CHECK/,
+    );
+  } finally {
+    db.close();
   }
 });

@@ -59,6 +59,28 @@ describe('formal persistence and migration', () => {
     expect(carried.every((item) => item.origin.kind === 'carry-in')).toBe(true);
   });
 
+  it('preserves exploration provenance for items that are later added to the shop', async () => {
+    const save = new PersistentSave(new MemoryStorage());
+    await save.beginRaid('find-medkit', []);
+    await save.finalizeRaid({
+      raidId: 'find-medkit',
+      outcome: 'success',
+      reason: null,
+      value: 15,
+      items: [
+        {
+          instanceId: 'exploration:portable-medkit',
+          itemId: 'portable-medkit',
+          origin: { kind: 'raid-loot', obtainedInRaidId: 'find-medkit' },
+        },
+      ],
+    });
+
+    const [carried] = await save.beginRaid('carry-medkit', ['exploration:portable-medkit']);
+
+    expect(carried?.origin).toEqual({ kind: 'carry-in', source: 'exploration' });
+  });
+
   it('saves chapter unlocks atomically with evidence and keeps them after reload and failure', async () => {
     const storage = new MemoryStorage();
     const save = new PersistentSave(storage);
@@ -142,8 +164,8 @@ describe('formal persistence and migration', () => {
     expect(storage.getItem(SAVE_KEY)).toBe(legacyRaw);
     expect(storage.getItem(FORMAL_SAVE_KEY)).not.toBeNull();
     expect(formal.view().schemaVersion).toBe(4);
-    expect(formal.view().warehouse).toEqual([result('legacy').items[3]]);
-    expect(formal.view().currency).toBe(3 * RAID_RULES.values.uncommon);
+    expect(formal.view().warehouse).toEqual(result('legacy').items);
+    expect(formal.view().currency).toBe(0);
     expect(new PersistentSave(storage).view().codexIds).toEqual(['school-badge']);
   });
 
@@ -194,6 +216,60 @@ describe('formal persistence and migration', () => {
       expect(imported.importRaw(raw)).toEqual({ sourceSchemaVersion: 2, targetSchemaVersion: 4 });
       expect(imported.view()).toEqual(save.view());
     }
+  });
+
+  it('merges main schema 4 mailbox saves and map schema 4 wardrobe saves', () => {
+    const mainStorage = new MemoryStorage();
+    const mainTarget = new PersistentSave(mainStorage);
+    const mainSchemaFour = mainTarget.view();
+    delete (mainSchemaFour as Partial<typeof mainSchemaFour>).ownedSkinIds;
+    delete (mainSchemaFour as Partial<typeof mainSchemaFour>).equippedSkinId;
+    delete (mainSchemaFour as Partial<typeof mainSchemaFour>).activeRaidSkinId;
+    mainSchemaFour.mailbox = [
+      {
+        mailId: 'mail-main-4',
+        title: '物资补发',
+        body: '来自 main schema 4',
+        createdAt: 1,
+        attachments: [
+          {
+            instanceId: 'mail-item',
+            itemId: 'school-badge',
+            origin: { kind: 'raid-loot', obtainedInRaidId: 'mail-raid' },
+          },
+        ],
+      },
+    ];
+    expect(mainTarget.importRaw(JSON.stringify(mainSchemaFour))).toEqual({
+      sourceSchemaVersion: 4,
+      targetSchemaVersion: 4,
+    });
+    expect(mainTarget.view()).toMatchObject({
+      mailbox: [{ mailId: 'mail-main-4' }],
+      ownedSkinIds: ['school-uniform'],
+      equippedSkinId: 'school-uniform',
+      activeRaidSkinId: null,
+    });
+
+    const mapStorage = new MemoryStorage();
+    const mapTarget = new PersistentSave(mapStorage);
+    const mapSchemaFour = mapTarget.view();
+    mapSchemaFour.ownedSkinIds.push('red-trailblazer');
+    mapSchemaFour.equippedSkinId = 'red-trailblazer';
+    delete (mapSchemaFour as Partial<typeof mapSchemaFour>).mailbox;
+    mapSchemaFour.activeRaid = { raidId: 'active-map-raid', loadout: [] };
+    mapSchemaFour.activeRaidSkinId = 'red-trailblazer';
+    expect(mapTarget.importRaw(JSON.stringify(mapSchemaFour))).toEqual({
+      sourceSchemaVersion: 4,
+      targetSchemaVersion: 4,
+    });
+    expect(mapTarget.view()).toMatchObject({
+      mailbox: [],
+      ownedSkinIds: ['school-uniform', 'red-trailblazer'],
+      equippedSkinId: 'red-trailblazer',
+      activeRaid: { raidId: 'active-map-raid', loadout: [] },
+      activeRaidSkinId: 'red-trailblazer',
+    });
   });
 
   it('rejects fabricated carry-ins, changed identities, changed origins and duplicate returns', async () => {
@@ -287,8 +363,8 @@ describe('formal persistence and migration', () => {
     storage.fail = false;
     await save.finalizeRaid(result('raid'));
     await save.finalizeRaid(result('raid'));
-    expect(save.view().warehouse).toEqual([result('raid').items[3]]);
-    expect(save.view().currency).toBe(3 * RAID_RULES.values.uncommon);
+    expect(save.view().warehouse).toEqual(result('raid').items);
+    expect(save.view().currency).toBe(0);
     expect(save.view().settledRaidIds).toEqual(['raid']);
   });
 
@@ -361,8 +437,13 @@ describe('formal persistence and migration', () => {
     await Promise.resolve();
 
     expect(controller.getView().phase).toBe('success');
-    expect(save.view().warehouse.map((item) => item.instanceId)).toEqual(['formal-raid:3']);
-    expect(save.view().currency).toBe(3 * RAID_RULES.values.uncommon);
+    expect(save.view().warehouse.map((item) => item.instanceId)).toEqual([
+      'formal-raid:0',
+      'formal-raid:1',
+      'formal-raid:2',
+      'formal-raid:3',
+    ]);
+    expect(save.view().currency).toBe(0);
     expect(save.view().settledRaidIds).toEqual(['formal-raid']);
     expect(save.view().lastResult?.raidId).toBe('formal-raid');
     expect(new PersistentSave(storage).view()).toEqual(save.view());
@@ -405,8 +486,8 @@ describe('formal persistence and migration', () => {
     expect(controller.getView().phase).toBe('success');
     expect(controller.getView().value).toBe(100);
     expect(controller.getView().result).toEqual(frozen);
-    expect(save.view().warehouse).toHaveLength(5);
-    expect(save.view().currency).toBe(3 * RAID_RULES.values.uncommon);
+    expect(save.view().warehouse).toHaveLength(8);
+    expect(save.view().currency).toBe(0);
     expect(save.view().warehouse.filter((item) => item.instanceId === 'seed-0')).toHaveLength(1);
     expect(save.view().warehouse.some((item) => item.instanceId.includes(':starter:'))).toBe(false);
     await save.finalizeRaid(frozen!);
@@ -416,7 +497,7 @@ describe('formal persistence and migration', () => {
     controller.abandon();
     await Promise.resolve();
     expect(controller.getView().phase).toBe('failed');
-    expect(save.view().warehouse).toHaveLength(4);
+    expect(save.view().warehouse).toHaveLength(7);
     controller.dispose();
   });
 

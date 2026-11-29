@@ -1,9 +1,60 @@
-import { RAID_RULES } from './config/game-config';
 import './style.css';
 import './auth.css';
 import { AuthClient, startAuthenticated, type AuthSession } from './modules/auth/auth-client';
+import {
+  fitMobileStage,
+  isPortraitTouch,
+  isTouchLayout,
+  readSafeAreaInsets,
+  requestLandscape,
+} from './modules/ui/mobile-layout';
 
 const root = document.getElementById('app')!;
+const orientationGate = document.getElementById('orientation-gate')!;
+let pendingRestore: (() => void) | null = null;
+const touchPointer = matchMedia('(pointer: coarse)');
+const syncOrientationGate = (): void => {
+  const viewport = window.visualViewport;
+  const width = viewport?.width ?? innerWidth;
+  const height = viewport?.height ?? innerHeight;
+  const touch = isTouchLayout();
+  const portrait = isPortraitTouch(width, height, touch);
+  const fit = fitMobileStage(width, height, touch ? readSafeAreaInsets() : undefined);
+  document.documentElement.style.setProperty('--viewport-width', `${width}px`);
+  document.documentElement.style.setProperty('--viewport-height', `${height}px`);
+  document.documentElement.style.setProperty('--mobile-scale', String(fit.scale));
+  document.documentElement.style.setProperty(
+    '--view-x',
+    `${(viewport?.offsetLeft ?? 0) + fit.left}px`,
+  );
+  document.documentElement.style.setProperty(
+    '--view-y',
+    `${(viewport?.offsetTop ?? 0) + fit.top}px`,
+  );
+  document.documentElement.dataset.touch = String(touch);
+  document.documentElement.dataset.rotated = String(portrait);
+  root.inert = portrait;
+  orientationGate.hidden = !portrait;
+  if (!portrait && pendingRestore) {
+    const restoreWhenLandscape = pendingRestore;
+    pendingRestore = null;
+    restoreWhenLandscape();
+  }
+};
+window.addEventListener('resize', syncOrientationGate);
+window.visualViewport?.addEventListener('resize', syncOrientationGate);
+screen.orientation?.addEventListener('change', syncOrientationGate);
+touchPointer.addEventListener('change', syncOrientationGate);
+syncOrientationGate();
+document.getElementById('orientation-fullscreen')!.addEventListener('click', () => {
+  void requestLandscape();
+});
+if (isTouchLayout()) {
+  document.addEventListener('pointerdown', () => void requestLandscape(), {
+    once: true,
+    capture: true,
+  });
+}
 const client = new AuthClient();
 const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('bjtu-auth');
 let playing = false;
@@ -26,32 +77,22 @@ window.addEventListener('pagehide', () => {
 });
 
 function frame(content: string): void {
+  document.documentElement.classList.add('auth-open');
   root.innerHTML = `<div class="auth-page">
-    <header class="masthead">
-      <a class="brand" href="./" aria-label="交大摸金录首页"><span class="brand-mark">交</span>
-        <span>交大摸金录<small>思源密码 / CAMPUS EXTRACTION</small></span></a>
-      <div class="build-label"><span class="status-dot"></span>海淀校区 · 夜巡</div>
-    </header>
     <main class="auth-layout">
-      <section class="auth-story side-card" aria-label="游戏介绍">
-        <div class="section-kicker">海淀校区 · 探索行动</div>
-        <h1>南门集合，准备出发。</h1>
-        <p>搜集校园物资，寻找思源密码。带着收获，平安撤离。</p>
-        <dl class="auth-guide">
-          <div><dt>行前准备</dt><dd>选择装备，确认本局携带物。</dd></div>
-          <div><dt>校园探索</dt><dd>寻找线索，搜集至少 ${RAID_RULES.threshold} 价值的物资。</dd></div>
-          <div><dt>平安归来</dt><dd>前往南门撤离，保存仓库与图鉴进度。</dd></div>
-        </dl>
-        <p class="muted">登录后开启单人探索与联机房间。</p>
+      <section class="auth-story" aria-label="交大摸金录">
+        <div class="auth-character" aria-hidden="true"></div>
+        <div class="auth-brand">
+          <h1>交大摸金录</h1>
+          <p>思源密码</p>
+        </div>
       </section>
-      <section class="auth-card side-card" aria-label="账号登录">${content}</section>
+      <section class="auth-card" aria-label="游戏账号">${content}</section>
     </main></div>`;
 }
 
 function loading(): void {
-  frame(
-    '<p class="auth-eyebrow">EXPLORER ACCESS</p><h2>正在验证登录状态</h2><p role="status">验证通过后加载游戏，请稍候…</p>',
-  );
+  frame('<h2>正在验证登录状态</h2><p role="status">验证通过后加载游戏，请稍候…</p>');
 }
 
 async function logout(): Promise<void> {
@@ -80,6 +121,7 @@ async function enterGame(): Promise<boolean> {
     async () => {
       const { startGame } = await import('./game');
       return async (user) => {
+        document.documentElement.classList.remove('auth-open');
         playing = true;
         expiry = setTimeout(reload, Math.max(0, Date.parse(observed!.expiresAt) - Date.now()));
         monitor = setInterval(() => void verifyPlayingSession(), 30_000);
@@ -97,7 +139,7 @@ window.addEventListener('focus', onFocus);
 document.addEventListener('visibilitychange', onVisibility);
 
 function showLogin(message = ''): void {
-  frame(`<p class="auth-eyebrow">EXPLORER ACCESS</p><h2 id="auth-title">欢迎回来</h2>
+  frame(`<h2 id="auth-title">欢迎回来</h2>
     <p id="auth-intro">登录账号，继续你的校园探索。</p>
     <div class="auth-tabs" role="group" aria-label="选择账号操作">
       <button id="tab-login" type="button" aria-pressed="true">登录</button>
@@ -205,7 +247,8 @@ function restore(): void {
       showLogin(error instanceof Error ? error.message : '无法验证登录状态，请重试。');
     });
 }
-restore();
+if (root.inert) pendingRestore = restore;
+else restore();
 
 if (import.meta.hot)
   import.meta.hot.dispose(() => {

@@ -26,3 +26,46 @@ it('uses the browser receiver for default authentication and cloud-save requests
   await expect(new HttpCloudSaveApi('window').open()).resolves.toEqual(snapshot);
   expect(request).toHaveBeenCalledTimes(2);
 });
+
+it('loads and claims campaign mail through same-origin requests', async () => {
+  const mail = {
+    mailId: 'welcome',
+    title: '思源探秘者资格确认',
+    body: '欢迎来到交大。',
+    rewardCurrency: 1000,
+    createdAtMs: Date.now(),
+    claimed: true,
+  };
+  const request = vi.fn((path: RequestInfo | URL) =>
+    Promise.resolve(
+      Response.json(
+        path === '/api/campaign-mail'
+          ? [mail]
+          : {
+              mail,
+              data: { schemaVersion: 4, currency: 1000 },
+              revision: 1,
+              leaseExpiresAt: Date.now() + 60_000,
+              alreadyClaimed: false,
+            },
+      ),
+    ),
+  );
+  const api = new HttpCloudSaveApi('window', request);
+
+  await expect(api.listCampaignMail()).resolves.toEqual([mail]);
+  await expect(api.claimCampaignMail('a'.repeat(64), 0, 'welcome')).resolves.toMatchObject({
+    mail,
+    revision: 1,
+  });
+  expect(request).toHaveBeenNthCalledWith(
+    2,
+    '/api/campaign-mail/welcome/claim',
+    expect.objectContaining({
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: expect.objectContaining({ 'X-Game-Request': '1' }),
+      body: JSON.stringify({ leaseToken: 'a'.repeat(64), revision: 0 }),
+    }),
+  );
+});

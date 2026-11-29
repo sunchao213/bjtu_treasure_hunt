@@ -5,6 +5,7 @@ import {
   ITEM_DEFINITIONS,
   RAID_RULES,
   WAREHOUSE_CAPACITY,
+  warehouseSalePrice,
 } from '../../config/game-config';
 import type {
   ItemInstance,
@@ -15,12 +16,23 @@ import type {
 } from '../../shared/types/game';
 import { SAVE_KEY, type SaveData, type StoragePort } from './reference-save';
 import { activeQuestChapter, chapterUnlockGranted } from '../quests/quest-service';
-import { retainSettlementItems } from './settlement-retention';
 import { migrateRetiredItems } from './retired-items';
 
 // Keep the storage key stable so existing browsers can migrate in place.
 export const FORMAL_SAVE_KEY = 'bjtu-treasure-hunt:save:v2';
 export const FORMAL_SCHEMA_VERSION = 4 as const;
+export const DEFAULT_SKIN_ID = 'school-uniform';
+const WARDROBE_SKIN_PRICE = 688;
+export const SKIN_DEFINITIONS = [
+  { id: DEFAULT_SKIN_ID, name: '默认校服', price: 0 },
+  { id: 'red-trailblazer', name: '赤焰探险少女', price: WARDROBE_SKIN_PRICE },
+  { id: 'lavender-mage', name: '星灯魔法师', price: WARDROBE_SKIN_PRICE },
+  { id: 'navy-adventurer', name: '金纹探险家', price: WARDROBE_SKIN_PRICE },
+  { id: 'silver-researcher', name: '银发研究员', price: WARDROBE_SKIN_PRICE },
+  { id: 'lab-scientist', name: '白袍研究员', price: WARDROBE_SKIN_PRICE },
+  { id: 'orange-rescuer', name: '橙焰救援员', price: WARDROBE_SKIN_PRICE },
+] as const;
+export type SkinId = (typeof SKIN_DEFINITIONS)[number]['id'];
 
 export interface FormalSaveData {
   schemaVersion: typeof FORMAL_SCHEMA_VERSION;
@@ -33,11 +45,26 @@ export interface FormalSaveData {
   lastResult: RaidResult | null;
   /** 仓库爆仓后由信箱代管的补发物资；领完即整封删除 */
   mailbox: MailItem[];
+  ownedSkinIds: SkinId[];
+  equippedSkinId: SkinId;
+  activeRaidSkinId: SkinId | null;
 }
 
-type PreviousSaveData = Omit<FormalSaveData, 'schemaVersion' | 'activeRaid' | 'mailbox'> & {
-  schemaVersion: 1 | 2 | 3;
-  activeRaid: { raidId: string } | null;
+type PreviousSaveData = Omit<
+  FormalSaveData,
+  | 'schemaVersion'
+  | 'activeRaid'
+  | 'mailbox'
+  | 'ownedSkinIds'
+  | 'equippedSkinId'
+  | 'activeRaidSkinId'
+> & {
+  schemaVersion: 1 | 2 | 3 | 4;
+  activeRaid: { raidId: string; loadout?: ItemInstance[] } | null;
+  mailbox?: MailItem[];
+  ownedSkinIds?: SkinId[];
+  equippedSkinId?: SkinId;
+  activeRaidSkinId?: SkinId | null;
 };
 
 export type SaveImportResult = {
@@ -130,12 +157,11 @@ function validMail(value: unknown): value is MailItem {
   );
 }
 
-function validData(value: unknown, version: 4): value is FormalSaveData;
-function validData(value: unknown, version: 1 | 2 | 3): value is PreviousSaveData;
-function validData(
-  value: unknown,
-  version: 1 | 2 | 3 | 4,
-): value is FormalSaveData | PreviousSaveData {
+function isSkinId(value: unknown): value is SkinId {
+  return SKIN_DEFINITIONS.some((skin) => skin.id === value);
+}
+
+function validData(value: unknown, version: 1 | 2 | 3 | 4): value is PreviousSaveData {
   if (
     !record(value) ||
     value.schemaVersion !== version ||
@@ -158,25 +184,51 @@ function validData(
   // 硬上限只对 v4 起效：v3 及更早的存档可能已经超量，拦在校验层会让人打不开旧档，
   // 超量部分交给 migratePrevious 折进信箱。
   if (version === 4) {
-    if (value.warehouse.length > WAREHOUSE_CAPACITY) return false;
+    if (value.mailbox !== undefined && value.warehouse.length > WAREHOUSE_CAPACITY) return false;
     const mailbox = value.mailbox;
     if (
-      !Array.isArray(mailbox) ||
-      !mailbox.every(validMail) ||
-      new Set(mailbox.map((mail) => mail.mailId)).size !== mailbox.length
+      mailbox !== undefined &&
+      (!Array.isArray(mailbox) ||
+        !mailbox.every(validMail) ||
+        new Set(mailbox.map((mail) => mail.mailId)).size !== mailbox.length)
     ) {
       return false;
     }
     // 信箱与仓库共用 instanceId 空间：一件物品要么在仓库、要么在信里，不能两头都有
     const warehouseIds = new Set(value.warehouse.map((item) => item.instanceId as string));
     const mailIds = new Set<string>();
-    for (const mail of mailbox) {
+    for (const mail of mailbox ?? []) {
       for (const item of mail.attachments) {
         if (warehouseIds.has(item.instanceId) || mailIds.has(item.instanceId)) return false;
         mailIds.add(item.instanceId);
       }
     }
-  } else if (value.mailbox !== undefined) {
+  } else if (
+    value.mailbox !== undefined ||
+    value.ownedSkinIds !== undefined ||
+    value.equippedSkinId !== undefined ||
+    value.activeRaidSkinId !== undefined
+  ) {
+    return false;
+  }
+  if (
+    version === 4 &&
+    (value.ownedSkinIds !== undefined ||
+      value.equippedSkinId !== undefined ||
+      value.activeRaidSkinId !== undefined) &&
+    (!Array.isArray(value.ownedSkinIds) ||
+      !value.ownedSkinIds.every(isSkinId) ||
+      !value.ownedSkinIds.includes(DEFAULT_SKIN_ID) ||
+      new Set(value.ownedSkinIds).size !== value.ownedSkinIds.length ||
+      !isSkinId(value.equippedSkinId) ||
+      !value.ownedSkinIds.includes(value.equippedSkinId) ||
+      !(
+        (value.activeRaidSkinId === null && value.activeRaid === null) ||
+        (isSkinId(value.activeRaidSkinId) &&
+          value.activeRaid !== null &&
+          value.ownedSkinIds.includes(value.activeRaidSkinId))
+      ))
+  ) {
     return false;
   }
   if (
@@ -241,16 +293,14 @@ function decodeFormal(raw: string): { data: FormalSaveData; sourceSchemaVersion:
   migrateRetiredItems(value);
   if (validData(value, FORMAL_SCHEMA_VERSION)) {
     return {
-      data: {
-        ...structuredClone(value),
-        currency: typeof value.currency === 'number' ? value.currency : 0,
-      },
+      data:
+        value.mailbox !== undefined && value.ownedSkinIds !== undefined
+          ? ({ ...structuredClone(value), currency: value.currency ?? 0 } as FormalSaveData)
+          : migratePrevious(value),
       sourceSchemaVersion: FORMAL_SCHEMA_VERSION,
     };
   }
-  if (validData(value, 3)) {
-    return { data: migratePrevious(value), sourceSchemaVersion: 3 };
-  }
+  if (validData(value, 3)) return { data: migratePrevious(value), sourceSchemaVersion: 3 };
   if (validData(value, 2)) {
     return { data: migratePrevious(value), sourceSchemaVersion: 2 };
   }
@@ -312,10 +362,23 @@ function migratePrevious(legacy: PreviousSaveData): FormalSaveData {
     activeRaid: null,
     settledRaidIds: [...legacy.settledRaidIds],
     lastResult: legacy.lastResult ? structuredClone(legacy.lastResult) : null,
-    mailbox: overflow.length > 0 ? [overflowMail(overflow)] : [],
+    mailbox: structuredClone(legacy.mailbox ?? []),
+    ownedSkinIds: legacy.ownedSkinIds ? [...legacy.ownedSkinIds] : [DEFAULT_SKIN_ID],
+    equippedSkinId: legacy.equippedSkinId ?? DEFAULT_SKIN_ID,
+    activeRaidSkinId: null,
   };
+  if (overflow.length > 0) migrated.mailbox.push(overflowMail(overflow));
   // Old active raids have no trustworthy carry-in manifest; never guess returns.
-  if (legacy.activeRaid) {
+  if ((legacy.schemaVersion === 3 || legacy.schemaVersion === 4) && legacy.activeRaid?.loadout) {
+    migrated.activeRaid = {
+      raidId: legacy.activeRaid.raidId,
+      loadout: structuredClone(legacy.activeRaid.loadout),
+    };
+    migrated.activeRaidSkinId =
+      legacy.schemaVersion === 4
+        ? (legacy.activeRaidSkinId ?? migrated.equippedSkinId)
+        : migrated.equippedSkinId;
+  } else if (legacy.activeRaid) {
     migrated.settledRaidIds.push(legacy.activeRaid.raidId);
     migrated.lastResult = {
       raidId: legacy.activeRaid.raidId,
@@ -383,6 +446,7 @@ export class PersistentSave implements SavePort {
     }
     const next = this.view();
     next.activeRaid = null;
+    next.activeRaidSkinId = null;
     next.settledRaidIds.push(active.raidId);
     next.lastResult = {
       raidId: active.raidId,
@@ -418,9 +482,11 @@ export class PersistentSave implements SavePort {
         throw new Error('Quest items cannot be brought into a raid');
       }
       const source = item.origin.kind === 'carry-in' ? item.origin.source : undefined;
+      const carrySource =
+        source ?? (item.instanceId.startsWith('purchase:') ? 'purchase' : 'exploration');
       return {
         ...structuredClone(item),
-        origin: source ? { kind: 'carry-in' as const, source } : { kind: 'carry-in' as const },
+        origin: { kind: 'carry-in' as const, source: carrySource },
       };
     });
     if (
@@ -432,6 +498,7 @@ export class PersistentSave implements SavePort {
     const next = this.view();
     next.warehouse = next.warehouse.filter((item) => !loadoutIds.includes(item.instanceId));
     next.activeRaid = { raidId, loadout: structuredClone(loadout) };
+    next.activeRaidSkinId = this.data.equippedSkinId;
     this.commit(next);
     return loadout;
   }
@@ -448,7 +515,11 @@ export class PersistentSave implements SavePort {
     }
     const next = this.view();
     if (result.outcome === 'success') {
-      const warehouseIds = new Set(next.warehouse.map((item) => item.instanceId));
+      const warehouseIds = new Set(
+        [...next.warehouse, ...next.mailbox.flatMap((mail) => mail.attachments)].map(
+          (item) => item.instanceId,
+        ),
+      );
       for (const item of result.items) {
         if (warehouseIds.has(item.instanceId)) {
           throw new Error('Duplicate instance in settlement');
@@ -458,22 +529,14 @@ export class PersistentSave implements SavePort {
           next.codexIds.push(item.itemId);
         }
       }
-      const retained = retainSettlementItems(
-        next.warehouse,
-        result.items,
-        next.currency,
-        ITEM_DEFINITIONS,
-        RAID_RULES.values,
-      );
-      // 重复收藏已在 retain 里折成交子，真正进仓的是 retained.warehouse 的尾部增量。
-      // 超出 100 格的那部分原样进信箱，玩家腾出格子后自己领。
-      const overflow = retained.warehouse.slice(WAREHOUSE_CAPACITY);
-      retained.warehouse.length = Math.min(retained.warehouse.length, WAREHOUSE_CAPACITY);
-      next.warehouse = retained.warehouse;
-      next.currency = retained.currency;
+      const incoming = structuredClone(result.items);
+      const freeSlots = WAREHOUSE_CAPACITY - next.warehouse.length;
+      next.warehouse.push(...incoming.slice(0, freeSlots));
+      const overflow = incoming.slice(freeSlots);
       if (overflow.length > 0) next.mailbox.push(overflowMail(overflow, result.raidId));
     }
     next.activeRaid = null;
+    next.activeRaidSkinId = null;
     next.settledRaidIds.push(result.raidId);
     next.lastResult = structuredClone(result);
     this.commit(next);
@@ -495,7 +558,11 @@ export class PersistentSave implements SavePort {
   }
 
   reset(): void {
-    this.commit(this.initial());
+    this.commit({
+      ...this.initial(),
+      ownedSkinIds: [...this.data.ownedSkinIds],
+      equippedSkinId: this.data.equippedSkinId,
+    });
   }
 
   purchaseItem(
@@ -520,6 +587,60 @@ export class PersistentSave implements SavePort {
     next.warehouse.push(item);
     this.commit(next);
     return { ok: true, value: structuredClone(item) };
+  }
+
+  sellWarehouseItems(
+    instanceIds: readonly string[],
+  ):
+    | { ok: true; value: { count: number; proceeds: number } }
+    | { ok: false; error: 'INVALID_STATE' | 'ITEM_NOT_FOUND' | 'NOT_SELLABLE' } {
+    const ids = new Set(instanceIds);
+    if (this.data.activeRaid || !ids.size || ids.size !== instanceIds.length) {
+      return { ok: false, error: 'INVALID_STATE' };
+    }
+    const items = this.data.warehouse.filter((item) => ids.has(item.instanceId));
+    if (items.length !== ids.size) return { ok: false, error: 'ITEM_NOT_FOUND' };
+
+    let proceeds = 0;
+    for (const item of items) {
+      const price = warehouseSalePrice(item.itemId);
+      if (price === null) return { ok: false, error: 'NOT_SELLABLE' };
+      proceeds += price;
+    }
+    if (!Number.isSafeInteger(this.data.currency + proceeds)) {
+      return { ok: false, error: 'INVALID_STATE' };
+    }
+    const next = this.view();
+    next.warehouse = next.warehouse.filter((item) => !ids.has(item.instanceId));
+    next.currency += proceeds;
+    this.commit(next);
+    return { ok: true, value: { count: ids.size, proceeds } };
+  }
+
+  purchaseSkin(skinId: string): { ok: boolean; owned: boolean } {
+    const skin = SKIN_DEFINITIONS.find((entry) => entry.id === skinId);
+    if (!skin || this.data.activeRaid) return { ok: false, owned: false };
+    if (this.data.ownedSkinIds.includes(skin.id)) return { ok: true, owned: true };
+    if (this.data.currency < skin.price) return { ok: false, owned: false };
+    const next = this.view();
+    next.currency -= skin.price;
+    next.ownedSkinIds.push(skin.id);
+    this.commit(next);
+    return { ok: true, owned: true };
+  }
+
+  equipSkin(skinId: string): boolean {
+    if (
+      this.data.activeRaid ||
+      !isSkinId(skinId) ||
+      !this.data.ownedSkinIds.includes(skinId) ||
+      this.data.equippedSkinId === skinId
+    )
+      return false;
+    const next = this.view();
+    next.equippedSkinId = skinId;
+    this.commit(next);
+    return true;
   }
 
   /**
@@ -607,6 +728,9 @@ export class PersistentSave implements SavePort {
       settledRaidIds: [],
       lastResult: null,
       mailbox: [],
+      ownedSkinIds: [DEFAULT_SKIN_ID],
+      equippedSkinId: DEFAULT_SKIN_ID,
+      activeRaidSkinId: null,
     };
   }
 }

@@ -7,9 +7,12 @@ import './style.css';
 import './mobile-layout.css';
 import './archive-browser.css';
 import './friends.css';
+import './leaderboard.css';
 import './explore-loader.css';
 import './warehouse-panel.css';
 import './bag-panel.css';
+import './shop.css';
+import './room-page.css';
 import './immersive.css';
 import { bindMobileLayout, isTouchLayout, requestLandscape } from './modules/ui/mobile-layout';
 import { GameFullscreen } from './modules/ui/game-fullscreen';
@@ -24,13 +27,24 @@ import {
   UTILITY_EFFECTS,
 } from './config/game-config';
 import { COMBAT_RULES } from './config/combat-config';
-import { renderShop, SHOP_EFFECTS } from './modules/ui/shop';
+import { isCombatWeaponId } from './modules/world/night-systems';
+import {
+  bindShopCategories,
+  bindShopModes,
+  renderShop,
+  renderWardrobe,
+  SHOP_EFFECTS,
+} from './modules/ui/shop';
+import { bindShopSale } from './modules/ui/shop-sale';
 import { renderMailPanel } from './modules/ui/mail-panel';
+import { renderLobbyAvatar } from './modules/ui/lobby-avatar';
 import { createFriendsPanel } from './modules/ui/friends-panel';
 import { SocialClient } from './modules/social/social-client';
+import { LeaderboardClient } from './modules/social/leaderboard-client';
+import { createLeaderboardPanel } from './modules/ui/leaderboard-panel';
 import { ReferenceInventory } from './modules/inventory/reference-inventory';
 import { RaidController } from './modules/raid/raid-controller';
-import { FORMAL_SAVE_KEY } from './modules/save/persistent-save';
+import { FORMAL_SAVE_KEY, SKIN_DEFINITIONS } from './modules/save/persistent-save';
 import { acquireSaveLock } from './modules/save/single-writer';
 import { mountShell } from './modules/ui/reference-shell';
 import { createExploreLoader } from './modules/ui/explore-loader';
@@ -79,7 +93,12 @@ import { FormalWorldScene as WorldScene } from './scenes/formal-world-scene';
 import { contains } from './modules/world/movement';
 import { activeMap } from './config/play-map';
 import { EventBus } from './shared/events/game-events';
-import type { InventoryClientPort, ItemInstance, RaidControllerPort } from './shared/types/game';
+import type {
+  CampaignMail,
+  InventoryClientPort,
+  ItemInstance,
+  RaidControllerPort,
+} from './shared/types/game';
 import { TouchControls } from './modules/world/touch-controls';
 import { SoundManager } from './modules/ui/sound-manager';
 import { assetUrl } from './app/asset-url';
@@ -300,7 +319,6 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
   settings.before(account);
   element('account-label').textContent = `${user.displayName}（${user.username}）`;
   element('lobby-player-name').textContent = user.displayName;
-  element('lobby-player-avatar').textContent = user.displayName.slice(0, 1);
   element<HTMLInputElement>('network-name').value = user.displayName;
   element<HTMLInputElement>('network-name').readOnly = true;
   element('network-name').title = '联机昵称使用当前登录账号的昵称';
@@ -349,6 +367,7 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
           codexIds?: unknown[];
           warehouse?: unknown[];
           unlockedChapterIds?: unknown[];
+          equippedSkinId?: string;
         } | null;
         raids?: Array<{
           recordedAt?: string;
@@ -366,6 +385,9 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
       const raids = Array.isArray(profile.raids) ? profile.raids : [];
       element('profile-display-name').textContent = profile.displayName ?? user.displayName;
       element('profile-uid').textContent = profile.uid ?? user.id;
+      element('profile-outfit').textContent =
+        SKIN_DEFINITIONS.find((skin) => skin.id === save.equippedSkinId)?.name ??
+        SKIN_DEFINITIONS[0].name;
       element('profile-chapters').textContent = String(save.unlockedChapterIds?.length ?? 0);
       element('profile-codex').textContent = String(save.codexIds?.length ?? 0);
       element('profile-warehouse').textContent = String(save.warehouse?.length ?? 0);
@@ -417,6 +439,8 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
     notify,
   });
   friendsPanel.mount();
+  const leaderboardPanel = createLeaderboardPanel(new LeaderboardClient());
+  leaderboardPanel.mount();
   let mapToastTimer: number | undefined;
   /** F02：撤离相关的拒绝与中断原因要落在画面内，侧栏状态行只作补充。 */
   const showMapToast = (message: string, ms = 3200): void => {
@@ -561,12 +585,23 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
     let interacted = '';
     let searchProgress = 0;
     let buyingItem: string | null = null;
+    let selling = false;
+    let changingSkin = false;
     /** 信箱领取：busy 期间禁用按钮，status 是给玩家看的结果文案 */
     let claimingMail = false;
+    let claimingCampaignMail = false;
+    let campaignMail: CampaignMail[] = [];
     let mailStatus = '';
     let mailSignature = '';
     /** 带入装备的唯一真源：仓库面板和旧「行前准备」勾选列表都读写这一份 instanceId 集合 */
     const carriedInstances = new Set<string>();
+    const shopEntry = document.querySelector<HTMLButtonElement>('[data-lobby-tab="shop"]')!;
+    const selectShopMode = bindShopModes(element('prep-view'));
+    shopEntry.addEventListener('click', () => selectShopMode('buy'));
+    const shopSale = bindShopSale(
+      element('prep-view'),
+      (ids, proceeds) => void sellItems(ids, proceeds),
+    );
     // F02：记录读条开始时的状态，用来判断读条为什么被取消。
     let extractionSnapshot: ExtractionSnapshot | null = null;
     let enteredExtractionZone = false;
@@ -581,26 +616,78 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
       sessionId: crypto.randomUUID(),
       displayName: user.displayName,
     });
+    let spectatorTarget: string | null = null;
+    let spectatorDismissed = false;
+    let deathRound: string | null = null;
+    let openedRelic: string | null = null;
+    let pendingRelic: {
+      roundId: string;
+      requestId: string;
+      slotId: string;
+      itemId: string;
+    } | null = null;
+    let relicSignature = '';
+    const relicDialog = document.createElement('dialog');
+    relicDialog.className = 'v19-dialog';
+    relicDialog.setAttribute('aria-label', '队友遗物箱');
+    relicDialog.innerHTML =
+      '<header><h2>队友遗物箱</h2><button type="button">关闭</button></header><div class="relic-slots"></div><p role="status"></p>';
+    relicDialog
+      .querySelector('header button')!
+      .addEventListener('click', () => relicDialog.close());
+    relicDialog.addEventListener('close', () => {
+      openedRelic = null;
+    });
+    app.append(relicDialog);
+    const spectatorControls = document.createElement('div');
+    spectatorControls.className = 'spectator-controls';
+    spectatorControls.hidden = true;
+    spectatorControls.innerHTML =
+      '<strong role="status"></strong><button type="button">切换队友</button><button type="button">查看结算</button>';
+    element('team-status').after(spectatorControls);
+    const liveTeammates = () =>
+      network.getRoomState()?.started
+        ? network
+            .getRoomState()!
+            .players.filter(
+              (player) =>
+                player.playerId !== network.getPlayerId() &&
+                player.connected &&
+                !player.finished &&
+                !player.dead,
+            )
+        : [];
+    const [switchSpectator, leaveSpectator] = spectatorControls.querySelectorAll('button');
+    switchSpectator!.onclick = () => {
+      const targets = liveTeammates();
+      spectatorTarget =
+        targets[
+          (targets.findIndex((target) => target.playerId === spectatorTarget) + 1) % targets.length
+        ]?.playerId ?? null;
+      render();
+    };
+    leaveSpectator!.onclick = () => {
+      spectatorDismissed = true;
+      spectatorTarget = null;
+      render();
+    };
     let sceneReady = false;
     let sceneError = '';
-    let refreshV19Room = (): void => {};
     const lobby = bindRoomLobby({
       network,
       confirm: confirmDialog,
       unlock: () => onlineUnlockProgress(save.view().unlockedChapterIds),
       canEnter: () => onlineUnlockProgress(save.view().unlockedChapterIds).unlocked,
       canPrepare: () =>
-        (onlineUnlockProgress(save.view().unlockedChapterIds).unlocked &&
-          sceneReady &&
-          buyingItem === null &&
-          controller.getView().phase === 'preparing' &&
-          !controller.getView().isBusy &&
-          element<HTMLInputElement>('risk-consent').checked) ||
-        element<HTMLInputElement>('v19-room-risk-consent').checked,
-      onChange: () => {
-        render();
-        refreshV19Room();
-      },
+        onlineUnlockProgress(save.view().unlockedChapterIds).unlocked &&
+        sceneReady &&
+        buyingItem === null &&
+        !selling &&
+        !changingSkin &&
+        controller.getView().phase === 'preparing' &&
+        !controller.getView().isBusy &&
+        element<HTMLInputElement>('risk-consent').checked,
+      onChange: () => render(),
       onPlayers: (players) =>
         sceneReady &&
         (players.length ? scene.syncRemotePlayers(players) : scene.clearRemotePlayers()),
@@ -615,13 +702,31 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
           lobby.finish();
           return;
         }
-        const roomDialog = document.querySelector<HTMLDialogElement>('#v19-room-dialog');
-        if (roomDialog?.open) roomDialog.close();
-        else element('close-room').click();
+        if (roomOpen) element('close-room').click();
         if (!(await startExploration())) lobby.finish();
       },
     });
-    events.on('RaidEnded', () => lobby.finish());
+    events.on('DamageTaken', ({ health }) => {
+      const round = network.getRoomState()?.roundId;
+      if (health > 0 || !round || deathRound === round || !network.isInRoom()) return;
+      const items: string[] = [];
+      let slots = 0;
+      for (const item of inventory.getCarriedItems()) {
+        if (item.instanceId.includes(':starter:')) continue;
+        const size = ITEM_DEFINITIONS[item.itemId]?.bagSlots ?? 1;
+        if (slots + size > 6) continue;
+        slots += size;
+        items.push(item.itemId);
+      }
+      if (!network.reportDeath(items)) return;
+      deathRound = round;
+      spectatorDismissed = false;
+      spectatorTarget = liveTeammates()[0]?.playerId ?? null;
+    });
+    events.on('RaidEnded', (result) => {
+      if (result.reason !== 'death' || deathRound !== network.getRoomState()?.roundId)
+        lobby.finish();
+    });
     window.addEventListener('beforeunload', () => network?.close(), { once: true });
 
     const activeInventory: InventoryClientPort = inventory;
@@ -640,6 +745,19 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
     applySettings();
     const scene = new WorldScene({
       displayName: user.displayName,
+      skinId: () => {
+        const archive = save.view();
+        return archive.activeRaidSkinId ?? archive.equippedSkinId;
+      },
+      spectating: () => spectatorTarget,
+      openRelics: (ownerId) => {
+        openedRelic = ownerId;
+        relicSignature = '';
+        relicDialog.querySelector('p')!.textContent = '';
+        scene.releaseMouse();
+        relicDialog.showModal();
+        render();
+      },
       network,
       controller: activeController,
       inventory: activeInventory,
@@ -680,6 +798,77 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
         }
       },
     });
+    network.onMessage((message) => {
+      if (message.type === 'room-state' && pendingRelic?.roundId !== message.roundId)
+        pendingRelic = null;
+      if (message.type !== 'loot-result' || pendingRelic?.requestId !== message.requestId) return;
+      const pending = pendingRelic;
+      pendingRelic = null;
+      const raid = controller.getView();
+      const accepted =
+        message.status === 'offered' &&
+        message.roundId === pending.roundId &&
+        message.chestId === pending.slotId &&
+        message.itemId === pending.itemId &&
+        !!raid.raidId &&
+        raid.health > 0 &&
+        ['active', 'extracting'].includes(raid.phase) &&
+        inventory.addLoot({
+          instanceId: `${raid.raidId}:${pending.slotId}`,
+          itemId: pending.itemId,
+          origin: { kind: 'raid-loot', obtainedInRaidId: raid.raidId },
+        }).ok;
+      if (message.status === 'offered')
+        network.acknowledgeLoot(pending.roundId, pending.requestId, accepted);
+      relicDialog.querySelector('p')!.textContent = accepted
+        ? '物品已放入背包。'
+        : message.status === 'offered'
+          ? '背包没有足够空位。'
+          : '物品无法领取，请检查距离或刷新箱内物品。';
+      render();
+    });
+    function renderRelics(): void {
+      if (!openedRelic || !relicDialog.open) return;
+      const state = network.getRoomState();
+      const relic = state?.relics?.find((entry) => entry.ownerId === openedRelic);
+      if (!state?.roundId || !relic) {
+        relicDialog.close();
+        return;
+      }
+      const roundId = state.roundId;
+      const signature = JSON.stringify([relic.slots, pendingRelic?.slotId]);
+      if (signature === relicSignature) return;
+      relicSignature = signature;
+      const buttons = relic.slots
+        .filter((slot) => slot.claimedBy === null)
+        .map((slot) => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'shop-action';
+          button.textContent = ITEM_DEFINITIONS[slot.itemId]?.name ?? slot.itemId;
+          button.style.gridColumn = `span ${ITEM_DEFINITIONS[slot.itemId]?.bagSlots ?? 1}`;
+          button.disabled = pendingRelic !== null;
+          button.onclick = () => {
+            if (pendingRelic) return;
+            const requestId = crypto.randomUUID();
+            if (!network.sendLootSearch(roundId, requestId, slot.id, 'take')) return;
+            pendingRelic = { roundId, requestId, slotId: slot.id, itemId: slot.itemId };
+            renderRelics();
+          };
+          return button;
+        });
+      const occupied = relic.slots
+        .filter((slot) => slot.claimedBy === null)
+        .reduce((total, slot) => total + (ITEM_DEFINITIONS[slot.itemId]?.bagSlots ?? 1), 0);
+      const empty = Array.from({ length: 6 - occupied }, () => {
+        const node = document.createElement('span');
+        node.className = 'relic-empty-slot';
+        node.textContent = '空';
+        return node;
+      });
+      relicDialog.querySelector('div')!.replaceChildren(...buttons, ...empty);
+      if (!buttons.length) relicDialog.querySelector('p')!.textContent = '遗物箱已空。';
+    }
     let rulesOpen = false;
     let mapOpen = false;
     let storyOpen = false;
@@ -894,63 +1083,8 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
         activeController.resume();
       }
     };
-    let roomTrigger = 'open-room';
+    let roomTrigger: HTMLElement | null = null;
     let gameScroll = 0;
-    const v19RoomDialog = element<HTMLDialogElement>('v19-room-dialog');
-    const renderV19Room = (): void => {
-      const state = lobby.roomState();
-      const connected = lobby.connectionStatus() === 'connected';
-      const status = element('v19-room-status');
-      const code = element<HTMLInputElement>('v19-room-code');
-      const create = element<HTMLButtonElement>('v19-room-create');
-      const join = element<HTMLButtonElement>('v19-room-join');
-      const members = element('v19-room-members');
-      const controls = element('v19-room-controls');
-      const ready = element<HTMLButtonElement>('v19-room-ready');
-      const start = element<HTMLButtonElement>('v19-room-start');
-      status.textContent = lobby.roomMessage();
-      create.disabled = !connected || !!state;
-      join.disabled = !connected || !!state;
-      code.disabled = !!state;
-      controls.hidden = !state;
-      members.hidden = !state;
-      if (!state) return;
-      if (document.activeElement !== code) code.value = state.roomId;
-      members.replaceChildren(
-        ...state.players.map((player) => {
-          const row = document.createElement('p');
-          row.className = 'v19-room-member';
-          row.textContent = `${player.displayName}${player.playerId === network.getPlayerId() ? '（你）' : ''} · ${player.playerId === state.hostId ? '房主' : player.ready ? '已准备' : '未准备'}`;
-          return row;
-        }),
-      );
-      const self = state.players.find((player) => player.playerId === network.getPlayerId());
-      ready.textContent = self?.ready ? '取消准备' : '准备';
-      ready.disabled =
-        state.started ||
-        (!element<HTMLInputElement>('risk-consent').checked &&
-          !element<HTMLInputElement>('v19-room-risk-consent').checked);
-      start.disabled = state.hostId !== network.getPlayerId() || state.started;
-    };
-    refreshV19Room = renderV19Room;
-    network.onMessage((message) => {
-      if (message.type === 'room-state' && v19RoomDialog.open) refreshV19Room();
-    });
-    element('v19-room-close').onclick = () => v19RoomDialog.close();
-    element('v19-room-create').onclick = () => lobby.createRoom();
-    element('v19-room-join').onclick = () =>
-      lobby.joinRoom(element<HTMLInputElement>('v19-room-code').value);
-    element('v19-room-ready').onclick = () => lobby.setReady();
-    element('v19-room-start').onclick = () => lobby.startRoom();
-    element('v19-room-leave').onclick = () => lobby.leave();
-    element<HTMLInputElement>('v19-room-risk-consent').onchange = () => refreshV19Room();
-    v19RoomDialog.addEventListener('close', () => {
-      roomOpen = false;
-      controller.resume();
-      scene.clearInteractions();
-      render();
-    });
-    renderV19Room();
     const roomEntrypoints = [
       ...['open-room', 'open-room-legacy', 'mobile-room'].map((id) =>
         element<HTMLButtonElement>(id),
@@ -964,16 +1098,7 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
           notify(unlock.hint);
           return;
         }
-        if (button.dataset.openRoom !== undefined) {
-          roomOpen = true;
-          controller.pause();
-          scene.clearInteractions();
-          renderV19Room();
-          v19RoomDialog.showModal();
-          lobby.connect();
-          return;
-        }
-        roomTrigger = button.id || 'open-room';
+        roomTrigger = button.id === 'open-room' ? (document.activeElement as HTMLElement) : button;
         gameScroll = app.scrollTop || window.scrollY;
         roomOpen = true;
         controller.pause();
@@ -997,7 +1122,7 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
       element('game-page').hidden = false;
       scene.clearInteractions();
       render();
-      element(roomTrigger).focus({ preventScroll: true });
+      roomTrigger?.focus({ preventScroll: true });
       app.scrollTop = gameScroll;
       if (!mobile()) window.scrollTo(0, gameScroll);
     };
@@ -1069,21 +1194,44 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
     function fitBagStage(): void {
       const dialog = element<HTMLDialogElement>('v19-loadout-dialog');
       // 没打开时 dialog 是 display:none，量出来是 0，不必算
-      if (!dialog.open) return;
       const stage = dialog.querySelector<HTMLElement>('.bp-stage');
-      if (!stage) return;
+      if (!stage || (!dialog.open && !isTouchLayout())) return;
+      if (isTouchLayout()) {
+        const frame = element('app').getBoundingClientRect();
+        dialog.style.left = `${frame.left}px`;
+        dialog.style.top = `${frame.top}px`;
+        const scale =
+          Number(document.documentElement.style.getPropertyValue('--mobile-scale')) || 1;
+        const inset = 24 / scale;
+        const width = 1280;
+        const height = 720;
+        const stageScale = Math.min((width - inset * 2) / 1672, (height - inset * 2) / 941);
+        stage.style.position = 'absolute';
+        stage.style.left = `${(width - 1672 * stageScale) / 2}px`;
+        stage.style.top = `${(height - 941 * stageScale) / 2}px`;
+        stage.style.transformOrigin = 'top left';
+        stage.style.setProperty('--bp-scale', String(stageScale));
+        return;
+      }
+      if (!dialog.open) return;
       // 量弹窗自己的可用区域：innerWidth/visualViewport 会受 DPI 与大厅缩放画框影响，不可靠
       const viewW = dialog.clientWidth || window.innerWidth;
       const viewH = dialog.clientHeight || window.innerHeight;
-      const scale = Math.min(viewW / 1672, viewH / 941);
-      stage.style.setProperty('--bp-scale', String(scale));
+      const stageScale = Math.min(viewW / 1672, viewH / 941);
+      stage.style.removeProperty('position');
+      stage.style.removeProperty('left');
+      stage.style.removeProperty('top');
+      stage.style.removeProperty('transform-origin');
+      stage.style.setProperty('--bp-scale', String(stageScale));
     }
     window.addEventListener('resize', fitBagStage);
+    window.visualViewport?.addEventListener('resize', fitBagStage);
+    window.visualViewport?.addEventListener('scroll', fitBagStage);
     element('v19-loadout-open').onclick = () => {
       const dialog = element<HTMLDialogElement>('v19-loadout-dialog');
+      fitBagStage();
       dialog.showModal();
-      // 打开后才有尺寸，等一帧再量
-      requestAnimationFrame(fitBagStage);
+      fitBagStage();
     };
     element('v19-loadout-close').onclick = () =>
       element<HTMLDialogElement>('v19-loadout-dialog').close();
@@ -1223,12 +1371,6 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
       // 旧那套「初始武器 + 勾选带入」完整保留，入口挪到左面板底部
       onOpenPrepare: () => element<HTMLDialogElement>('v19-prepare-dialog').showModal(),
     });
-    // 「出发准备」入口在左面板，不在 .wh-panel 里，事件委托够不到，单独绑
-    const prepLink =
-      element('v19-loadout-dialog').querySelector<HTMLButtonElement>('[data-wh-prep]');
-    if (prepLink) {
-      prepLink.onclick = () => element<HTMLDialogElement>('v19-prepare-dialog').showModal();
-    }
     const bagRoot = element('v19-loadout-dialog');
     // 一键放入：把随身背包里的装备全部退回避难所仓库
     bagRoot.querySelector<HTMLButtonElement>('[data-bp-put-all]')?.addEventListener('click', () => {
@@ -1238,25 +1380,28 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
       syncLoadoutSelection();
       notify(`${count} 件装备已放回仓库。`);
     });
-    // 维修全部：耐久系统还没进这一版，先给玩家一个明确答复
+    // 当前没有维修服务，有限耐久武器耗尽后可回商店补充。
     bagRoot.querySelector<HTMLButtonElement>('[data-bp-repair]')?.addEventListener('click', () => {
-      notify('装备耐久暂未启用，现在不需要维修。');
+      notify('当前不提供武器维修，可前往商店重新购买。');
     });
-    // 左侧竖排导航：背包是当前页；商店/购买去道具商店，出售归商城（负责出售，暂为占位页）
     for (const nav of bagRoot.querySelectorAll<HTMLButtonElement>('[data-bp-nav]')) {
       nav.addEventListener('click', () => {
         if (nav.dataset.bpNav === 'bag') return;
-        const target = nav.dataset.bpNav === 'sell' ? 'mall' : 'shop';
         element<HTMLDialogElement>('v19-loadout-dialog').close();
-        document.querySelector<HTMLButtonElement>(`[data-lobby-tab="${target}"]`)?.click();
+        shopEntry.click();
+        const mode = nav.dataset.bpNav === 'sell' ? 'sell' : 'buy';
+        selectShopMode(mode);
+        document.querySelector<HTMLButtonElement>(`[data-shop-mode="${mode}"]`)?.focus();
       });
     }
     element('v19-mission-open').onclick = () =>
       element<HTMLDialogElement>('v19-mission-dialog').showModal();
     element('v19-skin-open').onclick = () =>
       element<HTMLDialogElement>('v19-skin-dialog').showModal();
-    element('open-ranking').onclick = () =>
+    element('open-ranking').onclick = () => {
+      leaderboardPanel.open();
       element<HTMLDialogElement>('v19-ranking-dialog').showModal();
+    };
     for (const button of document.querySelectorAll<HTMLButtonElement>('[data-v19-close]')) {
       button.onclick = () => button.closest('dialog')?.close();
     }
@@ -1419,14 +1564,9 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
       const prepTarget =
         roomOpen && lobby.isJoined() ? element('room-preparation-slot') : preparationHome;
       if (preparation.parentElement !== prepTarget) prepTarget.append(preparation);
-      // 联机时准备区被搬进房间页，子弹窗里没有内容可放，先禁用入口
-      // 入口在左面板，不在 warehouse-panel 内，改从整个弹窗里找
-      const prepEntry =
-        element('v19-loadout-dialog').querySelector<HTMLButtonElement>('[data-wh-prep]');
-      if (prepEntry) prepEntry.disabled = roomOpen && lobby.isJoined();
       if (roomOpen && lobby.isJoined()) {
-        if (riskConsentLabel.parentElement !== element('room-preparation-slot'))
-          element('room-preparation-slot').append(riskConsentLabel);
+        const consentSlot = element('room-consent-slot');
+        if (riskConsentLabel.parentElement !== consentSlot) consentSlot.prepend(riskConsentLabel);
       } else if (riskConsentLabel.previousSibling !== riskConsentAnchor) {
         riskConsentAnchor.after(riskConsentLabel);
       }
@@ -1579,9 +1719,22 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
         view.phase === 'extracting' ? view.extractionProgress : searchProgress;
       element('prep-view').hidden = !shouldShowPrepView(view.phase);
 
-      element('result-panel').hidden = !['settling', 'success', 'failed'].includes(view.phase);
+      const spectateTargets =
+        deathRound && deathRound === network.getRoomState()?.roundId && !spectatorDismissed
+          ? liveTeammates()
+          : [];
+      const watched =
+        spectateTargets.find((target) => target.playerId === spectatorTarget) ?? spectateTargets[0];
+      spectatorTarget = watched?.playerId ?? null;
+      spectatorControls.hidden = !watched;
+      if (watched)
+        spectatorControls.querySelector('strong')!.textContent = `观战 · ${watched.displayName}`;
+      switchSpectator!.hidden = spectateTargets.length < 2;
+      element('result-panel').hidden =
+        !!watched || !['settling', 'success', 'failed'].includes(view.phase);
+      renderRelics();
       element<HTMLButtonElement>('start').disabled = !canStartRaid({
-        busy: view.isBusy || !sceneReady || buyingItem !== null,
+        busy: view.isBusy || !sceneReady || buyingItem !== null || changingSkin || selling,
         consented: lobby.isJoined() || element<HTMLInputElement>('risk-consent').checked,
       });
       element('start').textContent = !sceneReady
@@ -1618,6 +1771,11 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
       element('result-title').textContent = view.saveError ? '存档未保存' : phaseNames[view.phase];
       const carried = activeInventory.getCarriedItems();
       const archive = save.view();
+      renderLobbyAvatar(
+        element('lobby-canvas'),
+        element<HTMLImageElement>('lobby-player-avatar'),
+        archive.equippedSkinId,
+      );
       // 本局因爆仓转进信箱的件数：只统计这一局补发的邮件，历史上别的局不算进来
       const mailed = view.result
         ? archive.mailbox
@@ -1661,6 +1819,10 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
         button.setAttribute('aria-pressed', String(assigning));
       }
       scene.syncHotbar();
+      const selectedSlot = scene.hotbar.selected();
+      const selectedItemId = selectedSlot.itemId;
+      const combatWeaponId =
+        selectedItemId && isCombatWeaponId(selectedItemId) ? selectedItemId : null;
       raidHotbar.render(
         scene.hotbar,
         ['active', 'extracting'].includes(activeController.getView().phase),
@@ -1669,7 +1831,13 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
           !!document.querySelector('dialog[open]') ||
           roomOpen,
         carried.find((item) => item.instanceId === assigningHotbarItem) ?? null,
-        scene.combat.getWeaponUsesRemaining('stun-baton'),
+        combatWeaponId,
+        combatWeaponId
+          ? scene.combat.getWeaponUsesRemaining(
+              combatWeaponId,
+              selectedSlot.instanceId ?? undefined,
+            )
+          : null,
       );
       renderArchiveBrowser(element('lobby-archive-browser'), archive);
       renderWarehousePanel(element('warehouse-panel'), archive.warehouse, archive.currency);
@@ -1680,22 +1848,26 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
       // 信箱：只有爆仓补发邮件，条数少；内容或仓库余量变了才重绘，避免每次 render 都重建列表
       const nextMailSignature = JSON.stringify([
         archive.mailbox,
+        campaignMail,
         archive.warehouse.length,
-        claimingMail,
+        claimingMail || claimingCampaignMail,
         mailStatus,
       ]);
       if (nextMailSignature !== mailSignature) {
         mailSignature = nextMailSignature;
         renderMailPanel(document, {
           mailbox: archive.mailbox,
+          campaignMail,
           warehouseCount: archive.warehouse.length,
-          busy: claimingMail,
+          busy: claimingMail || claimingCampaignMail,
           status: mailStatus,
         });
       }
       const unreadBadge = element('mail-unread-badge');
-      unreadBadge.hidden = archive.mailbox.length === 0;
-      unreadBadge.textContent = String(archive.mailbox.length);
+      const pendingCampaignMail = campaignMail.filter((mail) => !mail.claimed).length;
+      const pendingMailCount = archive.mailbox.length + pendingCampaignMail;
+      unreadBadge.hidden = pendingMailCount === 0;
+      unreadBadge.textContent = String(pendingMailCount);
       element('lobby-currency').textContent = String(archive.currency);
       const warehouseSignature = JSON.stringify([archive.warehouse, archive.currency]);
       const supplies = archive.warehouse.filter(
@@ -1705,12 +1877,28 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
       element('warehouse-count').textContent = `${supplies.length} 件功能道具`;
       element('warehouse-item-count').textContent = `${archive.warehouse.length} 件物品`;
       element('warehouse-currency').textContent = String(archive.currency);
+      shopSale.render(
+        archive.warehouse,
+        view.phase === 'preparing' && !view.isBusy && !lobby.isLocked(),
+        selling,
+      );
       renderShop(
         element('prep-view'),
         archive.warehouse,
         archive.currency,
         buyingItem,
-        view.phase === 'preparing' && !view.isBusy && !lobby.isLocked(),
+        view.phase === 'preparing' && !view.isBusy && !lobby.isLocked() && !changingSkin,
+      );
+      renderWardrobe(
+        element('prep-view'),
+        archive.ownedSkinIds,
+        archive.equippedSkinId,
+        archive.currency,
+        view.phase === 'preparing' &&
+          !view.isBusy &&
+          !lobby.isLocked() &&
+          !changingSkin &&
+          buyingItem === null,
       );
       element('archive-detail').textContent = archive.unlockedChapterIds.length
         ? `已完成 ${archive.unlockedChapterIds.length} 章；${activeChapter ? `当前任务：${activeChapter.title}` : '全部剧情已完成，可自由探索'}；图鉴 ${archive.codexIds.length} 种。`
@@ -2028,11 +2216,111 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
       if (!button || button.disabled) return;
       claimMail(button.dataset.mailClaim ?? null);
     });
+    const claimCampaignMail = (mailId: string): void => {
+      if (claimingCampaignMail || !save?.claimCampaignMail) return;
+      claimingCampaignMail = true;
+      mailStatus = '正在领取邮件奖励…';
+      render();
+      void save
+        .claimCampaignMail(mailId)
+        .then((result) => {
+          campaignMail = campaignMail.map((mail) => (mail.mailId === mailId ? result.mail : mail));
+          mailStatus = result.alreadyClaimed
+            ? '这份奖励此前已领取，交子余额已同步。'
+            : `已领取 ${result.mail.rewardCurrency} 交子。`;
+          notify(mailStatus);
+        })
+        .catch((error: unknown) => {
+          mailStatus =
+            error instanceof Error ? `领取失败：${error.message}` : '领取失败，请稍后重试。';
+          notify(mailStatus);
+        })
+        .finally(() => {
+          claimingCampaignMail = false;
+          render();
+        });
+    };
+    document.querySelector('#lobby-mail-list')?.addEventListener('click', (event) => {
+      const button = (event.target as HTMLElement).closest<HTMLButtonElement>(
+        '[data-campaign-mail-claim]',
+      );
+      if (!button || button.disabled) return;
+      claimCampaignMail(button.dataset.campaignMailClaim ?? '');
+    });
+    element('prep-view').addEventListener('click', async (event) => {
+      const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-skin-action]');
+      if (!button || button.disabled || changingSkin || buyingItem !== null || lobby.isLocked())
+        return;
+      const skin = SKIN_DEFINITIONS.find((entry) => entry.id === button.dataset.skinAction);
+      const view = controller.getView();
+      if (!skin || view.phase !== 'preparing' || view.isBusy) return;
+      const inShop = button.hasAttribute('data-skin-shop');
+      const status = element(inShop ? 'shop-status' : 'wardrobe-status');
+      const owned = save.view().ownedSkinIds.includes(skin.id);
+      if (inShop && owned) return;
+      changingSkin = true;
+      status.textContent = '正在保存…';
+      status.dataset.state = 'pending';
+      render();
+      try {
+        const ok = owned ? await save.equipSkin(skin.id) : (await save.purchaseSkin(skin.id)).ok;
+        status.textContent = ok
+          ? owned
+            ? `已穿上${skin.name}。`
+            : inShop
+              ? `已购买${skin.name}，可在大厅「时装」中穿戴。`
+              : `已购买${skin.name}，现在可以穿戴。`
+          : '时装状态未更新，请重试。';
+        status.dataset.state = ok ? 'success' : 'error';
+      } catch (error) {
+        status.textContent = error instanceof Error ? error.message : '时装保存失败，请重试。';
+        status.dataset.state = 'error';
+      } finally {
+        changingSkin = false;
+        render();
+      }
+    });
     element('shop-prepare').onclick = () =>
       document.querySelector<HTMLButtonElement>('[data-lobby-tab="prepare"]')!.click();
+    bindShopCategories(element('prep-view'));
+    async function sellItems(instanceIds: readonly string[], proceeds: number): Promise<void> {
+      const canSell = () => {
+        const view = controller.getView();
+        return view.phase === 'preparing' && !view.isBusy && !lobby.isLocked();
+      };
+      if (selling || !canSell()) return;
+      selling = true;
+      const status = element('shop-sell-status');
+      status.textContent = '';
+      render();
+      try {
+        const confirmed = await confirmDialog.ask({
+          title: '出售仓库物品',
+          message: `出售所选 ${instanceIds.length} 件物品，可获得 ${proceeds} 交子。`,
+          confirmText: '出售',
+        });
+        if (!confirmed) return;
+        if (!canSell()) {
+          status.textContent = '请在出发准备阶段出售物品。';
+          return;
+        }
+        status.textContent = '正在保存出售结果…';
+        const result = await save.sellWarehouseItems(instanceIds);
+        status.textContent = result.ok
+          ? `已出售 ${result.value.count} 件，获得 ${result.value.proceeds} 交子。`
+          : '本次未出售，请检查选中的物品后重试。';
+        status.dataset.state = result.ok ? 'success' : 'error';
+      } catch {
+        status.textContent = '出售结果未确认。请检查网络和仓库后重试。';
+        status.dataset.state = 'error';
+      } finally {
+        selling = false;
+        render();
+      }
+    }
     element('prep-view').addEventListener('click', (event) => {
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-shop-buy]');
-      if (!button || button.disabled || buyingItem !== null) return;
+      if (!button || button.disabled || buyingItem !== null || changingSkin) return;
       const itemId = button.dataset.shopBuy!;
       const view = controller.getView();
       if (view.phase !== 'preparing' || view.isBusy || lobby.isLocked()) return;
@@ -2071,7 +2359,9 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
         !sceneReady ||
         !element<HTMLInputElement>('risk-consent').checked ||
         controller.getView().isBusy ||
-        buyingItem !== null
+        buyingItem !== null ||
+        selling ||
+        changingSkin
       )
         return false;
       // Start playback within the click gesture, before fullscreen or save awaits.
@@ -2354,6 +2644,11 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
           item: item.itemId,
         })),
       });
+    }
+    try {
+      campaignMail = await save.listCampaignMail();
+    } catch (error) {
+      mailStatus = error instanceof Error ? error.message : '活动邮件暂时无法加载。';
     }
     render();
     let disposed = false;

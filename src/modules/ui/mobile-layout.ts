@@ -1,9 +1,61 @@
-/** Use the primary input device, not desktop window width, to enable touch UI. */
-export const isTouchLayout = (): boolean => matchMedia('(pointer: coarse)').matches;
+export function isTouchDevice(
+  pointerCoarse: boolean,
+  maxTouchPoints: number,
+  userAgent: string,
+  platform: string,
+) {
+  if (/android|iphone|ipad|ipod|mobile/i.test(userAgent)) return true;
+  if (platform === 'MacIntel' && maxTouchPoints > 1) return true;
+  if (/windows nt|macintosh|x11|linux x86_64/i.test(userAgent)) return false;
+  return pointerCoarse;
+}
+
+/** Prefer touch hardware and mobile browser signals over viewport width. */
+export const isTouchLayout = (): boolean =>
+  isTouchDevice(
+    matchMedia('(pointer: coarse)').matches,
+    navigator.maxTouchPoints,
+    navigator.userAgent,
+    navigator.platform,
+  );
+export const isPortraitTouch = (width: number, height: number, touch: boolean): boolean =>
+  touch && height > width;
+
+export interface SafeAreaInsets {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+export function readSafeAreaInsets(): SafeAreaInsets {
+  const style = getComputedStyle(document.documentElement);
+  const value = (name: string) => Number.parseFloat(style.getPropertyValue(name)) || 0;
+  return {
+    top: value('--safe-top'),
+    right: value('--safe-right'),
+    bottom: value('--safe-bottom'),
+    left: value('--safe-left'),
+  };
+}
 
 export function landscapeSize(width: number, height: number, touch: boolean) {
-  const rotated = touch && height > width;
-  return { width: rotated ? height : width, height: rotated ? width : height, rotated };
+  return { width, height, rotated: isPortraitTouch(width, height, touch) };
+}
+
+export function fitMobileStage(
+  width: number,
+  height: number,
+  insets: SafeAreaInsets = { top: 0, right: 0, bottom: 0, left: 0 },
+) {
+  const availableWidth = Math.max(0, width - insets.left - insets.right);
+  const availableHeight = Math.max(0, height - insets.top - insets.bottom);
+  const scale = Math.min(availableWidth / 1280, availableHeight / 720);
+  return {
+    scale,
+    left: insets.left + (availableWidth - 1280 * scale) / 2,
+    top: insets.top + (availableHeight - 720 * scale) / 2,
+  };
 }
 
 /** Inverse of the clockwise CSS rotation, shared by both touch joysticks. */
@@ -19,19 +71,34 @@ export function bindMobileLayout(app: HTMLElement, onChange: () => void): () => 
     const viewport = window.visualViewport;
     const width = viewport?.width ?? innerWidth;
     const height = viewport?.height ?? innerHeight;
-    const size = landscapeSize(width, height, query.matches);
-    const signature = `${width}:${height}:${query.matches}:${viewport?.offsetTop}:${viewport?.offsetLeft}`;
+    const touch = isTouchDevice(
+      query.matches,
+      navigator.maxTouchPoints,
+      navigator.userAgent,
+      navigator.platform,
+    );
+    const size = landscapeSize(width, height, touch);
+    const insets = touch ? readSafeAreaInsets() : undefined;
+    const signature = `${width}:${height}:${touch}:${viewport?.offsetTop}:${viewport?.offsetLeft}:${JSON.stringify(insets)}`;
     if (signature === previous) return;
     previous = signature;
-    root.dataset.touch = String(query.matches);
+    root.dataset.touch = String(touch);
     root.dataset.rotated = String(size.rotated);
-    root.dataset.compact = String(size.height < 350);
-    app.dataset.mobile = String(query.matches);
+    root.dataset.compact = String(!touch && size.height < 350);
+    app.dataset.mobile = String(touch);
+    const fit = fitMobileStage(width, height, insets);
+    const stageWidth = touch ? 1280 : size.width;
+    const stageHeight = touch ? 720 : size.height;
+    const viewX = touch ? (viewport?.offsetLeft ?? 0) + fit.left : (viewport?.offsetLeft ?? 0);
+    const viewY = touch ? (viewport?.offsetTop ?? 0) + fit.top : (viewport?.offsetTop ?? 0);
     for (const [name, value] of Object.entries({
-      'game-width': size.width,
-      'game-height': size.height,
-      'view-x': viewport?.offsetLeft ?? 0,
-      'view-y': viewport?.offsetTop ?? 0,
+      'viewport-width': width,
+      'viewport-height': height,
+      'game-width': stageWidth,
+      'game-height': stageHeight,
+      'mobile-scale': touch ? fit.scale : 1,
+      'view-x': viewX,
+      'view-y': viewY,
     }))
       root.style.setProperty(`--${name}`, `${value}px`);
     onChange();

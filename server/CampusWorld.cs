@@ -54,5 +54,5 @@ static class CampusWorld
             point.Y + Geometry.PlayerRadius > wall.Y && point.Y - Geometry.PlayerRadius < wall.Y + wall.Height);
 }
 
-sealed record CampusGeometry(float Width, float Height, float PlayerRadius, float PlayerSpeed, Point Spawn, WorldRect Bounds, WorldRect[] Buildings, WorldRect Lake, WorldRect[] Obstacles, Point[] SpawnPositions);
+sealed record CampusGeometry(float Width, float Height, float PlayerRadius, float PlayerSpeed, Point Spawn, WorldRect Bounds, WorldRect[] Buildings, WorldRect Lake, WorldRect[] Obstacles, Point[] SpawnPositions, LootZone[] LootZones);
 sealed record WorldRect(float X, float Y, float Width, float Height);

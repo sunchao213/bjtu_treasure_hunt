@@ -8,9 +8,10 @@ import { confirmMarkup } from './confirm-dialog';
 import { storyDialogMarkup } from './story-dialog';
 import { tutorialMarkup } from './tutorial';
 import { assetUrl } from '../../app/asset-url';
-import { shopMarkup } from './shop';
+import { shopMarkup, wardrobeMarkup } from './shop';
 import { archiveBrowserMarkup } from './archive-browser';
 import { friendsPanelMarkup } from './friends-panel';
+import { leaderboardMarkup } from './leaderboard-panel';
 import { warehousePanelMarkup } from './warehouse-panel';
 import { BAG_CAPACITY } from '../../config/game-config';
 
@@ -24,12 +25,11 @@ export function prepViewMarkup(): string {
       <section id="prep-view" class="prep-view" hidden aria-label="行前准备">
         <div class="prep-page v19-prep-page">
           <section class="lobby-panel v19-home-panel is-active" data-lobby-panel="prepare">
-            <div class="v19-lobby-canvas" aria-label="思源密码游戏大厅">
+            <div id="lobby-canvas" class="v19-lobby-canvas" aria-label="思源密码游戏大厅">
               <div class="v19-wallet" id="lobby-wallet" aria-label="当前交子余额"><span id="lobby-currency">0</span></div>
-              <span id="lobby-player-avatar" class="v19-sr-only"></span>
+              <img id="lobby-player-avatar" class="v19-player-avatar" alt="" aria-hidden="true" hidden />
               <span id="lobby-player-name" class="v19-player-name"></span>
 
-              <button class="v19-hotspot v19-nav-shop" type="button" data-lobby-tab="mall" aria-label="商城"></button>
               <button class="v19-hotspot v19-nav-archive" type="button" data-lobby-tab="profile" aria-label="玩家档案"></button>
               <button class="v19-hotspot v19-nav-friends" type="button" data-lobby-tab="friends" aria-label="好友"></button>
               <button class="v19-hotspot v19-nav-codex" type="button" data-lobby-tab="warehouse" aria-label="图鉴与仓库"></button>
@@ -44,9 +44,7 @@ export function prepViewMarkup(): string {
               <button class="v19-hotspot v19-teammate v19-teammate-one" type="button" aria-label="邀请队友" data-open-room></button>
               <button class="v19-hotspot v19-teammate v19-teammate-two" type="button" aria-label="邀请队友" data-open-room></button>
               <button class="v19-hotspot v19-teammate v19-teammate-three" type="button" aria-label="邀请队友" data-open-room></button>
-
-              <label class="v19-fill-team"><input id="fill-team" type="checkbox" /><span>补齐队友-4人</span></label>
-              <div class="v19-fill-cost"><span>需要消耗</span><b aria-hidden="true">●</b><span>10000</span></div>
+              <div class="v19-fill-cost"><span>需要消耗</span><b aria-hidden="true">●</b><span>100</span></div>
               <button id="v19-map-open" class="v19-hotspot v19-map-card" type="button" aria-label="查看海淀校区地图"></button>
               <button id="mode-room" class="v19-hotspot v19-hidden-mode" type="button" aria-label="组队探索"></button>
               <!-- 联机房间页的程序化入口；v19 大厅的好友图标改为打开好友面板，房间仍由队友位与模式按钮进入。 -->
@@ -77,21 +75,12 @@ export function prepViewMarkup(): string {
             </dialog>
             <dialog id="v19-skin-dialog" class="v19-dialog" aria-labelledby="v19-skin-title">
               <header><h2 id="v19-skin-title">时装</h2><button type="button" data-v19-close>关闭</button></header>
-              <p>角色外观暂未开放。</p>
+              ${wardrobeMarkup()}
+              <p id="wardrobe-status" class="shop-status" role="status"></p>
             </dialog>
             <dialog id="v19-ranking-dialog" class="v19-dialog" aria-labelledby="v19-ranking-title">
-              <header><h2 id="v19-ranking-title">排行榜</h2><button type="button" data-v19-close>关闭</button></header>
-              <p>排行榜暂未接入。</p>
-            </dialog>
-            <dialog id="v19-room-dialog" class="v19-dialog v19-room-dialog" aria-labelledby="v19-room-title">
-              <header><h2 id="v19-room-title">联机大厅</h2><button id="v19-room-close" type="button">返回大厅</button></header>
-              <p id="v19-room-status" class="v19-room-status" role="status">正在连接联机服务…</p>
-              <label class="field-label" for="v19-room-code">房间号</label>
-              <input id="v19-room-code" class="room-input" inputmode="numeric" maxlength="6" placeholder="创建后分享给队友" />
-              <div class="v19-room-actions"><button id="v19-room-create" class="secondary" type="button">创建房间</button><button id="v19-room-join" class="primary" type="button">加入房间</button></div>
-              <div id="v19-room-members" class="v19-room-members" hidden></div>
-              <label class="consent v19-room-consent"><input id="v19-room-risk-consent" type="checkbox" />我已了解本局风险，准备进入探索。</label>
-              <div id="v19-room-controls" class="v19-room-actions" hidden><button id="v19-room-ready" class="secondary" type="button">准备</button><button id="v19-room-start" class="primary" type="button">开始游戏</button><button id="v19-room-leave" class="text-button" type="button">离开房间</button></div>
+              <header><h2 id="v19-ranking-title">近七日排行</h2><button type="button" data-v19-close>关闭</button></header>
+              ${leaderboardMarkup()}
             </dialog>
             <dialog id="v19-loadout-dialog" class="v19-dialog v19-loadout-dialog" aria-labelledby="v19-loadout-title">
               <header class="bp-sr-head"><h2 id="v19-loadout-title">背包与出发装备</h2></header>
@@ -107,7 +96,6 @@ export function prepViewMarkup(): string {
                   <div class="bp-bag-grid" data-bp-bag-grid role="group" aria-label="随身背包"></div>
                   <button class="bp-hot bp-hot-put-all" data-bp-put-all type="button" aria-label="一键放入仓库"></button>
                   <button class="bp-hot bp-hot-repair" data-bp-repair type="button" aria-label="维修全部"></button>
-                  <button class="bp-prep-link" data-wh-prep type="button">出发准备</button>
                 </div>
                 <div id="warehouse-panel" class="bp-wh">${warehousePanelMarkup()}</div>
               </div>
@@ -121,7 +109,7 @@ export function prepViewMarkup(): string {
                   <h3 id="prep-kit-title">装备与带入</h3>
                   <ul class="prep-equipment"><li><b>手电筒</b><span>电量 100% · 默认开启，照亮搜索点</span></li></ul>
                   <label class="field-label" for="starter-weapon">初始武器</label>
-                  <select id="starter-weapon"><option value="">不携带武器</option><option value="training-bat" selected>训练棍 · 伤害 35</option><option value="stun-baton">电击器 · 伤害 15 · 可使用 15 次</option></select>
+                  <select id="starter-weapon"><option value="">不携带武器</option><option value="training-bat" selected>训练棍 · 伤害 10 · 100 次耐久</option><option value="stun-baton">电击器 · 伤害 25 · 100 次耐久</option></select>
                   <label class="field-label" for="loadout-item">仓库带入选择</label>
                   <div id="loadout" class="loadout-options" aria-describedby="loadout-slots"><p class="loadout-empty">仓库中暂无可带入的功能物品。</p></div>
                   <p id="loadout-slots" class="loadout-slots">已选 0 / 6 格</p>
@@ -137,7 +125,7 @@ export function prepViewMarkup(): string {
             <div class="player-profile-grid">
               <section class="side-card player-profile-card" aria-labelledby="profile-identity-title">
                 <h3 id="profile-identity-title">身份信息</h3>
-                <dl class="player-profile-facts"><div><dt>昵称</dt><dd id="profile-display-name">—</dd></div><div><dt>账号 UID</dt><dd id="profile-uid">—</dd></div></dl>
+                <dl class="player-profile-facts"><div><dt>昵称</dt><dd id="profile-display-name">—</dd></div><div><dt>账号 UID</dt><dd id="profile-uid">—</dd></div><div><dt>当前时装</dt><dd id="profile-outfit">—</dd></div></dl>
                 <label class="consent"><input id="profile-public" type="checkbox" />允许好友查看展示藏品与最近对局摘要</label>
               </section>
               <section class="side-card player-profile-card" aria-labelledby="profile-progress-title">
@@ -157,12 +145,6 @@ export function prepViewMarkup(): string {
               <details><summary>存档管理</summary><button id="export-save" class="secondary">导出存档备份（JSON）</button><button id="reset-save" class="text-button">重置存档</button></details>
             </div>
           </section>
-          <section class="lobby-panel lobby-panel-wide v19-subpage" data-lobby-panel="mall" hidden aria-labelledby="lobby-mall-title">
-            <button class="v19-back-button" type="button" data-lobby-tab="prepare">返回大厅</button>
-            <div class="lobby-panel-heading"><div><p class="prep-kicker">交子流通</p><h2 id="lobby-mall-title">商城</h2></div><span class="lobby-panel-meta">建设中</span></div>
-            <p class="lobby-panel-intro">商城负责武器购买、升级与出售，以及成长类商品。界面尚未开放，当前补给请走大厅底部的「商店」。</p>
-            <button class="v19-gold-button" type="button" data-lobby-tab="shop">前往道具商店</button>
-          </section>
           ${shopMarkup()}
           ${friendsPanelMarkup()
             // R15 好友面板由 main 提供，这里补上 v19 子页的实底背景与返回大厅按钮。
@@ -179,15 +161,15 @@ export function prepViewMarkup(): string {
           <section class="lobby-panel lobby-panel-wide v19-subpage" data-lobby-panel="mail" hidden aria-labelledby="lobby-mail-title">
             <button class="v19-back-button" type="button" data-lobby-tab="prepare">返回大厅</button>
             <div class="lobby-panel-heading"><div><p class="prep-kicker">思源信箱</p><h2 id="lobby-mail-title">邮件</h2></div><span class="lobby-panel-meta" id="lobby-mail-meta">0 封未读</span></div>
-            <p class="lobby-panel-intro">撤离带出的物资超过仓库上限时，多出来的部分会送到这里。腾出格子后回来领取即可，邮件不会过期。</p>
+            <p class="lobby-panel-intro">官方奖励邮件和仓库溢出物资都会送到这里，奖励每个账号只能领取一次。</p>
             <div class="lobby-mail-toolbar">
-              <button id="mail-claim-all" class="secondary" type="button">全部领取</button>
+              <button id="mail-claim-all" class="secondary" type="button">领取全部物资</button>
               <span id="lobby-mail-status" class="lobby-mail-status" role="status" aria-live="polite"></span>
             </div>
             <ul id="lobby-mail-list" class="lobby-mail-list"></ul>
             <div class="lobby-mail-empty" id="lobby-mail-empty">
               <p class="lobby-mail-empty-title">信箱空空如也</p>
-              <p class="lobby-mail-empty-hint">仓库没满时，撤离物资会直接进仓库，不会打扰你。</p>
+              <p class="lobby-mail-empty-hint">暂无邮件。官方奖励和仓库溢出物资会显示在这里。</p>
             </div>
           </section>
           <section class="lobby-panel lobby-panel-wide v19-subpage" data-lobby-panel="settings" hidden aria-labelledby="lobby-settings-title">

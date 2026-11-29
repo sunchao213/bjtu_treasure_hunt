@@ -2,7 +2,8 @@ import { CHEST_TIERS, type ChestTier } from '../config/chest-config';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Point, Rect } from '../shared/types/game';
-import { animationFrame, PLAYER_ANIMATIONS, type PlayerAnimation } from './animation';
+import { animationFrame, PLAYER_ANIMATIONS, type Facing, type PlayerAnimation } from './animation';
+import { DEFAULT_SKIN_ID, SKIN_DEFINITIONS } from '../modules/save/persistent-save';
 import { CampusEnemyView } from './enemy-view';
 import { DISTRICT_SCENE, toMap, toWorld, type CampusSceneConfig } from './scene-config';
 import type { WorldFrame as TrialFrame } from './world-frame';
@@ -24,6 +25,7 @@ import { QuickNoteEffectView } from './quick-note-effect-view';
 import { DetectorEffectView } from './detector-effect-view';
 import { UtilityItemEffectsView } from './utility-item-effects-view';
 import type { StoryTrigger } from '../modules/world/story-triggers';
+import type { RoomCameraSnapshot } from '../modules/network/network-protocol';
 
 declare const __GAME_ASSET_VERSION__: string;
 
@@ -44,6 +46,9 @@ export class CampusView implements WorldView {
   private readonly camera = new THREE.OrthographicCamera(-16, 16, 11, -11, 0.1, 120);
   private readonly followCamera = new THREE.PerspectiveCamera(48, 1, 0.1, 400);
   private readonly cameraRig = new PlayerCameraRig();
+  private readonly spectatorRig = new PlayerCameraRig();
+  private spectatorCamera?: RoomCameraSnapshot | null;
+  private localOverview = false;
   private readonly target = new THREE.Vector3(16, 0, 12);
   private readonly raycaster = new THREE.Raycaster();
   private readonly portalRay = new THREE.Raycaster();
@@ -74,10 +79,13 @@ export class CampusView implements WorldView {
       mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
       label: THREE.Sprite;
       name: string;
-      action: 'idle' | 'walk';
+      source: THREE.Texture;
     }
   >();
   private readonly players = new Map<PlayerAnimation, THREE.Texture>();
+  private readonly costumes = new Map<string, Map<PlayerAnimation, THREE.Texture>>();
+  private readonly loadingCostumes = new Set<string>();
+  private loadTexture?: (path: string) => Promise<THREE.Texture>;
   private readonly chests = new Map<
     string,
     {
@@ -108,7 +116,15 @@ export class CampusView implements WorldView {
   private actionStarted = 0;
   private disposed = false;
   private readonly observer: ResizeObserver;
-  private overview = false;
+  private get overview(): boolean {
+    return this.spectatorCamera === undefined
+      ? this.localOverview
+      : (this.spectatorCamera?.overview ?? false);
+  }
+
+  private get renderCameraRig(): PlayerCameraRig {
+    return this.spectatorCamera === undefined ? this.cameraRig : this.spectatorRig;
+  }
   private readonly normalFog: THREE.Fog | null;
   private readonly nightView?: CampusNightView;
   private readonly enemyView?: CampusEnemyView;
@@ -133,7 +149,7 @@ export class CampusView implements WorldView {
   }
 
   canOrbit(): boolean {
-    return !this.overview;
+    return !this.overview && this.spectatorCamera === undefined;
   }
   orbitCamera(dx: number, dy: number): void {
     this.cameraRig.orbit(dx, dy);
@@ -159,11 +175,22 @@ export class CampusView implements WorldView {
   }
   cameraInfo(): string {
     if (this.overview) return '镜头：区域总览';
-    return `镜头：人物环绕 · 方位 ${Math.round(THREE.MathUtils.radToDeg(this.cameraRig.viewYaw))}° · 俯角 ${Math.round(THREE.MathUtils.radToDeg(this.cameraRig.viewPitch))}° · 缩放 ${this.cameraRig.distance.toFixed(1)}`;
+    const rig = this.renderCameraRig;
+    return `镜头：人物环绕 · 方位 ${Math.round(THREE.MathUtils.radToDeg(rig.viewYaw))}° · 俯角 ${Math.round(THREE.MathUtils.radToDeg(rig.viewPitch))}° · 缩放 ${rig.distance.toFixed(1)}`;
+  }
+
+  cameraSnapshot(flashlight: boolean): RoomCameraSnapshot {
+    return {
+      yaw: this.cameraRig.viewYaw,
+      pitch: this.cameraRig.viewPitch,
+      distance: this.cameraRig.distance,
+      overview: this.localOverview,
+      flashlight,
+    };
   }
 
   toggleOverview(): boolean {
-    this.overview = !this.overview;
+    this.localOverview = !this.localOverview;
     this.scene.fog = this.overview ? null : this.normalFog;
     this.resize();
     return this.overview;
@@ -351,6 +378,7 @@ export class CampusView implements WorldView {
       return texture;
     };
     const treeTexture = await load('environment/campus-trees/tree.png');
+    this.loadTexture = load;
     treeTexture.generateMipmaps = true;
     treeTexture.minFilter = THREE.LinearMipmapLinearFilter;
     treeTexture.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
@@ -548,21 +576,35 @@ export class CampusView implements WorldView {
     }
     this.syncChests(frame.chests ?? this.config.map.chests);
     const p = toWorld(frame.position);
-    this.nightView?.update(frame);
+    const focus = toWorld(frame.cameraTarget ?? frame.position);
+    this.nightView?.update(frame.cameraTarget ? { ...frame, position: frame.cameraTarget } : frame);
+    this.player.visible = this.shadow.visible = !frame.hidePlayer;
+    const previousOverview = this.overview;
+    this.spectatorCamera = frame.cameraTarget ? (frame.camera ?? null) : undefined;
+    if (this.spectatorCamera) {
+      const { yaw, pitch, distance } = this.spectatorCamera;
+      this.spectatorRig.setState(yaw, pitch, distance);
+    } else if (this.spectatorCamera === null) {
+      this.spectatorRig.reset();
+    }
+    if (previousOverview !== this.overview) {
+      this.scene.fog = this.overview ? null : this.normalFog;
+      this.resize();
+    }
     this.chargingStationView.update(frame, elapsedMs);
     this.playerMaterial.color.set(frame.night.enabled ? 0xa6b7d1 : 0xffffff);
     const destination = this.isDistrict
       ? this.overview
         ? new THREE.Vector3(51, 0, 52)
         : new THREE.Vector3(
-            THREE.MathUtils.clamp(p.x, 17, this.config.map.width / 32 - 17),
+            THREE.MathUtils.clamp(focus.x, 17, this.config.map.width / 32 - 17),
             0,
-            THREE.MathUtils.clamp(p.z, 13, this.config.map.height / 32 - 13),
+            THREE.MathUtils.clamp(focus.z, 13, this.config.map.height / 32 - 13),
           )
       : new THREE.Vector3(
-          THREE.MathUtils.clamp(p.x, this.isSiyuan ? 20 : 12, this.isSiyuan ? 46 : 20),
+          THREE.MathUtils.clamp(focus.x, this.isSiyuan ? 20 : 12, this.isSiyuan ? 46 : 20),
           0,
-          THREE.MathUtils.clamp(p.z, this.isSiyuan ? 16 : 10, this.isSiyuan ? 30 : 14),
+          THREE.MathUtils.clamp(focus.z, this.isSiyuan ? 16 : 10, this.isSiyuan ? 30 : 14),
         );
     this.target.lerp(destination, 1 - Math.exp(-Math.min(deltaMs, 100) / 170));
     const angle = THREE.MathUtils.degToRad(55);
@@ -580,7 +622,11 @@ export class CampusView implements WorldView {
       this.camera.lookAt(this.target);
       this.camera.updateMatrixWorld();
     } else {
-      this.cameraRig.update(this.followCamera, new THREE.Vector3(p.x, 0, p.z), deltaMs);
+      this.renderCameraRig.update(
+        this.followCamera,
+        new THREE.Vector3(focus.x, 0, focus.z),
+        deltaMs,
+      );
     }
     const camera = this.overview ? this.camera : this.followCamera;
     this.syncStoryMarkers(frame.storyMarkers ?? [], frame.position, elapsedMs);
@@ -591,7 +637,7 @@ export class CampusView implements WorldView {
         ? 0.3 + frame.extraction.progress * 0.3
         : 0.24;
     }
-    this.treePlayerProbe.set(p.x, 0.8, p.z);
+    this.treePlayerProbe.set(focus.x, 0.8, focus.z);
     const markerCount = this.config.markers?.length ?? 0;
     const chargingStations = frame.chargingStations ?? [];
     this.treeLandmarkProbes.length = markerCount + chargingStations.length;
@@ -611,7 +657,7 @@ export class CampusView implements WorldView {
     this.utilityEffects?.update(
       frame.utilityEffects ?? [],
       frame.position,
-      screenFacing(frame.facing, this.overview ? 0 : this.cameraRig.viewYaw) === 'left',
+      screenFacing(frame.facing, this.overview ? 0 : this.renderCameraRig.viewYaw) === 'left',
     );
     this.player.scale.set(
       (0.8 * PLAYER_ANIMATIONS[frame.action].width) / 128,
@@ -657,19 +703,20 @@ export class CampusView implements WorldView {
       this.action = frame.action;
       this.actionStarted = elapsedMs;
     }
-    const playerTexture = this.players.get(frame.action);
+    const costume = this.costumeTexture(frame.skinId, frame.action);
+    const playerTexture = costume ?? this.players.get(frame.action);
     if (playerTexture) {
       if (this.playerMaterial.map !== playerTexture) {
         this.playerMaterial.map = playerTexture;
         this.playerMaterial.needsUpdate = true;
       }
-      playerTexture.offset.x =
-        animationFrame(
-          frame.action,
-          screenFacing(frame.facing, this.overview ? 0 : this.cameraRig.viewYaw),
-          elapsedMs - this.actionStarted,
-        ) /
-        (PLAYER_ANIMATIONS[frame.action].frames * 4);
+      this.setPlayerFrame(
+        playerTexture,
+        frame.action,
+        frame.facing,
+        elapsedMs - this.actionStarted,
+        costume ? frame.aim : undefined,
+      );
     }
     for (const [id, chest] of this.chests) {
       chest.mesh.visible = chest.ring.visible = frame.visibleChests.includes(id);
@@ -730,6 +777,52 @@ export class CampusView implements WorldView {
     return texture;
   }
 
+  private costumeTexture(
+    skinId: string | undefined,
+    action: PlayerAnimation,
+  ): THREE.Texture | undefined {
+    if (
+      !skinId ||
+      skinId === DEFAULT_SKIN_ID ||
+      !SKIN_DEFINITIONS.some((skin) => skin.id === skinId)
+    )
+      return undefined;
+    const key = `${skinId}:${action}`;
+    const load = this.loadTexture;
+    if (load && !this.loadingCostumes.has(key)) {
+      this.loadingCostumes.add(key);
+      void load(`characters/skins/${skinId}-${action}.png`)
+        .then((texture) => {
+          texture.repeat.set(1 / PLAYER_ANIMATIONS[action].frames, 1 / 8);
+          const textures = this.costumes.get(skinId) ?? new Map<PlayerAnimation, THREE.Texture>();
+          textures.set(action, texture);
+          this.costumes.set(skinId, textures);
+        })
+        .catch(() => undefined);
+    }
+    return this.costumes.get(skinId)?.get(action);
+  }
+
+  private setPlayerFrame(
+    texture: THREE.Texture,
+    action: PlayerAnimation,
+    direction: Facing,
+    elapsedMs: number,
+    costumeAim?: number,
+  ): void {
+    const facing = screenFacing(direction, this.overview ? 0 : this.renderCameraRig.viewYaw);
+    const frames = PLAYER_ANIMATIONS[action].frames;
+    const index = animationFrame(action, facing, elapsedMs);
+    if (costumeAim !== undefined) {
+      const yaw = this.overview ? 0 : this.renderCameraRig.viewYaw;
+      const row = THREE.MathUtils.euclideanModulo(
+        Math.round((Math.PI / 2 - costumeAim + yaw) / (Math.PI / 4)),
+        8,
+      );
+      texture.offset.set((index % frames) / frames, (7 - row) / 8);
+    } else texture.offset.x = index / (frames * 4);
+  }
+
   private syncTeammates(frame: TrialFrame, camera: THREE.Camera, elapsedMs: number): void {
     const ids = new Set((frame.teammates ?? []).map((p) => p.id));
     for (const [id, visual] of this.teammates) {
@@ -745,25 +838,27 @@ export class CampusView implements WorldView {
     }
     for (const player of frame.teammates ?? []) {
       const action = player.moving ? 'walk' : 'idle';
+      const costume = this.costumeTexture(player.skinId, action);
+      const source = costume ?? this.players.get(action)!;
       let visual = this.teammates.get(player.id);
       if (!visual) {
         const mesh = new THREE.Mesh(
           new THREE.PlaneGeometry(1.44, 1.8).translate(0, 0.9, 0),
-          new THREE.MeshBasicMaterial({ map: this.players.get(action)!.clone(), alphaTest: 0.45 }),
+          new THREE.MeshBasicMaterial({ map: source.clone(), alphaTest: 0.45 }),
         );
         mesh.scale.setScalar(0.8);
         const label = new THREE.Sprite(
           new THREE.SpriteMaterial({ map: this.textTexture(player.name), depthTest: true }),
         );
         label.scale.set(2.3, 0.43, 1);
-        visual = { mesh, label, action, name: player.name };
+        visual = { mesh, label, name: player.name, source };
         this.teammates.set(player.id, visual);
         this.scene.add(mesh, label);
       }
-      if (visual.action !== action) {
+      if (visual.source !== source) {
         visual.mesh.material.map?.dispose();
-        visual.mesh.material.map = this.players.get(action)!.clone();
-        visual.action = action;
+        visual.mesh.material.map = source.clone();
+        visual.source = source;
       }
       if (visual.name !== player.name) {
         if (visual.label.material.map) this.textures.delete(visual.label.material.map);
@@ -784,13 +879,13 @@ export class CampusView implements WorldView {
           : Math.sin(player.aim) < 0
             ? 'up'
             : 'down';
-      visual.mesh.material.map!.offset.x =
-        animationFrame(
-          action,
-          screenFacing(direction, this.overview ? 0 : this.cameraRig.viewYaw),
-          elapsedMs,
-        ) /
-        (PLAYER_ANIMATIONS[action].frames * 4);
+      this.setPlayerFrame(
+        visual.mesh.material.map!,
+        action,
+        direction,
+        elapsedMs,
+        costume ? player.aim : undefined,
+      );
     }
   }
 

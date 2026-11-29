@@ -5,12 +5,19 @@ import {
   HttpCloudSaveApi,
   type CloudSaveApi,
 } from '../../src/modules/save/cloud-save-api';
-import { FORMAL_SAVE_KEY, type FormalSaveData } from '../../src/modules/save/persistent-save';
+import {
+  DEFAULT_SKIN_ID,
+  FORMAL_SAVE_KEY,
+  type FormalSaveData,
+} from '../../src/modules/save/persistent-save';
 
 const empty = (): FormalSaveData => ({
   schemaVersion: 4,
   warehouse: [],
   currency: 0,
+  ownedSkinIds: [DEFAULT_SKIN_ID],
+  equippedSkinId: DEFAULT_SKIN_ID,
+  activeRaidSkinId: null,
   codexIds: [],
   unlockedChapterIds: [],
   activeRaid: null,
@@ -42,6 +49,9 @@ function endpoint(data: FormalSaveData | null = empty()) {
     })),
     heartbeat: vi.fn(async () => ({ leaseExpiresAt: Date.now() + 90_000 })),
     release: vi.fn(async () => undefined),
+    claimCampaignMail: vi.fn<NonNullable<CloudSaveApi['claimCampaignMail']>>(async () => {
+      throw new Error('campaign mail claim was not configured');
+    }),
   } satisfies CloudSaveApi;
   return api;
 }
@@ -50,6 +60,44 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 describe('cloud progress transactions', () => {
+  it('syncs a campaign currency claim and safely accepts an already-claimed retry', async () => {
+    const api = endpoint();
+    const mail = {
+      mailId: 'welcome',
+      title: '思源探秘者资格确认',
+      body: '欢迎来到交大。',
+      rewardCurrency: 1000,
+      createdAtMs: Date.now(),
+      claimed: true,
+    };
+    api.claimCampaignMail.mockResolvedValueOnce({
+      mail,
+      data: { ...empty(), currency: 1000 },
+      revision: 6,
+      leaseExpiresAt: Date.now() + 90_000,
+      alreadyClaimed: false,
+    });
+    api.claimCampaignMail.mockResolvedValueOnce({
+      mail,
+      data: { ...empty(), currency: 1000 },
+      revision: 6,
+      leaseExpiresAt: Date.now() + 90_000,
+      alreadyClaimed: true,
+    });
+    const save = await CloudSave.connect(storage(), api, { onLost: vi.fn() });
+
+    await expect(save.claimCampaignMail('welcome')).resolves.toMatchObject({
+      mail,
+      alreadyClaimed: false,
+    });
+    expect(save.view().currency).toBe(1000);
+    await expect(save.claimCampaignMail('welcome')).resolves.toMatchObject({
+      alreadyClaimed: true,
+    });
+    expect(save.view().currency).toBe(1000);
+    save.close();
+  });
+
   it('validates reserved starter weapon slots before committing a loadout', async () => {
     const warehouse: FormalSaveData['warehouse'] = Array.from({ length: 3 }, (_, i) => ({
       instanceId: `purchase:bike-${i}`,
@@ -101,6 +149,87 @@ describe('cloud progress transactions', () => {
     expect(save.view().currency).toBe(0);
     expect(save.view().warehouse).toHaveLength(1);
     expect(api.write).toHaveBeenCalledTimes(1);
+    save.close();
+  });
+
+  it('commits sales once, rejects weapons and leaves the warehouse intact on write failure', async () => {
+    const warehouse: FormalSaveData['warehouse'] = [
+      {
+        instanceId: 'map',
+        itemId: 'marked-campus-map',
+        origin: { kind: 'raid-loot', obtainedInRaidId: 'run' },
+      },
+      {
+        instanceId: 'badge-1',
+        itemId: 'school-badge',
+        origin: { kind: 'raid-loot', obtainedInRaidId: 'run' },
+      },
+      {
+        instanceId: 'badge-2',
+        itemId: 'school-badge',
+        origin: { kind: 'raid-loot', obtainedInRaidId: 'run' },
+      },
+      {
+        instanceId: 'bat',
+        itemId: 'training-bat',
+        origin: { kind: 'carry-in', source: 'purchase' },
+      },
+    ];
+    const api = endpoint({ ...empty(), warehouse, currency: 7, codexIds: ['school-badge'] });
+    const save = await CloudSave.connect(storage(), api, { onLost: vi.fn() });
+    const initial = save.view();
+
+    expect(await save.sellWarehouseItems(['map', 'bat'])).toEqual({
+      ok: false,
+      error: 'NOT_SELLABLE',
+    });
+    expect(await save.sellWarehouseItems(['badge-1', 'badge-1'])).toEqual({
+      ok: false,
+      error: 'INVALID_STATE',
+    });
+    expect(api.write).not.toHaveBeenCalled();
+    api.write.mockRejectedValueOnce(new CloudSaveError('unavailable', 503));
+    await expect(save.sellWarehouseItems(['map', 'badge-1'])).rejects.toThrow('unavailable');
+    expect(save.view()).toEqual(initial);
+
+    const results = await Promise.all([
+      save.sellWarehouseItems(['map', 'badge-1']),
+      save.sellWarehouseItems(['badge-1', 'badge-2']),
+    ]);
+    expect(results).toEqual([
+      { ok: true, value: { count: 2, proceeds: 35 } },
+      { ok: false, error: 'ITEM_NOT_FOUND' },
+    ]);
+    expect(save.view()).toMatchObject({
+      currency: 42,
+      warehouse: [warehouse[2], warehouse[3]],
+      codexIds: ['school-badge'],
+    });
+    expect(api.write).toHaveBeenCalledTimes(2);
+    expect(api.write.mock.calls[1]?.[2]).toEqual(save.view());
+    await save.beginRaid('next-run', []);
+    expect(await save.sellWarehouseItems(['badge-2'])).toEqual({
+      ok: false,
+      error: 'INVALID_STATE',
+    });
+    save.close();
+  });
+
+  it('persists fashion purchases once and restores the selected appearance before departure', async () => {
+    const api = endpoint({ ...empty(), currency: 928 });
+    const save = await CloudSave.connect(storage(), api, { onLost: vi.fn() });
+    expect(await save.purchaseSkin('lavender-mage')).toEqual({ ok: true, owned: true });
+    expect(save.view()).toMatchObject({ currency: 240, equippedSkinId: DEFAULT_SKIN_ID });
+    expect(await save.purchaseSkin('lavender-mage')).toEqual({ ok: true, owned: true });
+    expect(save.view().currency).toBe(240);
+    expect(await save.equipSkin('lavender-mage')).toBe(true);
+    expect(save.view().equippedSkinId).toBe('lavender-mage');
+    expect(await save.equipSkin('silver-researcher')).toBe(false);
+    await save.beginRaid('fashion-locked-at-launch', []);
+    expect(save.view().activeRaidSkinId).toBe('lavender-mage');
+    expect(await save.equipSkin(DEFAULT_SKIN_ID)).toBe(false);
+    expect(await save.purchaseSkin('silver-researcher')).toEqual({ ok: false, owned: false });
+    expect(save.view().activeRaidSkinId).toBe('lavender-mage');
     save.close();
   });
 
@@ -202,7 +331,11 @@ describe('cloud progress transactions', () => {
   });
 
   it('recovers an interrupted raid on the server before exposing the recovered progress', async () => {
-    const api = endpoint({ ...empty(), activeRaid: { raidId: 'interrupted', loadout: [] } });
+    const api = endpoint({
+      ...empty(),
+      activeRaid: { raidId: 'interrupted', loadout: [] },
+      activeRaidSkinId: DEFAULT_SKIN_ID,
+    });
     const save = await CloudSave.connect(storage(), api, { onLost: vi.fn() });
     expect(await save.recoverInterrupted()).toBe(true);
     expect(save.view().lastResult?.reason).toBe('interrupted');
