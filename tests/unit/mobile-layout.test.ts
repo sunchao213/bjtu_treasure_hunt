@@ -9,10 +9,19 @@ import {
 
 describe('mobile landscape coordinates', () => {
   it('detects touch hardware and mobile WebViews with fine or missing pointer data', () => {
-    expect(isTouchDevice(true, 0, 'Desktop')).toBe(true);
-    expect(isTouchDevice(false, 5, 'Desktop')).toBe(true);
-    expect(isTouchDevice(false, 0, 'Mozilla/5.0 (iPhone) AppleWebKit')).toBe(true);
-    expect(isTouchDevice(false, 0, 'Mozilla/5.0 (X11; Linux x86_64)')).toBe(false);
+    expect(isTouchDevice(true, 0, 'Mozilla/5.0 (iPhone) AppleWebKit', 'iPhone')).toBe(true);
+    expect(isTouchDevice(false, 0, 'Mozilla/5.0 (iPad) AppleWebKit', 'iPad')).toBe(true);
+    expect(isTouchDevice(false, 0, 'Mozilla/5.0 (Linux; Android 14) Mobile', 'Linux armv8l')).toBe(
+      true,
+    );
+    expect(isTouchDevice(false, 5, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'Win32')).toBe(
+      false,
+    );
+    expect(isTouchDevice(true, 0, 'Mozilla/5.0 (Macintosh; Intel Mac OS X)', 'MacIntel')).toBe(
+      false,
+    );
+    expect(isTouchDevice(false, 5, 'Mozilla/5.0 (Macintosh)', 'MacIntel')).toBe(true);
+    expect(isTouchDevice(false, 0, 'Mozilla/5.0 (X11; Linux x86_64)', 'Linux x86_64')).toBe(false);
   });
   it('preserves physical viewport dimensions and marks portrait phones as blocked', () => {
     expect(isPortraitTouch(390, 844, true)).toBe(true);
@@ -25,13 +34,6 @@ describe('mobile landscape coordinates', () => {
     expect(fitMobileStage(844, 390)).toMatchObject({ scale: 390 / 720, top: 0 });
     expect(fitMobileStage(844, 390).left).toBeCloseTo(75.33, 2);
     expect(fitMobileStage(1280, 720)).toEqual({ scale: 1, left: 0, top: 0 });
-  });
-  it('keeps the stage inside display cutouts and safe-area insets', () => {
-    const fit = fitMobileStage(844, 390, { top: 12, right: 24, bottom: 24, left: 44 });
-    expect(fit.top).toBeGreaterThanOrEqual(12);
-    expect(fit.left).toBeGreaterThanOrEqual(44);
-    expect(fit.left + 1280 * fit.scale).toBeLessThanOrEqual(844 - 24);
-    expect(fit.top + 720 * fit.scale).toBeLessThanOrEqual(390 - 24);
   });
   it('keeps the stage inside display cutouts and safe-area insets', () => {
     const fit = fitMobileStage(844, 390, { top: 12, right: 24, bottom: 24, left: 44 });

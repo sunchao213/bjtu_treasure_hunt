@@ -290,3 +290,10 @@
 
 - 手机端在打开弹窗前显式计算 1672×941 画板的左上角、缩放和变换原点，去掉 Grid 超宽子项隐式居中造成的浏览器差异。
 - 专项手机视觉复测待进行。
+
+## 三十二、2026-11-29 保持桌面触屏设备电脑布局（CHG-61）
+
+- 设备布局判定优先使用明确的 Android/iPhone/iPad UA；桌面 Windows、macOS 和 Linux UA 即使支持触控或报告 coarse pointer，也继续使用电脑界面。
+- 兼容采用桌面 UA 的 iPadOS，通过 MacIntel 平台与多点触控识别。
+- 新增桌面触屏、macOS 桌面与 iPadOS 桌面 UA 回归用例。
+- 验证：设备识别专项测试与完整 `npm run check` 通过。
