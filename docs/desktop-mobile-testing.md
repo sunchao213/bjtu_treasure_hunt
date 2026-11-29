@@ -129,3 +129,12 @@ npm.cmd run check
 - 真实生产场景测试接缝验证开局 12 只敌人（包括图书馆与中央广场各一只扩音器）、合法出生地、单批 6 只普通怪、80 秒时 3 只抱抱怪；独立单测覆盖 86% 概率边界、22 只总上限及无可用出生地停止。
 - 运行命令：PowerShell 设置 `$env:DOTNET_ROLL_FORWARD = 'Major'` 后运行 `node tests/browser/game-flow-smoke.mjs --spawning-only`。
 - 截图及结果：`artifacts/game-flow-1795674014970/`，自动检查通过。
+
+## 2026-11-29 人物行走头顶残片（CHG-60）
+
+- 清理四个方向行走贴图中上一排鞋底的残片；逐像素确认只改动y=6–10，人物主体、大小和脚底锚点不变。5项PNG回归测试覆盖20帧，四方向浅色/深色背景4倍放大检查通过。
+- 独立Chrome档案实际开局东校区白昼地图，在运动场测试W/S/A/D移动并截图；已确认行走时头顶无悬浮碎片，浏览器加载贴图顶部16px的非透明像素为0，运行时异常为空。
+- CSS视口1280×720、1600×900、960×540均验证scrollWidth等于clientWidth、scrollHeight等于clientHeight，截图已保存。人物移动截图见artifacts/player-walk-fix/walk-up-1280x720.png，完整数据见browser-report.json；本轮未改变界面布局，未重新验收触屏/真机及全部弹窗。
+- npm run check仍被原有8处无关格式问题阻断；ESLint、类型检查、数据库3项测试和生产构建通过；全量单测设置单项超时30秒后90文件/655项通过，详见CHG-60。未推送。
+
+- 正式游戏补验收：通过主入口登录、进入大厅并开始夜间探索，实际W/S/A/D移动确认主角头顶无残片；正式游戏实际加载player-walk.png，非仅测试页。1280×720、1600×900、960×540均无页面滚动，无未捕获运行时异常。证据见artifacts/game-flow-1795926367237/production-player-report.json与production-player-walk-w.png；使用隔离服务端和临时账号，未使用用户存档。补验收后完整检查受当前工作区10处无关格式问题阻断，本次文件检查通过。

@@ -1,6 +1,8 @@
 param(
   [string]$Source = "$PSScriptRoot\..\public\assets\characters\player\player-source.png",
-  [string]$Output = "$PSScriptRoot\..\public\assets\characters\player"
+  [string]$Output = "$PSScriptRoot\..\public\assets\characters\player",
+  [ValidateSet("idle", "walk", "hurt", "death", "attack")]
+  [string[]]$States = @("idle", "walk", "hurt", "death", "attack")
 )
 
 Add-Type -AssemblyName System.Drawing
@@ -95,7 +97,41 @@ public static class PlayerSpriteBuilder
         return cleaned;
     }
 
-    public static void Build(string sourcePath, string outputDirectory)
+    // The idle poses cross the source row boundary: their shoe soles appear at
+    // the top of the walk cells. Remove only detached foreground touching that
+    // boundary, keeping the original bounds so scale and foot anchors stay fixed.
+    private static void RemovePreviousRowFragments(Bitmap cell)
+    {
+        var visited = new bool[CellWidth, CellHeight];
+        for (int x = 0; x < CellWidth; x++)
+        {
+            if (visited[x, 0] || cell.GetPixel(x, 0).A == 0) continue;
+            var component = new List<Point> { new Point(x, 0) };
+            visited[x, 0] = true;
+            int maxY = 0;
+            for (int index = 0; index < component.Count; index++)
+            {
+                Point point = component[index];
+                maxY = Math.Max(maxY, point.Y);
+                Point[] neighbors = {
+                    new Point(point.X - 1, point.Y), new Point(point.X + 1, point.Y),
+                    new Point(point.X, point.Y - 1), new Point(point.X, point.Y + 1)
+                };
+                foreach (Point next in neighbors)
+                {
+                    if (next.X < 0 || next.X >= CellWidth || next.Y < 0 || next.Y >= CellHeight
+                        || visited[next.X, next.Y] || cell.GetPixel(next.X, next.Y).A == 0) continue;
+                    visited[next.X, next.Y] = true;
+                    component.Add(next);
+                }
+            }
+            // Never erase a component extending into the character's body.
+            if (maxY >= CellHeight / 4) continue;
+            foreach (Point point in component) cell.SetPixel(point.X, point.Y, Color.Transparent);
+        }
+    }
+
+    public static void Build(string sourcePath, string outputDirectory, string[] selectedStates)
     {
         Directory.CreateDirectory(outputDirectory);
         using (var source = new Bitmap(sourcePath))
@@ -110,6 +146,7 @@ public static class PlayerSpriteBuilder
 
         for (int stateIndex = 0; stateIndex < states.Length; stateIndex++)
         {
+            if (Array.IndexOf(selectedStates, states[stateIndex]) < 0) continue;
             using (var strip = new Bitmap(FrameWidth * FramesPerDirection * 4, FrameHeight, PixelFormat.Format32bppArgb))
             using (var graphics = Graphics.FromImage(strip))
             {
@@ -130,6 +167,7 @@ public static class PlayerSpriteBuilder
                 Rectangle bounds;
                 using (var cleaned = CleanCell(cell, background, out bounds))
                 {
+                if (states[stateIndex] == "walk") RemovePreviousRowFragments(cleaned);
                 double scale = Math.Min(116.0 / Math.Max(bounds.Width, 1), 150.0 / Math.Max(bounds.Height, 1));
                 int drawWidth = Math.Max(1, (int)Math.Round(bounds.Width * scale));
                 int drawHeight = Math.Max(1, (int)Math.Round(bounds.Height * scale));
@@ -150,5 +188,5 @@ public static class PlayerSpriteBuilder
 }
 '@
 
-[PlayerSpriteBuilder]::Build((Resolve-Path $Source).Path, (Resolve-Path $Output).Path)
+[PlayerSpriteBuilder]::Build((Resolve-Path $Source).Path, (Resolve-Path $Output).Path, $States)
 Write-Host "Generated player sprites in $Output"
