@@ -1,4 +1,5 @@
 import rules from '../../config/room-loot.json';
+import { CHEST_TIERS } from '../../config/chest-config';
 import type { NetworkSession } from './network-session';
 import type { RoomChestSnapshot } from './network-protocol';
 
@@ -90,7 +91,10 @@ export class RoomLootSearch {
         roundId,
         pending.requestId,
         chest.id,
-        now - pending.startedAt >= rules.searchDurationMs ? 'claim' : 'hold',
+        now - pending.startedAt >=
+          (pending.chest.tier ? CHEST_TIERS[pending.chest.tier].durationMs : rules.searchDurationMs)
+          ? 'claim'
+          : 'hold',
       )
     )
       this.cancel();

@@ -1,11 +1,20 @@
+import { RoomLootSearch } from '../network/room-loot-search';
 import { CHEST_TIERS } from '../../config/chest-config';
 import { RaidHotbar } from '../inventory/raid-hotbar';
 import { COMBAT_RULES } from '../../config/combat-config';
-import { RULER_EFFECT, type RulerEffectFrame } from '../../config/weapon-effects';
+import {
+  BROOM_EFFECT,
+  RULER_EFFECT,
+  type BroomEffectFrame,
+  type RulerEffectFrame,
+} from '../../config/weapon-effects';
 import {
   BANDAGE_HEALING_EFFECT,
   COFFEE_HEALING_EFFECT,
+  MEDKIT_HEALING_EFFECT,
+  REFLECTIVE_FILTER_EFFECT,
   QUICK_NOTE_EFFECT,
+  SILENT_CLOAK_EFFECT,
 } from '../../config/item-effects';
 import { UtilityItemEffects } from './utility-item-effects';
 import { ITEM_DEFINITIONS, itemValueFor, RAID_RULES } from '../../config/game-config';
@@ -108,6 +117,7 @@ export class FormalWorld {
   combat = new NightCombat();
   readonly search: SearchInteraction;
   searchPoints: LootSpawn[] = [];
+  private readonly roomSearch?: RoomLootSearch;
   chargingStations: ChargingStation[] = [];
   readonly ground = new Map<string, { item: ItemInstance; position: Point }>();
   readonly teammates = new Map<
@@ -134,6 +144,7 @@ export class FormalWorld {
   private hurtUntil = 0;
   private attackUntil = 0;
   private rulerAttack: (Omit<RulerEffectFrame, 'elapsedMs'> & { startedAt: number }) | null = null;
+  private broomAttack: (Omit<BroomEffectFrame, 'elapsedMs'> & { startedAt: number }) | null = null;
   private hitStopMs = 0;
   private interaction = '准备好后，开始本次校园探索';
   private keyPrompt: KeyPrompt | null = null;
@@ -143,6 +154,8 @@ export class FormalWorld {
   private readonly releaseItemConsumed: () => void;
   private bandageHealingStartedAt: number | null = null;
   private coffeeHealingStartedAt: number | null = null;
+  private medkitHealingStartedAt: number | null = null;
+  private reflectiveFilterStartedAt: number | null = null;
   private quickNoteStartedAt: number | null = null;
   private readonly utilityItemEffects = new UtilityItemEffects();
   private readonly releaseShieldAbsorbed: () => void;
@@ -152,7 +165,9 @@ export class FormalWorld {
   private detectorTargetId: string | null = null;
   private detectorStartedAt: number | null = null;
   private detectorUntilMs = 0;
+  private compassStartedAt: number | null = null;
   private compassUntilMs = 0;
+  private silentCloakStartedAt: number | null = null;
   private silentCloakUntilMs = 0;
   private silentCloakDetectionMultiplier = 1;
 
@@ -161,6 +176,36 @@ export class FormalWorld {
     private readonly clock = Date.now,
   ) {
     this.search = new SearchInteraction(RAID_RULES.searchDurationMs, clock);
+    if (services.network)
+      this.roomSearch = new RoomLootSearch(
+        services.network,
+        (chest) => {
+          const view = services.controller.getView();
+          if (
+            activeMap().id !== 'east-campus' ||
+            !view.raidId ||
+            services.controller.isPaused() ||
+            view.phase !== 'active' ||
+            view.health <= 0 ||
+            !services.network?.getRoomState()?.started ||
+            distance(this.position, chest) >= 60
+          )
+            return false;
+          const result = services.inventory.addLoot({
+            instanceId: view.raidId + ':' + chest.id,
+            itemId: chest.itemId,
+            origin: { kind: 'raid-loot', obtainedInRaidId: view.raidId },
+          });
+          if (result.ok) {
+            this.search.markOpened(chest.id);
+            services.sound.play('pick');
+            services.notify('搜索完成，物资进入本局背包。');
+          }
+          return result.ok;
+        },
+        services.notify,
+        clock,
+      );
     this.releaseItemConsumed = services.events.on('ItemConsumed', ({ raidId, itemId }) => {
       const view = services.controller.getView();
       if (
@@ -170,14 +215,21 @@ export class FormalWorld {
       ) {
         if (itemId === 'bandage') this.bandageHealingStartedAt = this.clock();
         else if (itemId === 'morning-coffee') this.coffeeHealingStartedAt = this.clock();
+        else if (itemId === 'portable-medkit') this.medkitHealingStartedAt = -view.remainingMs;
+        else if (itemId === 'reflective-filter') this.reflectiveFilterStartedAt = -view.remainingMs;
         else if (itemId === 'quick-note-card') this.quickNoteStartedAt = this.clock();
         else if (itemId === 'simple-detector') this.detectorStartedAt = this.clock();
-        else this.utilityItemEffects.consume(itemId, this.clock());
+        else if (itemId === 'star-compass') this.compassStartedAt = this.clock();
+        // Remaining raid time freezes during pause, just like controller-owned buffs.
+        else this.utilityItemEffects.consume(itemId, -view.remainingMs);
       }
     });
     this.releaseShieldAbsorbed = services.events.on('ShieldAbsorbed', ({ raidId, remaining }) => {
       if (raidId === services.controller.getView().raidId) {
-        this.utilityItemEffects.shieldAbsorbed(remaining, this.clock());
+        this.utilityItemEffects.shieldAbsorbed(
+          remaining,
+          -services.controller.getView().remainingMs,
+        );
       }
     });
     this.releaseDamage = services.events.on('DamageTaken', ({ amount, health }) => {
@@ -190,12 +242,17 @@ export class FormalWorld {
     });
   }
   private questChapterId() {
-    return this.services.questChapter ? this.services.questChapter() : QUEST_CHAPTER_ID;
+    return activeMap().hasStory
+      ? this.services.questChapter
+        ? this.services.questChapter()
+        : QUEST_CHAPTER_ID
+      : null;
   }
   clearInteractions(_preserveMouse = false): void {
     // Rendering adapters may keep start-gesture capture while resetting the new raid.
     void _preserveMouse;
     this.search.cancel();
+    this.roomSearch?.cancel();
     this.previousInteract =
       this.previousAttack =
       this.previousLight =
@@ -282,8 +339,11 @@ export class FormalWorld {
   private resetRaid(raidId: string | null): void {
     this.lastRaidId = raidId;
     this.rulerAttack = null;
+    this.broomAttack = null;
     this.bandageHealingStartedAt = null;
     this.coffeeHealingStartedAt = null;
+    this.medkitHealingStartedAt = null;
+    this.reflectiveFilterStartedAt = null;
     this.quickNoteStartedAt = null;
     this.utilityItemEffects.clear();
     this.position = { ...activeMap().spawn };
@@ -292,6 +352,7 @@ export class FormalWorld {
     this.combat = new NightCombat(roundRandom(round ?? raidId ?? 'preparing'));
     this.lighting.reset();
     this.search.reset();
+    this.roomSearch?.reset();
     this.ground.clear();
     this.clearInteractions(true);
     this.discovered.clear();
@@ -300,7 +361,9 @@ export class FormalWorld {
     this.detectorTargetId = null;
     this.detectorStartedAt = null;
     this.detectorUntilMs = 0;
+    this.compassStartedAt = null;
     this.compassUntilMs = 0;
+    this.silentCloakStartedAt = null;
     this.silentCloakUntilMs = 0;
     this.silentCloakDetectionMultiplier = 1;
     if (raidId && this.questChapterId() === 'soothe-monster') {
@@ -331,7 +394,7 @@ export class FormalWorld {
       ? generateChargingStations(map, roundRandom(`${round ?? raidId}:charging-stations`), [
           // Use all ordinary slots and authored sites, independent of a player's chapter.
           ...generateLootSpawns(roundRandom(round ?? raidId), []),
-          ...STORY_SITES,
+          ...(map.hasStory ? STORY_SITES : []),
           ...(map.stone ? [map.stone] : []),
           ...map.lamps,
         ])
@@ -354,6 +417,12 @@ export class FormalWorld {
         x: remote.position.x + (remote.target.x - remote.position.x) * t,
         y: remote.position.y + (remote.target.y - remote.position.y) * t,
       };
+    }
+    const sharedRoom = this.services.network?.getRoomState();
+    if (activeMap().id === 'east-campus' && sharedRoom?.started) {
+      this.searchPoints = (sharedRoom.chests ?? []).map((chest) => ({ ...chest }));
+      for (const chest of sharedRoom.chests ?? [])
+        if (chest.claimedBy) this.search.markOpened(chest.id);
     }
     const playable = !controller.isPaused() && ['active', 'extracting'].includes(view.phase);
     this.moving = false;
@@ -439,6 +508,13 @@ export class FormalWorld {
             weapon.instanceId,
           );
           if (before <= 0 && this.combat.attackCooldown > 0) {
+            if (weaponId === 'long-broom') {
+              this.broomAttack = {
+                startedAt: this.clock(),
+                origin: { ...this.position },
+                aim: this.aim,
+              };
+            }
             if (weaponId === 'folding-ruler') {
               this.rulerAttack = {
                 startedAt: this.clock(),
@@ -563,6 +639,15 @@ export class FormalWorld {
       if (site) this.discover(site.id, site.title, STORY_APPROACHES[site.id]!);
     }
     controller.tick();
+    if (
+      this.roomSearch?.current() &&
+      (this.search.current() !== this.roomSearch.current() ||
+        !input.interact ||
+        !playable ||
+        this.moving ||
+        this.hurtThisFrame)
+    )
+      this.roomSearch.cancel();
     this.services.onFrame(
       this.nearbyHug()
         ? this.interaction
@@ -600,6 +685,14 @@ export class FormalWorld {
         : this.clock() - this.bandageHealingStartedAt;
     const coffeeElapsedMs =
       this.coffeeHealingStartedAt === null ? undefined : this.clock() - this.coffeeHealingStartedAt;
+    const medkitElapsedMs =
+      this.medkitHealingStartedAt === null
+        ? undefined
+        : -view.remainingMs - this.medkitHealingStartedAt;
+    const reflectiveFilterElapsedMs =
+      this.reflectiveFilterStartedAt === null
+        ? undefined
+        : -view.remainingMs - this.reflectiveFilterStartedAt;
     const detectorTarget = this.searchPoints.find(
       (point) => point.id === this.detectorTargetId && !this.search.isOpened(point.id),
     );
@@ -608,7 +701,52 @@ export class FormalWorld {
       this.quickNoteStartedAt === null ? undefined : this.clock() - this.quickNoteStartedAt;
     const quickNoteStatus = this.search.nextDurationState();
     const rulerElapsedMs = this.rulerAttack ? this.clock() - this.rulerAttack.startedAt : -1;
+    const broomElapsedMs = this.broomAttack ? this.clock() - this.broomAttack.startedAt : -1;
+    const cloakRemainingMs = this.silentCloakUntilMs - this.clock();
+    const compassRemainingMs = this.compassUntilMs - this.clock();
+    const extraction = activeMap().extraction;
     return {
+      compassEffect:
+        this.compassStartedAt !== null &&
+        this.clock() >= this.compassStartedAt &&
+        compassRemainingMs > 0 &&
+        view.health > 0 &&
+        !spectatorId &&
+        !this.services.controller.isPaused() &&
+        ['active', 'extracting'].includes(view.phase)
+          ? {
+              elapsedMs: this.clock() - this.compassStartedAt,
+              remainingMs: compassRemainingMs,
+              questTarget: this.compassQuestTarget(),
+              extractionTarget: {
+                x: extraction.x + extraction.width / 2,
+                y: extraction.y + extraction.height / 2,
+              },
+            }
+          : undefined,
+      silentCloakEffect:
+        this.silentCloakStartedAt !== null &&
+        this.clock() >= this.silentCloakStartedAt &&
+        cloakRemainingMs > -SILENT_CLOAK_EFFECT.endMs &&
+        view.health > 0 &&
+        !spectatorId &&
+        !this.services.controller.isPaused() &&
+        ['active', 'extracting'].includes(view.phase)
+          ? { elapsedMs: this.clock() - this.silentCloakStartedAt, remainingMs: cloakRemainingMs }
+          : undefined,
+      broomEffect:
+        this.broomAttack &&
+        broomElapsedMs >= 0 &&
+        broomElapsedMs < BROOM_EFFECT.durationMs &&
+        view.health > 0 &&
+        !this.services.controller.isPaused() &&
+        ['active', 'extracting'].includes(view.phase)
+          ? {
+              elapsedMs: broomElapsedMs,
+              origin: this.broomAttack.origin,
+              aim: this.broomAttack.aim,
+            }
+          : undefined,
       rulerEffect:
         this.rulerAttack &&
         rulerElapsedMs >= 0 &&
@@ -642,6 +780,26 @@ export class FormalWorld {
               target: { x: detectorTarget.x, y: detectorTarget.y },
             }
           : undefined,
+      reflectiveFilterElapsedMs:
+        reflectiveFilterElapsedMs !== undefined &&
+        reflectiveFilterElapsedMs >= 0 &&
+        reflectiveFilterElapsedMs < REFLECTIVE_FILTER_EFFECT.durationMs &&
+        view.health > 0 &&
+        !spectatorId &&
+        !this.services.controller.isPaused() &&
+        ['active', 'extracting'].includes(view.phase)
+          ? reflectiveFilterElapsedMs
+          : undefined,
+      medkitHealingElapsedMs:
+        medkitElapsedMs !== undefined &&
+        medkitElapsedMs >= 0 &&
+        medkitElapsedMs < MEDKIT_HEALING_EFFECT.durationMs &&
+        view.health > 0 &&
+        !spectatorId &&
+        !this.services.controller.isPaused() &&
+        ['active', 'extracting'].includes(view.phase)
+          ? medkitElapsedMs
+          : undefined,
       coffeeHealingElapsedMs:
         coffeeElapsedMs !== undefined &&
         coffeeElapsedMs >= 0 &&
@@ -651,8 +809,11 @@ export class FormalWorld {
           ? coffeeElapsedMs
           : undefined,
       utilityEffects:
-        view.health > 0 && ['active', 'extracting'].includes(view.phase)
-          ? this.utilityItemEffects.frames(this.clock())
+        view.health > 0 &&
+        !spectatorId &&
+        !this.services.controller.isPaused() &&
+        ['active', 'extracting'].includes(view.phase)
+          ? this.utilityItemEffects.frames(-view.remainingMs)
           : [],
       bandageHealingElapsedMs:
         healingElapsedMs !== undefined &&
@@ -747,17 +908,24 @@ export class FormalWorld {
   }
   dispose(): void {
     this.rulerAttack = null;
+    this.broomAttack = null;
     this.services.sound.setTinnitus?.(false);
+    this.roomSearch?.dispose();
     this.releaseDamage();
     this.releaseItemConsumed();
     this.releaseShieldAbsorbed();
     this.utilityItemEffects.clear();
     this.bandageHealingStartedAt = null;
     this.coffeeHealingStartedAt = null;
+    this.medkitHealingStartedAt = null;
+    this.reflectiveFilterStartedAt = null;
     this.quickNoteStartedAt = null;
     this.detectorStartedAt = null;
     this.detectorTargetId = null;
     this.detectorUntilMs = 0;
+    this.compassStartedAt = null;
+    this.compassUntilMs = 0;
+    this.silentCloakStartedAt = null;
     this.teammates.clear();
   }
 
@@ -780,6 +948,31 @@ export class FormalWorld {
     this.detectorTargetId = target.id;
     this.detectorUntilMs = now + durationMs;
     return true;
+  }
+
+  private compassQuestTarget(): Point | null {
+    const chapterId = this.questChapterId();
+    if (chapterId === null) return null;
+    const view = this.services.controller.getView();
+    const items = this.services.inventory.getCarriedItems();
+    const pending = questChapterById(chapterId).evidence.find(
+      (evidence) => !hasEvidence(items, evidence.itemId, view.raidId),
+    );
+    if (!pending) return null;
+    // Follow discarded current-raid evidence rather than an already opened site.
+    const dropped = [...this.ground.values()]
+      .filter(
+        ({ item }) =>
+          item.itemId === pending.itemId &&
+          item.origin.kind === 'raid-loot' &&
+          item.origin.obtainedInRaidId === view.raidId,
+      )
+      .sort((a, b) => distance(this.position, a.position) - distance(this.position, b.position))[0];
+    if (dropped) return { ...dropped.position };
+    const target = this.storyMarkers()
+      .filter((marker) => marker.status === 'active' && marker.kind !== 'exit')
+      .sort((a, b) => distance(this.position, a) - distance(this.position, b))[0];
+    return target ? { x: target.x, y: target.y } : null;
   }
 
   activateCompass(durationMs: number): boolean {
@@ -805,6 +998,7 @@ export class FormalWorld {
     ) {
       return false;
     }
+    this.silentCloakStartedAt = now;
     this.silentCloakUntilMs = now + durationMs;
     this.silentCloakDetectionMultiplier = detectionMultiplier;
     return true;
@@ -859,7 +1053,10 @@ export class FormalWorld {
   storyObjective(): { title: string; hint: string } {
     const chapterId = this.questChapterId();
     if (chapterId === null)
-      return { title: '自由探索', hint: '全部剧情已完成，搜集物资并安全撤离' };
+      return {
+        title: activeMap().hasStory ? '自由探索' : '东校区 · 自由探索',
+        hint: '搜集物资并安全撤离',
+      };
     const markers = this.storyMarkers();
     const target = markers.find((p) => p.status === 'active');
     if (!target) return { title: '思源记录册', hint: '开始探索，寻找校园中的剧情线索' };
@@ -1100,6 +1297,12 @@ export class FormalWorld {
       this.search.begin(chest.id, CHEST_TIERS[chest.tier ?? 'normal'].durationMs);
       if (!wasSearching) {
         this.services.sound.play('box');
+      }
+      const room = this.services.network?.getRoomState();
+      if (activeMap().id === 'east-campus' && room?.started) {
+        const shared = room.chests?.find((p) => p.id === chest.id && !p.claimedBy);
+        if (shared) this.roomSearch?.hold(shared);
+        return;
       }
       if (this.search.progress() >= 1 && view.raidId) {
         const item: ItemInstance = {

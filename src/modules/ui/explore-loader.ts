@@ -22,6 +22,8 @@ const MIN_VISIBLE_MS = 1200;
 const MAX_VISIBLE_MS = 7000;
 /** 与 CSS 的 opacity 过渡时长一致，避免过渡被裁断。 */
 const LEAVE_MS = 380;
+/** 首帧或后续缓冲卡住时，尽快退回可见的加载提示。 */
+const BUFFER_TIMEOUT_MS = 1500;
 
 export interface ExploreLoader {
   /** 显示并播放；Promise 在遮罩淡出后 resolve。 */
@@ -78,6 +80,9 @@ export function createExploreLoader(): ExploreLoader {
   let shownAt = 0;
   let settleTimer = 0;
   let maxTimer = 0;
+  let bufferTimer = 0;
+  let leaveTimer = 0;
+  let playbackId = 0;
   let resolvePending: (() => void) | null = null;
 
   /** 真正淡出：这一步之后遮罩不再遮挡任何东西，对局可以恢复了。 */
@@ -88,10 +93,10 @@ export function createExploreLoader(): ExploreLoader {
     state = 'leaving';
     window.clearTimeout(settleTimer);
     window.clearTimeout(maxTimer);
+    window.clearTimeout(bufferTimer);
     root.classList.add('is-leaving');
     const resolve = resolvePending;
-    resolvePending = null;
-    window.setTimeout(() => {
+    leaveTimer = window.setTimeout(() => {
       if (state !== 'leaving') {
         return;
       }
@@ -99,8 +104,9 @@ export function createExploreLoader(): ExploreLoader {
       root.hidden = true;
       root.classList.remove('is-leaving');
       video.pause();
+      resolvePending = null;
+      resolve?.();
     }, LEAVE_MS);
-    resolve?.();
   };
 
   /** 动画已经播完，也要等满最短展示时间再走。 */
@@ -126,16 +132,31 @@ export function createExploreLoader(): ExploreLoader {
     finishAfterMinimum();
   };
 
-  /** 编码不被支持（例如没装 HEVC 扩展的 Chrome）时退回纯 CSS 进度环，绝不黑屏。 */
+  /** 视频加载或解码失败时退回纯 CSS 进度环。 */
   const useFallback = (): void => {
     if (state === 'idle' || root.classList.contains('is-fallback')) {
       return;
     }
+    window.clearTimeout(bufferTimer);
     root.classList.add('is-fallback');
     video.pause();
     requestLeave();
   };
 
+  const waitForVideo = (): void => {
+    if (state !== 'showing' || animationDone) return;
+    root.classList.add('is-buffering');
+    window.clearTimeout(bufferTimer);
+    bufferTimer = window.setTimeout(useFallback, BUFFER_TIMEOUT_MS);
+  };
+
+  video.addEventListener('playing', () => {
+    if (state !== 'showing' || animationDone) return;
+    window.clearTimeout(bufferTimer);
+    root.classList.remove('is-buffering');
+  });
+  video.addEventListener('waiting', waitForVideo);
+  video.addEventListener('stalled', waitForVideo);
   video.addEventListener('ended', requestLeave);
   video.addEventListener('error', useFallback);
 
@@ -143,6 +164,9 @@ export function createExploreLoader(): ExploreLoader {
     return new Promise<void>((resolve) => {
       window.clearTimeout(settleTimer);
       window.clearTimeout(maxTimer);
+      window.clearTimeout(bufferTimer);
+      window.clearTimeout(leaveTimer);
+      const currentPlayback = ++playbackId;
       // 上一轮若还没收场，先放它走，避免调用方永远等不到 resolve。
       const previous = resolvePending;
       previous?.();
@@ -153,20 +177,28 @@ export function createExploreLoader(): ExploreLoader {
       shownAt = performance.now();
       root.hidden = false;
       root.classList.remove('is-leaving', 'is-fallback');
-      video.playbackRate = PLAYBACK_RATE;
-      try {
-        video.currentTime = 0;
-      } catch {
-        // 元数据未就绪时赋值会抛错；src 加载完会从头播，忽略即可。
-      }
-      try {
-        const attempt = video.play();
-        // 部分旧版 Safari 的 play() 不返回 Promise。
-        if (attempt) {
-          void attempt.catch(useFallback);
-        }
-      } catch {
+      waitForVideo();
+      // 预加载可能早在点击前失败，不能只等下一次 error 事件。
+      if (video.error) {
         useFallback();
+      } else {
+        video.playbackRate = PLAYBACK_RATE;
+        try {
+          video.currentTime = 0;
+        } catch {
+          // 元数据未就绪时赋值会抛错；src 加载完会从头播，忽略即可。
+        }
+        try {
+          const attempt = video.play();
+          // 部分旧版 Safari 的 play() 不返回 Promise。
+          if (attempt) {
+            void attempt.catch(() => {
+              if (currentPlayback === playbackId && state === 'showing') useFallback();
+            });
+          }
+        } catch {
+          useFallback();
+        }
       }
       maxTimer = window.setTimeout(() => {
         leaveRequested = true;

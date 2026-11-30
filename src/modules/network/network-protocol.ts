@@ -1,4 +1,5 @@
-export const NETWORK_PROTOCOL_VERSION = 2 as const;
+import { isPlayMapId, type PlayMapId } from '../../config/map-access';
+export const NETWORK_PROTOCOL_VERSION = 3 as const;
 export const ROOM_CAPACITY = 10;
 export const ROOM_CHAT_LIMIT = 160;
 export const isRoomCode = (value: unknown): value is string =>
@@ -26,6 +27,7 @@ export interface PlayerSnapshot {
   readonly health: number;
   readonly connected: boolean;
   readonly ready: boolean;
+  readonly mapLoaded?: boolean;
   readonly finished: boolean;
   readonly dead?: boolean;
   readonly camera?: RoomCameraSnapshot | null;
@@ -41,6 +43,7 @@ export interface RoomChestSnapshot extends NetworkPoint {
   readonly zoneId: string;
   readonly itemId: string;
   readonly claimedBy: string | null;
+  readonly tier?: 'normal' | 'intermediate' | 'advanced';
 }
 
 export type ClientMessage =
@@ -51,7 +54,9 @@ export type ClientMessage =
       readonly displayName: string;
     }
   | { readonly type: 'join-room'; readonly roomId: string }
-  | { readonly type: 'create-room' }
+  | { readonly type: 'create-room'; readonly mapId?: PlayMapId }
+  | { readonly type: 'select-map'; readonly mapId: PlayMapId }
+  | { readonly type: 'map-loaded'; readonly mapId: PlayMapId; readonly mapRevision: number }
   | { readonly type: 'set-ready'; readonly ready: boolean }
   | { readonly type: 'room-settings'; readonly maxPlayers: number; readonly admissionOpen: boolean }
   | { readonly type: 'transfer-host'; readonly playerId: string }
@@ -93,6 +98,8 @@ export type ServerMessage =
     }
   | {
       readonly type: 'room-state';
+      readonly mapId: PlayMapId;
+      readonly mapRevision: number;
       readonly roomId: string;
       readonly tick: number;
       readonly hostId: string;
@@ -151,7 +158,15 @@ export function isClientMessage(value: unknown): value is ClientMessage {
     );
   }
   if (value.type === 'join-room') return isRoomCode(value.roomId);
-  if (value.type === 'create-room' || value.type === 'start-game') return true;
+  if (value.type === 'start-game') return true;
+  if (value.type === 'create-room') return value.mapId === undefined || isPlayMapId(value.mapId);
+  if (value.type === 'select-map') return isPlayMapId(value.mapId);
+  if (value.type === 'map-loaded')
+    return (
+      isPlayMapId(value.mapId) &&
+      Number.isSafeInteger(value.mapRevision) &&
+      Number(value.mapRevision) >= 1
+    );
   if (value.type === 'set-ready') return typeof value.ready === 'boolean';
   if (value.type === 'room-settings')
     return (
@@ -239,6 +254,9 @@ export function isServerMessage(value: unknown): value is ServerMessage {
   if (value.type === 'error') return nonEmpty(value.code) && nonEmpty(value.message);
   return (
     value.type === 'room-state' &&
+    isPlayMapId(value.mapId) &&
+    Number.isSafeInteger(value.mapRevision) &&
+    Number(value.mapRevision) >= 1 &&
     isRoomCode(value.roomId) &&
     Number.isSafeInteger(value.tick) &&
     nonEmpty(value.hostId) &&
@@ -278,6 +296,8 @@ export function isServerMessage(value: unknown): value is ServerMessage {
             nonEmpty(chest.id) &&
             nonEmpty(chest.zoneId) &&
             nonEmpty(chest.itemId) &&
+            (chest.tier === undefined ||
+              ['normal', 'intermediate', 'advanced'].includes(String(chest.tier))) &&
             (chest.claimedBy === null || nonEmpty(chest.claimedBy)),
         ))) &&
     Array.isArray(value.players) &&
@@ -294,6 +314,7 @@ export function isServerMessage(value: unknown): value is ServerMessage {
         Number.isFinite(player.health) &&
         typeof player.connected === 'boolean' &&
         typeof player.ready === 'boolean' &&
+        (player.mapLoaded === undefined || typeof player.mapLoaded === 'boolean') &&
         (player.dead === undefined || typeof player.dead === 'boolean') &&
         typeof player.finished === 'boolean',
     )

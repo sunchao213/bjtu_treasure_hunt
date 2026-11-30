@@ -12,19 +12,34 @@ export class UtilityItemEffects {
   >();
 
   consume(itemId: string, now: number): void {
-    if (itemId !== 'yellow-bike' && itemId !== 'roller-skates' && itemId !== 'thick-down-jacket')
+    if (
+      itemId !== 'yellow-bike' &&
+      itemId !== 'roller-skates' &&
+      itemId !== 'thick-down-jacket' &&
+      itemId !== 'electric-bike-helmet'
+    )
       return;
     // Gameplay replaces a weaker speed boost; retire that trail at the same time.
     if (itemId === 'yellow-bike' || itemId === 'roller-skates') {
       const previous = this.active.get(itemId === 'yellow-bike' ? 'roller-skates' : 'yellow-bike');
       if (previous && previous.brokenAt === undefined) previous.brokenAt = now;
     }
+    // Both shield items feed the same gameplay shield. Show the latest successful use.
+    if (itemId === 'electric-bike-helmet' || itemId === 'thick-down-jacket') {
+      const previous = this.active.get(
+        itemId === 'electric-bike-helmet' ? 'thick-down-jacket' : 'electric-bike-helmet',
+      );
+      if (previous && previous.brokenAt === undefined) previous.brokenAt = now;
+    }
     this.active.set(itemId, { startedAt: now });
   }
 
   shieldAbsorbed(remaining: number, now: number): void {
-    const shield = this.active.get('thick-down-jacket');
-    if (remaining <= 0 && shield && shield.brokenAt === undefined) shield.brokenAt = now;
+    if (remaining > 0) return;
+    for (const itemId of ['thick-down-jacket', 'electric-bike-helmet'] as const) {
+      const shield = this.active.get(itemId);
+      if (shield && shield.brokenAt === undefined) shield.brokenAt = now;
+    }
   }
 
   frames(now: number): UtilityItemEffectFrame[] {

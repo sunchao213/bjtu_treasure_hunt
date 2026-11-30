@@ -15,15 +15,23 @@ import { BandageHealingView } from './bandage-healing-view';
 import {
   BANDAGE_HEALING_EFFECT,
   COFFEE_HEALING_EFFECT,
+  MEDKIT_HEALING_EFFECT,
+  REFLECTIVE_FILTER_EFFECT,
+  COMPASS_EFFECT,
   DETECTOR_EFFECT,
   QUICK_NOTE_EFFECT,
+  SILENT_CLOAK_EFFECT,
   UTILITY_ITEM_EFFECTS,
 } from '../config/item-effects';
 import { RulerEffectView } from './ruler-effect-view';
-import { RULER_EFFECT } from '../config/weapon-effects';
+import { BROOM_EFFECT, RULER_EFFECT } from '../config/weapon-effects';
+import { BroomEffectView } from './broom-effect-view';
 import { QuickNoteEffectView } from './quick-note-effect-view';
 import { DetectorEffectView } from './detector-effect-view';
+import { CompassEffectView } from './compass-effect-view';
+import { SilentCloakEffectView } from './silent-cloak-effect-view';
 import { UtilityItemEffectsView } from './utility-item-effects-view';
+import { HelmetShieldEffectView } from './helmet-shield-effect-view';
 import type { StoryTrigger } from '../modules/world/story-triggers';
 import type { RoomCameraSnapshot } from '../modules/network/network-protocol';
 
@@ -131,15 +139,24 @@ export class CampusView implements WorldView {
   private treeView?: CampusTreeView;
   private bandageHealing?: BandageHealingView;
   private coffeeHealing?: BandageHealingView;
+  private medkitHealing?: BandageHealingView;
+  private reflectiveFilterEffect?: BandageHealingView;
+  private compassEffect?: CompassEffectView;
   private detectorEffect?: DetectorEffectView;
   private quickNoteEffect?: QuickNoteEffectView;
   private rulerEffect?: RulerEffectView;
+  private broomEffect?: BroomEffectView;
+  private silentCloakEffect?: SilentCloakEffectView;
   private utilityEffects?: UtilityItemEffectsView;
+  private helmetShieldEffect?: HelmetShieldEffectView;
   private readonly treePlayerProbe = new THREE.Vector3();
   private readonly treeLandmarkProbes: THREE.Vector3[];
 
   private get isDistrict() {
-    return this.config.area === 'district';
+    return this.config.area === 'district' || this.config.area === 'east';
+  }
+  private mapCenter(): THREE.Vector3 {
+    return new THREE.Vector3(this.config.map.width / 64, 0, this.config.map.height / 64);
   }
   private get isSiyuan() {
     return this.config.area === 'siyuan';
@@ -242,8 +259,9 @@ export class CampusView implements WorldView {
     }
     if (this.isDistrict) {
       sun.position.set(-20, 105, 50);
-      sun.target.position.set(51, 0, 52);
-      this.target.set(51, 0, 52);
+      const center = this.mapCenter();
+      sun.target.position.copy(center);
+      this.target.copy(center);
       this.camera.far = 400;
     }
     sun.castShadow = true;
@@ -420,6 +438,16 @@ export class CampusView implements WorldView {
       await load(COFFEE_HEALING_EFFECT.asset),
       COFFEE_HEALING_EFFECT,
     );
+    this.medkitHealing = new BandageHealingView(
+      this.scene,
+      await load(MEDKIT_HEALING_EFFECT.asset),
+      MEDKIT_HEALING_EFFECT,
+    );
+    this.reflectiveFilterEffect = new BandageHealingView(
+      this.scene,
+      await load(REFLECTIVE_FILTER_EFFECT.asset),
+      REFLECTIVE_FILTER_EFFECT,
+    );
     const [bike, shieldAura, jacket, skates] = await Promise.all([
       load(UTILITY_ITEM_EFFECTS['yellow-bike'].asset),
       load(UTILITY_ITEM_EFFECTS['thick-down-jacket'].auraAsset),
@@ -427,6 +455,21 @@ export class CampusView implements WorldView {
       load(UTILITY_ITEM_EFFECTS['roller-skates'].asset),
     ]);
     this.utilityEffects = new UtilityItemEffectsView(this.scene, bike, shieldAura, jacket, skates);
+    this.helmetShieldEffect = new HelmetShieldEffectView(
+      this.scene,
+      await load(UTILITY_ITEM_EFFECTS['electric-bike-helmet'].asset),
+    );
+    const [compassActivation, compassQuest, compassExtraction] = await Promise.all([
+      load(COMPASS_EFFECT.asset),
+      load(COMPASS_EFFECT.questAsset),
+      load(COMPASS_EFFECT.extractionAsset),
+    ]);
+    this.compassEffect = new CompassEffectView(
+      this.scene,
+      compassActivation,
+      compassQuest,
+      compassExtraction,
+    );
     const [detectorActivation, detectorMarker] = await Promise.all([
       load(DETECTOR_EFFECT.asset),
       load(DETECTOR_EFFECT.markerAsset),
@@ -442,6 +485,11 @@ export class CampusView implements WorldView {
       load(RULER_EFFECT.sparksAsset),
     ]);
     this.rulerEffect = new RulerEffectView(this.scene, rulerSlash, rulerSparks);
+    this.broomEffect = new BroomEffectView(this.scene, await load(BROOM_EFFECT.asset));
+    this.silentCloakEffect = new SilentCloakEffectView(
+      this.scene,
+      await load(SILENT_CLOAK_EFFECT.asset),
+    );
     await this.enemyView?.init();
     await Promise.all(
       (Object.keys(CHEST_TIERS) as ChestTier[]).map(async (tier) => {
@@ -539,7 +587,9 @@ export class CampusView implements WorldView {
     this.renderer.setSize(width, height, false);
     const aspect = width / height;
     if (this.isDistrict) {
-      const halfHeight = this.overview ? Math.max(59, 59 / aspect) : 20;
+      const halfHeight = this.overview
+        ? Math.max(this.config.map.height / 64 + 8, (this.config.map.width / 64 + 8) / aspect)
+        : 20;
       this.camera.top = halfHeight;
       this.camera.bottom = -halfHeight;
     }
@@ -595,7 +645,7 @@ export class CampusView implements WorldView {
     this.playerMaterial.color.set(frame.night.enabled ? 0xa6b7d1 : 0xffffff);
     const destination = this.isDistrict
       ? this.overview
-        ? new THREE.Vector3(51, 0, 52)
+        ? this.mapCenter()
         : new THREE.Vector3(
             THREE.MathUtils.clamp(focus.x, 17, this.config.map.width / 32 - 17),
             0,
@@ -651,9 +701,19 @@ export class CampusView implements WorldView {
     this.player.position.set(p.x, 0.03, p.z);
     this.bandageHealing?.update(frame.bandageHealingElapsedMs, frame.position);
     this.coffeeHealing?.update(frame.coffeeHealingElapsedMs, frame.position);
+    this.medkitHealing?.update(frame.medkitHealingElapsedMs, frame.position);
+    this.reflectiveFilterEffect?.update(frame.reflectiveFilterElapsedMs, frame.position);
+    this.compassEffect?.update(frame.compassEffect, frame.position, camera);
     this.detectorEffect?.update(frame.detectorEffect, frame.position, camera);
     this.quickNoteEffect?.update(frame.quickNoteEffect, frame.position, camera);
     this.rulerEffect?.update(frame.rulerEffect, camera, frame.position);
+    this.broomEffect?.update(frame.broomEffect, camera);
+    this.silentCloakEffect?.update(frame.silentCloakEffect, frame.position, camera);
+    this.helmetShieldEffect?.update(
+      frame.utilityEffects?.find((effect) => effect.itemId === 'electric-bike-helmet'),
+      frame.position,
+      camera,
+    );
     this.utilityEffects?.update(
       frame.utilityEffects ?? [],
       frame.position,
@@ -1222,19 +1282,28 @@ export class CampusView implements WorldView {
       }
     }
     const zone = this.config.map.extraction;
+    const extractionHeight = this.config.area === 'east' ? 0.075 : 0.025;
     const extraction = new THREE.Mesh(
       new THREE.PlaneGeometry(zone.width / 32, zone.height / 32),
       this.extractionMaterial,
     );
     extraction.rotation.x = -Math.PI / 2;
-    extraction.position.set((zone.x + zone.width / 2) / 32, 0.025, (zone.y + zone.height / 2) / 32);
+    extraction.position.set(
+      (zone.x + zone.width / 2) / 32,
+      extractionHeight,
+      (zone.y + zone.height / 2) / 32,
+    );
     this.scene.add(extraction);
     const outline = new THREE.LineLoop(
       new THREE.BufferGeometry().setFromPoints([
-        new THREE.Vector3(zone.x / 32, 0.035, zone.y / 32),
-        new THREE.Vector3((zone.x + zone.width) / 32, 0.035, zone.y / 32),
-        new THREE.Vector3((zone.x + zone.width) / 32, 0.035, (zone.y + zone.height) / 32),
-        new THREE.Vector3(zone.x / 32, 0.035, (zone.y + zone.height) / 32),
+        new THREE.Vector3(zone.x / 32, extractionHeight + 0.01, zone.y / 32),
+        new THREE.Vector3((zone.x + zone.width) / 32, extractionHeight + 0.01, zone.y / 32),
+        new THREE.Vector3(
+          (zone.x + zone.width) / 32,
+          extractionHeight + 0.01,
+          (zone.y + zone.height) / 32,
+        ),
+        new THREE.Vector3(zone.x / 32, extractionHeight + 0.01, (zone.y + zone.height) / 32),
       ]),
       new THREE.LineBasicMaterial({ color: 0xeff4cb }),
     );

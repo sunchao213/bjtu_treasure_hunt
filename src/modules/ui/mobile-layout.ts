@@ -101,11 +101,11 @@ export function bindMobileLayout(app: HTMLElement, onChange: () => void): () => 
       'viewport-height': height,
       'game-width': stageWidth,
       'game-height': stageHeight,
-      'mobile-scale': touch ? fit.scale : 1,
       'view-x': viewX,
       'view-y': viewY,
     }))
       root.style.setProperty(`--${name}`, mobileLayoutStyleValue(name, value));
+    root.style.setProperty('--mobile-scale', String(touch ? fit.scale : 1));
     onChange();
   };
   window.addEventListener('resize', sync);

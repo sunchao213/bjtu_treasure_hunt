@@ -48,7 +48,7 @@ async function waitFor(fn, description) {
   }
   throw Error(`Timeout: ${description}\n${logs}`);
 }
-async function connect(index, protocol = 2) {
+async function connect(index, protocol = 3, completedStory = true) {
   const displayName = `注册昵称${index}`;
   const response = await fetch(`${base}/api/auth/register`, {
     method: 'POST',
@@ -107,7 +107,7 @@ async function connect(index, protocol = 2) {
       if (opcode === 1) peer.messages.push(JSON.parse(payload.toString()));
     }
   });
-  if (protocol !== 2) {
+  if (protocol !== 3) {
     const rejected = await request(peer, { type: 'hello', protocol }, (m) => m.type === 'error');
     assert.equal(
       rejected.code,
@@ -118,7 +118,7 @@ async function connect(index, protocol = 2) {
   }
   const welcome = await request(
     peer,
-    { type: 'hello', protocol: 2, sessionId: 'ignored', displayName: '伪造昵称' },
+    { type: 'hello', protocol: 3, sessionId: 'ignored', displayName: '伪造昵称' },
     (m) => m.type === 'welcome',
   );
   peer.id = welcome.playerId;
@@ -152,7 +152,7 @@ async function connect(index, protocol = 2) {
     revision,
     data: {
       ...data,
-      unlockedChapterIds: ['siyuan-code', 'siyuan-key', 'soothe-monster'],
+      unlockedChapterIds: completedStory ? ['siyuan-code', 'siyuan-key', 'soothe-monster'] : [],
       ...(index === 0
         ? {
             ownedSkinIds: ['school-uniform', 'red-trailblazer'],
@@ -163,6 +163,16 @@ async function connect(index, protocol = 2) {
     },
   });
   assert.equal(completed.status, 200);
+  revision = (await completed.json()).revision;
+  peer.setStory = async (ids) => {
+    const response = await cloudPost('', {
+      leaseToken: opened.leaseToken,
+      revision,
+      data: { ...data, unlockedChapterIds: ids },
+    });
+    assert.equal(response.status, 200);
+    revision = (await response.json()).revision;
+  };
   return peer;
 }
 function send(peer, message) {
@@ -175,7 +185,7 @@ function send(peer, message) {
   const masked = Buffer.from(payload.map((byte, index) => byte ^ mask[index % 4]));
   peer.socket.write(Buffer.concat([header, mask, masked]));
 }
-async function request(
+async function requestRaw(
   peer,
   message,
   predicate = (m) => m.type === 'room-state' || m.type === 'error',
@@ -191,6 +201,27 @@ async function request(
   throw Error(
     `Timeout: ${JSON.stringify(message)}; exit=${server.exitCode}; socketDestroyed=${peer.socket.destroyed}; readyState=${peer.socket.readyState}; logs=${logs}; received ${JSON.stringify(peer.messages.slice(offset))}`,
   );
+}
+async function request(peer, message, predicate) {
+  const acknowledge = async (member) => {
+    const state = lastState(member);
+    if (state && !state.started && !state.players.find((p) => p.playerId === member.id)?.mapLoaded)
+      await requestRaw(
+        member,
+        { type: 'map-loaded', mapId: state.mapId, mapRevision: state.mapRevision },
+        (m) =>
+          m.type === 'error' ||
+          (m.type === 'room-state' && m.players.find((p) => p.playerId === member.id)?.mapLoaded),
+      );
+  };
+  if (message.type === 'set-ready' && message.ready) await acknowledge(peer);
+  if (message.type === 'start-game') {
+    const room = lastState(peer);
+    if (room)
+      for (const member of peers.filter((p) => room.players.some((m) => m.playerId === p.id)))
+        await acknowledge(member);
+  }
+  return requestRaw(peer, message, predicate);
 }
 // Concurrent broadcasts can arrive out of order; clients apply the highest tick.
 const lastState = (peer) =>
@@ -699,7 +730,91 @@ try {
   for (const peer of members.slice(1)) send(peer, { type: 'leave-room' });
   await delay(100);
   assert.equal((await request(host, { type: 'join-room', roomId })).code, 'ROOM_NOT_FOUND');
-  await connect('legacy', 1);
+  await connect('legacy', 2);
+  const eastHost = await connect('east_host');
+  const eastGuest = await connect('east_guest');
+  const lockedGuest = await connect('east_locked', 3, false);
+  assert.equal(
+    (await requestRaw(lockedGuest, { type: 'create-room', mapId: 'east-campus' })).code,
+    'MAP_LOCKED',
+  );
+  const eastLobby = await requestRaw(eastHost, { type: 'create-room', mapId: 'campus' });
+  await requestRaw(lockedGuest, { type: 'join-room', roomId: eastLobby.roomId });
+  assert.equal(
+    (await requestRaw(eastHost, { type: 'select-map', mapId: 'east-campus' })).code,
+    'MAP_LOCKED',
+  );
+  send(lockedGuest, { type: 'leave-room' });
+  await waitFor(() => lastState(eastHost).players.length === 1, 'locked member leaves');
+  const selected = await requestRaw(eastHost, { type: 'select-map', mapId: 'east-campus' });
+  assert.equal(selected.mapId, 'east-campus');
+  assert.equal(selected.mapRevision, 2);
+  assert.equal(
+    (await requestRaw(lockedGuest, { type: 'join-room', roomId: eastLobby.roomId })).code,
+    'MAP_LOCKED',
+  );
+  await requestRaw(eastGuest, { type: 'join-room', roomId: eastLobby.roomId });
+  assert.equal(
+    (await requestRaw(eastGuest, { type: 'select-map', mapId: 'campus' })).code,
+    'HOST_ONLY',
+  );
+  assert.equal(
+    (await requestRaw(eastGuest, { type: 'map-loaded', mapId: 'east-campus', mapRevision: 1 }))
+      .code,
+    'STALE_MAP',
+  );
+  assert.equal(
+    (await requestRaw(eastGuest, { type: 'set-ready', ready: true })).code,
+    'MAP_LOADING',
+  );
+  assert.equal((await requestRaw(eastHost, { type: 'start-game' })).code, 'MAP_LOADING');
+  const eastStart = await request(eastHost, { type: 'start-game' });
+  assert.equal(eastStart.code, 'NOT_ALL_READY');
+  await request(eastGuest, { type: 'set-ready', ready: true });
+  await eastGuest.setStory([]);
+  assert.equal(
+    (await requestRaw(eastHost, { type: 'start-game' })).code,
+    'MAP_LOCKED',
+    'server rechecks progress after readiness',
+  );
+  assert.equal(
+    (await requestRaw(eastGuest, { type: 'set-ready', ready: true })).code,
+    'MAP_LOCKED',
+  );
+  await eastGuest.setStory(['siyuan-code', 'siyuan-key', 'soothe-monster']);
+  const eastRound = await request(
+    eastHost,
+    { type: 'start-game' },
+    (m) => m.type === 'room-state' && m.started,
+  );
+  assert.equal(eastRound.mapId, 'east-campus');
+  assert.equal(eastRound.chests.length, 11);
+  assert.equal(eastRound.chests.filter((c) => c.tier === 'advanced').length, 1);
+  assert.equal(eastRound.chests.filter((c) => c.tier === 'intermediate').length, 4);
+  const eastGeometry = JSON.parse(await readFile('src/config/formal-east-campus.json', 'utf8'));
+  assert.deepEqual(eastRound.players[0].position, eastGeometry.spawnPositions[0]);
+  assert.equal(lastState(outsiders[0]).mapId, 'campus', 'another room keeps its own geometry');
+  assert.equal(
+    (await requestRaw(eastHost, { type: 'select-map', mapId: 'campus' })).code,
+    'ROOM_STARTED',
+  );
+  for (const peer of [eastHost, eastGuest])
+    await requestRaw(
+      peer,
+      { type: 'finish-game', roundId: eastRound.roundId },
+      (m) => m.type === 'room-state' && m.players.find((p) => p.playerId === peer.id)?.finished,
+    );
+  const southAgain = await requestRaw(eastHost, { type: 'select-map', mapId: 'campus' });
+  assert.equal(southAgain.mapRevision, 3);
+  assert(southAgain.players.every((p) => !p.mapLoaded && !p.ready));
+  assert.equal(
+    (await requestRaw(eastGuest, { type: 'map-loaded', mapId: 'east-campus', mapRevision: 2 }))
+      .code,
+    'STALE_MAP',
+  );
+  console.log(
+    'East campus rooms passed: cloud unlock, all-member eligibility, host-only map selection, load barrier, stale acknowledgements, formal chest tiers and per-room geometry.',
+  );
   console.log(
     'Room smoke passed: random six-digit codes, concurrent ten-player capacity, registered nicknames, host-only start, ready/cancel, synchronized rounds, next round, host transfer, room isolation and empty-room cleanup.',
   );

@@ -1,0 +1,92 @@
+#lobby-map-name {
+  position: absolute;
+  inset: auto 3% 1%;
+  min-height: 26%;
+  display: grid;
+  place-items: center;
+  padding: 0.5cqh;
+  color: #fff4cf;
+  background: #132323f2;
+  font-size: 1.7cqh;
+  text-align: center;
+  border-radius: 0.4cqh;
+  pointer-events: none;
+}
+.map-select-dialog {
+  width: min(76cqw, 680px);
+}
+.map-select-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2cqh;
+  margin: 2cqh 0;
+}
+.map-select-list button {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5cqh;
+  padding: 2.5cqh;
+  min-height: 20cqh;
+  text-align: left;
+  color: #eadfc3;
+  background: #162b2a;
+  border: 2px solid #6c7863;
+  border-radius: 8px;
+}
+.map-select-list button[aria-pressed='true'] {
+  border-color: #e9c66b;
+  box-shadow: inset 0 0 0 1px #e9c66b;
+}
+.map-select-list button:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+.map-select-list strong {
+  font-size: 2.7cqh;
+}
+.map-select-list small {
+  margin-top: auto;
+  color: #edcd88;
+}
+html[data-touch='true'] .map-select-dialog {
+  max-height: 88cqh;
+  overflow: auto;
+}
+
+/* Touch dialogs use the same 1280×720 artboard as the lobby. */
+html[data-touch='true'] #app .map-select-dialog[open] {
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3cqh;
+  padding: 6cqh;
+  font-size: 3cqh;
+}
+html[data-touch='true'] #app .map-select-dialog header h2 {
+  font-size: 4.5cqh;
+}
+html[data-touch='true'] #app .map-select-dialog header button,
+html[data-touch='true'] #app .map-select-dialog > button {
+  min-height: 8cqh;
+  font-size: 3cqh;
+}
+html[data-touch='true'] #app #map-select-status {
+  margin: 0;
+  font-size: 3cqh;
+}
+html[data-touch='true'] #app .map-select-list {
+  margin: 0;
+  gap: 3cqh;
+}
+html[data-touch='true'] #app .map-select-list button {
+  min-height: 30cqh;
+  padding: 3cqh;
+  font-size: 3cqh;
+}
+html[data-touch='true'] #app .map-select-list strong {
+  font-size: 4cqh;
+}
+html[data-touch='true'] #app .map-select-list small {
+  font-size: 3cqh;
+}

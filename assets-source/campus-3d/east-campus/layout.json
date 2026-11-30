@@ -1,0 +1,4632 @@
+{
+  "id": "east-campus-reference",
+  "name": "东校区",
+  "unitsPerMetre": 32,
+  "width": 3720,
+  "height": 5184,
+  "reference": {
+    "source": "https://map.bjtu.edu.cn/",
+    "date": "2026-11-27",
+    "userImage": "reference/east-campus-user.png",
+    "scaleKind": "gameplay-reference-estimate",
+    "axes": "X east, Y south; image east upper-right and south lower-right",
+    "limitations": [
+      "以用户整幅东校区图为范围，官网标注为名称依据。",
+      "楼高、背侧、路宽为估算；非测绘模型。",
+      "北侧蓝顶场馆与东侧附属楼暂用形态描述，待用户确认名称。",
+      "用户要求向南扩展门外可行走场地并外移校门；扩展区为游戏场景设计。"
+    ]
+  },
+  "buildings": [
+    {
+      "id": "Dining",
+      "title": "东区学生餐厅",
+      "kind": "dining",
+      "blocks": [
+        {
+          "x": 356.048,
+          "y": 684.166,
+          "width": 496.389,
+          "height": 496.389,
+          "elevation": 10.2,
+          "floors": 3,
+          "role": "octagonal-hall",
+          "footprint": [
+            {
+              "x": 364.533,
+              "y": 955.695
+            },
+            {
+              "x": 627.577,
+              "y": 692.651
+            },
+            {
+              "x": 737.886,
+              "y": 684.166
+            },
+            {
+              "x": 852.437,
+              "y": 798.717
+            },
+            {
+              "x": 843.952,
+              "y": 909.026
+            },
+            {
+              "x": 580.908,
+              "y": 1172.07
+            },
+            {
+              "x": 470.599,
+              "y": 1180.555
+            },
+            {
+              "x": 356.048,
+              "y": 1066.004
+            }
+          ]
+        },
+        {
+          "x": 258.467,
+          "y": 1036.305,
+          "width": 190.919,
+          "height": 190.919,
+          "elevation": 11.8,
+          "floors": 4,
+          "role": "stair-tower",
+          "footprint": [
+            {
+              "x": 258.467,
+              "y": 1095.702
+            },
+            {
+              "x": 317.864,
+              "y": 1036.305
+            },
+            {
+              "x": 449.386,
+              "y": 1167.827
+            },
+            {
+              "x": 389.989,
+              "y": 1227.224
+            }
+          ]
+        },
+        {
+          "x": 398.475,
+          "y": 1129.643,
+          "width": 173.948,
+          "height": 173.948,
+          "elevation": 4.7,
+          "floors": 2,
+          "role": "west-wing",
+          "footprint": [
+            {
+              "x": 398.475,
+              "y": 1184.798
+            },
+            {
+              "x": 453.629,
+              "y": 1129.643
+            },
+            {
+              "x": 572.423,
+              "y": 1248.437
+            },
+            {
+              "x": 517.269,
+              "y": 1303.591
+            }
+          ]
+        },
+        {
+          "x": 491.813,
+          "y": 832.658,
+          "width": 445.477,
+          "height": 445.478,
+          "elevation": 3.4,
+          "floors": 1,
+          "role": "entrance-podium",
+          "footprint": [
+            {
+              "x": 491.813,
+              "y": 1210.253
+            },
+            {
+              "x": 869.408,
+              "y": 832.658
+            },
+            {
+              "x": 937.29,
+              "y": 900.541
+            },
+            {
+              "x": 559.695,
+              "y": 1278.136
+            }
+          ]
+        },
+        {
+          "x": 368.776,
+          "y": 1193.283,
+          "width": 161.22,
+          "height": 161.22,
+          "elevation": 4.7,
+          "floors": 0,
+          "role": "outside-stair",
+          "footprint": [
+            {
+              "x": 368.776,
+              "y": 1231.467
+            },
+            {
+              "x": 406.96,
+              "y": 1193.283
+            },
+            {
+              "x": 529.996,
+              "y": 1316.319
+            },
+            {
+              "x": 491.813,
+              "y": 1354.503
+            }
+          ]
+        }
+      ],
+      "x": 258.467,
+      "y": 684.166,
+      "width": 678.823,
+      "height": 670.337,
+      "elevation": 10.2,
+      "floors": 3,
+      "outline": [
+        {
+          "x": 364.533,
+          "y": 955.695
+        },
+        {
+          "x": 627.577,
+          "y": 692.651
+        },
+        {
+          "x": 737.886,
+          "y": 684.166
+        },
+        {
+          "x": 852.437,
+          "y": 798.717
+        },
+        {
+          "x": 843.952,
+          "y": 909.026
+        },
+        {
+          "x": 580.908,
+          "y": 1172.07
+        },
+        {
+          "x": 470.599,
+          "y": 1180.555
+        },
+        {
+          "x": 356.048,
+          "y": 1066.004
+        }
+      ],
+      "authoringPlan": {
+        "blocks": [
+          {
+            "x": 378,
+            "y": 720,
+            "width": 540,
+            "height": 306,
+            "elevation": 10.2,
+            "floors": 3,
+            "role": "octagonal-hall"
+          },
+          {
+            "x": 288,
+            "y": 744,
+            "width": 84,
+            "height": 186,
+            "elevation": 11.8,
+            "floors": 4,
+            "role": "stair-tower"
+          },
+          {
+            "x": 324,
+            "y": 906,
+            "width": 78,
+            "height": 168,
+            "elevation": 4.7,
+            "floors": 2,
+            "role": "west-wing"
+          },
+          {
+            "x": 372,
+            "y": 990,
+            "width": 534,
+            "height": 96,
+            "elevation": 3.4,
+            "floors": 1,
+            "role": "entrance-podium"
+          },
+          {
+            "x": 270,
+            "y": 918,
+            "width": 54,
+            "height": 174,
+            "elevation": 4.7,
+            "floors": 0,
+            "role": "outside-stair"
+          }
+        ],
+        "outline": [
+          {
+            "x": 462,
+            "y": 720
+          },
+          {
+            "x": 834,
+            "y": 720
+          },
+          {
+            "x": 918,
+            "y": 792
+          },
+          {
+            "x": 918,
+            "y": 954
+          },
+          {
+            "x": 834,
+            "y": 1026
+          },
+          {
+            "x": 462,
+            "y": 1026
+          },
+          {
+            "x": 378,
+            "y": 954
+          },
+          {
+            "x": 378,
+            "y": 792
+          }
+        ]
+      },
+      "modelTransform": {
+        "sourceCenter": {
+          "x": 600,
+          "y": 915.0
+        },
+        "targetCenter": {
+          "x": 600,
+          "y": 996
+        },
+        "rotationDegrees": 45
+      },
+      "front": {
+        "direction": "southeast",
+        "x": 748.492,
+        "y": 1089.338,
+        "normal": {
+          "x": 0.707107,
+          "y": 0.707107
+        }
+      },
+      "collisionRects": [
+        {
+          "x": 659.883,
+          "y": 684.166,
+          "width": 84.003,
+          "height": 6.0
+        },
+        {
+          "x": 624.062,
+          "y": 690.166,
+          "width": 125.824,
+          "height": 6.0
+        },
+        {
+          "x": 618.062,
+          "y": 696.166,
+          "width": 137.824,
+          "height": 6.0
+        },
+        {
+          "x": 612.062,
+          "y": 702.166,
+          "width": 149.824,
+          "height": 6.0
+        },
+        {
+          "x": 606.062,
+          "y": 708.166,
+          "width": 161.824,
+          "height": 6.0
+        },
+        {
+          "x": 600.062,
+          "y": 714.166,
+          "width": 173.824,
+          "height": 6.0
+        },
+        {
+          "x": 594.062,
+          "y": 720.166,
+          "width": 185.824,
+          "height": 6.0
+        },
+        {
+          "x": 588.062,
+          "y": 726.166,
+          "width": 197.824,
+          "height": 6.0
+        },
+        {
+          "x": 582.062,
+          "y": 732.166,
+          "width": 209.824,
+          "height": 6.0
+        },
+        {
+          "x": 576.062,
+          "y": 738.166,
+          "width": 221.824,
+          "height": 6.0
+        },
+        {
+          "x": 570.062,
+          "y": 744.166,
+          "width": 233.824,
+          "height": 6.0
+        },
+        {
+          "x": 564.062,
+          "y": 750.166,
+          "width": 245.824,
+          "height": 6.0
+        },
+        {
+          "x": 558.062,
+          "y": 756.166,
+          "width": 257.824,
+          "height": 6.0
+        },
+        {
+          "x": 552.062,
+          "y": 762.166,
+          "width": 269.824,
+          "height": 6.0
+        },
+        {
+          "x": 546.062,
+          "y": 768.166,
+          "width": 281.824,
+          "height": 6.0
+        },
+        {
+          "x": 540.062,
+          "y": 774.166,
+          "width": 293.824,
+          "height": 6.0
+        },
+        {
+          "x": 534.062,
+          "y": 780.166,
+          "width": 305.824,
+          "height": 6.0
+        },
+        {
+          "x": 528.062,
+          "y": 786.166,
+          "width": 317.824,
+          "height": 6.0
+        },
+        {
+          "x": 522.062,
+          "y": 792.166,
+          "width": 329.824,
+          "height": 6.0
+        },
+        {
+          "x": 516.062,
+          "y": 798.166,
+          "width": 336.375,
+          "height": 6.0
+        },
+        {
+          "x": 510.062,
+          "y": 804.166,
+          "width": 341.956,
+          "height": 6.0
+        },
+        {
+          "x": 504.062,
+          "y": 810.166,
+          "width": 347.494,
+          "height": 6.0
+        },
+        {
+          "x": 498.062,
+          "y": 816.166,
+          "width": 353.033,
+          "height": 6.0
+        },
+        {
+          "x": 492.062,
+          "y": 822.166,
+          "width": 358.571,
+          "height": 6.0
+        },
+        {
+          "x": 486.062,
+          "y": 828.166,
+          "width": 364.11,
+          "height": 6.0
+        },
+        {
+          "x": 867.9,
+          "y": 828.166,
+          "width": 3.016,
+          "height": 6.0
+        },
+        {
+          "x": 480.062,
+          "y": 834.166,
+          "width": 369.648,
+          "height": 6.0
+        },
+        {
+          "x": 861.9,
+          "y": 834.166,
+          "width": 15.016,
+          "height": 6.0
+        },
+        {
+          "x": 474.062,
+          "y": 840.166,
+          "width": 375.187,
+          "height": 6.0
+        },
+        {
+          "x": 855.9,
+          "y": 840.166,
+          "width": 27.016,
+          "height": 6.0
+        },
+        {
+          "x": 468.062,
+          "y": 846.166,
+          "width": 380.725,
+          "height": 6.0
+        },
+        {
+          "x": 849.9,
+          "y": 846.166,
+          "width": 39.016,
+          "height": 6.0
+        },
+        {
+          "x": 462.062,
+          "y": 852.166,
+          "width": 432.854,
+          "height": 6.0
+        },
+        {
+          "x": 456.062,
+          "y": 858.166,
+          "width": 444.854,
+          "height": 6.0
+        },
+        {
+          "x": 450.062,
+          "y": 864.166,
+          "width": 456.853,
+          "height": 6.0
+        },
+        {
+          "x": 444.062,
+          "y": 870.166,
+          "width": 468.853,
+          "height": 6.0
+        },
+        {
+          "x": 438.062,
+          "y": 876.166,
+          "width": 480.853,
+          "height": 6.0
+        },
+        {
+          "x": 432.062,
+          "y": 882.166,
+          "width": 492.853,
+          "height": 6.0
+        },
+        {
+          "x": 426.062,
+          "y": 888.166,
+          "width": 504.853,
+          "height": 6.0
+        },
+        {
+          "x": 420.062,
+          "y": 894.166,
+          "width": 516.853,
+          "height": 6.0
+        },
+        {
+          "x": 414.062,
+          "y": 900.166,
+          "width": 523.228,
+          "height": 6.0
+        },
+        {
+          "x": 408.062,
+          "y": 906.166,
+          "width": 523.603,
+          "height": 6.0
+        },
+        {
+          "x": 402.062,
+          "y": 912.166,
+          "width": 523.603,
+          "height": 6.0
+        },
+        {
+          "x": 396.062,
+          "y": 918.166,
+          "width": 523.603,
+          "height": 6.0
+        },
+        {
+          "x": 390.062,
+          "y": 924.166,
+          "width": 523.603,
+          "height": 6.0
+        },
+        {
+          "x": 384.062,
+          "y": 930.166,
+          "width": 523.603,
+          "height": 6.0
+        },
+        {
+          "x": 378.062,
+          "y": 936.166,
+          "width": 523.603,
+          "height": 6.0
+        },
+        {
+          "x": 372.062,
+          "y": 942.166,
+          "width": 523.603,
+          "height": 6.0
+        },
+        {
+          "x": 366.062,
+          "y": 948.166,
+          "width": 523.603,
+          "height": 6.0
+        },
+        {
+          "x": 364.189,
+          "y": 954.166,
+          "width": 519.476,
+          "height": 6.0
+        },
+        {
+          "x": 363.728,
+          "y": 960.166,
+          "width": 513.937,
+          "height": 6.0
+        },
+        {
+          "x": 363.266,
+          "y": 966.166,
+          "width": 508.399,
+          "height": 6.0
+        },
+        {
+          "x": 362.805,
+          "y": 972.166,
+          "width": 502.86,
+          "height": 6.0
+        },
+        {
+          "x": 362.343,
+          "y": 978.166,
+          "width": 497.322,
+          "height": 6.0
+        },
+        {
+          "x": 361.881,
+          "y": 984.166,
+          "width": 491.784,
+          "height": 6.0
+        },
+        {
+          "x": 361.42,
+          "y": 990.166,
+          "width": 486.245,
+          "height": 6.0
+        },
+        {
+          "x": 360.958,
+          "y": 996.166,
+          "width": 480.707,
+          "height": 6.0
+        },
+        {
+          "x": 360.497,
+          "y": 1002.166,
+          "width": 475.168,
+          "height": 6.0
+        },
+        {
+          "x": 360.035,
+          "y": 1008.166,
+          "width": 469.63,
+          "height": 6.0
+        },
+        {
+          "x": 359.574,
+          "y": 1014.166,
+          "width": 464.091,
+          "height": 6.0
+        },
+        {
+          "x": 359.112,
+          "y": 1020.166,
+          "width": 458.553,
+          "height": 6.0
+        },
+        {
+          "x": 358.651,
+          "y": 1026.166,
+          "width": 453.014,
+          "height": 6.0
+        },
+        {
+          "x": 316.003,
+          "y": 1032.166,
+          "width": 3.722,
+          "height": 6.0
+        },
+        {
+          "x": 358.189,
+          "y": 1032.166,
+          "width": 447.476,
+          "height": 6.0
+        },
+        {
+          "x": 310.003,
+          "y": 1038.166,
+          "width": 15.722,
+          "height": 6.0
+        },
+        {
+          "x": 357.728,
+          "y": 1038.166,
+          "width": 441.937,
+          "height": 6.0
+        },
+        {
+          "x": 304.003,
+          "y": 1044.166,
+          "width": 27.722,
+          "height": 6.0
+        },
+        {
+          "x": 357.266,
+          "y": 1044.166,
+          "width": 436.399,
+          "height": 6.0
+        },
+        {
+          "x": 298.003,
+          "y": 1050.166,
+          "width": 39.722,
+          "height": 6.0
+        },
+        {
+          "x": 356.805,
+          "y": 1050.166,
+          "width": 430.86,
+          "height": 6.0
+        },
+        {
+          "x": 292.003,
+          "y": 1056.166,
+          "width": 51.722,
+          "height": 6.0
+        },
+        {
+          "x": 356.343,
+          "y": 1056.166,
+          "width": 425.322,
+          "height": 6.0
+        },
+        {
+          "x": 286.003,
+          "y": 1062.166,
+          "width": 63.722,
+          "height": 6.0
+        },
+        {
+          "x": 356.048,
+          "y": 1062.166,
+          "width": 419.617,
+          "height": 6.0
+        },
+        {
+          "x": 280.003,
+          "y": 1068.166,
+          "width": 75.722,
+          "height": 6.0
+        },
+        {
+          "x": 358.21,
+          "y": 1068.166,
+          "width": 411.455,
+          "height": 6.0
+        },
+        {
+          "x": 274.003,
+          "y": 1074.166,
+          "width": 87.722,
+          "height": 6.0
+        },
+        {
+          "x": 364.21,
+          "y": 1074.166,
+          "width": 399.455,
+          "height": 6.0
+        },
+        {
+          "x": 268.003,
+          "y": 1080.166,
+          "width": 99.722,
+          "height": 6.0
+        },
+        {
+          "x": 370.21,
+          "y": 1080.166,
+          "width": 387.455,
+          "height": 6.0
+        },
+        {
+          "x": 262.003,
+          "y": 1086.166,
+          "width": 111.722,
+          "height": 6.0
+        },
+        {
+          "x": 376.21,
+          "y": 1086.166,
+          "width": 375.455,
+          "height": 6.0
+        },
+        {
+          "x": 258.467,
+          "y": 1092.166,
+          "width": 121.258,
+          "height": 6.0
+        },
+        {
+          "x": 382.21,
+          "y": 1092.166,
+          "width": 363.455,
+          "height": 6.0
+        },
+        {
+          "x": 260.931,
+          "y": 1098.166,
+          "width": 124.794,
+          "height": 6.0
+        },
+        {
+          "x": 388.21,
+          "y": 1098.166,
+          "width": 351.455,
+          "height": 6.0
+        },
+        {
+          "x": 266.931,
+          "y": 1104.166,
+          "width": 124.794,
+          "height": 6.0
+        },
+        {
+          "x": 394.21,
+          "y": 1104.166,
+          "width": 339.455,
+          "height": 6.0
+        },
+        {
+          "x": 272.931,
+          "y": 1110.166,
+          "width": 124.794,
+          "height": 6.0
+        },
+        {
+          "x": 400.21,
+          "y": 1110.166,
+          "width": 327.455,
+          "height": 6.0
+        },
+        {
+          "x": 278.931,
+          "y": 1116.166,
+          "width": 124.794,
+          "height": 6.0
+        },
+        {
+          "x": 406.21,
+          "y": 1116.166,
+          "width": 315.455,
+          "height": 6.0
+        },
+        {
+          "x": 284.931,
+          "y": 1122.166,
+          "width": 124.794,
+          "height": 6.0
+        },
+        {
+          "x": 412.21,
+          "y": 1122.166,
+          "width": 303.455,
+          "height": 6.0
+        },
+        {
+          "x": 290.931,
+          "y": 1128.166,
+          "width": 124.794,
+          "height": 6.0
+        },
+        {
+          "x": 418.21,
+          "y": 1128.166,
+          "width": 291.455,
+          "height": 6.0
+        },
+        {
+          "x": 296.931,
+          "y": 1134.166,
+          "width": 124.794,
+          "height": 6.0
+        },
+        {
+          "x": 424.21,
+          "y": 1134.166,
+          "width": 279.455,
+          "height": 6.0
+        },
+        {
+          "x": 302.931,
+          "y": 1140.166,
+          "width": 124.794,
+          "height": 6.0
+        },
+        {
+          "x": 430.21,
+          "y": 1140.166,
+          "width": 267.455,
+          "height": 6.0
+        },
+        {
+          "x": 308.931,
+          "y": 1146.166,
+          "width": 382.734,
+          "height": 6.0
+        },
+        {
+          "x": 314.931,
+          "y": 1152.166,
+          "width": 370.734,
+          "height": 6.0
+        },
+        {
+          "x": 320.931,
+          "y": 1158.166,
+          "width": 358.734,
+          "height": 6.0
+        },
+        {
+          "x": 326.931,
+          "y": 1164.166,
+          "width": 346.734,
+          "height": 6.0
+        },
+        {
+          "x": 332.931,
+          "y": 1170.166,
+          "width": 334.734,
+          "height": 6.0
+        },
+        {
+          "x": 338.931,
+          "y": 1176.166,
+          "width": 322.734,
+          "height": 6.0
+        },
+        {
+          "x": 344.931,
+          "y": 1182.166,
+          "width": 167.221,
+          "height": 6.0
+        },
+        {
+          "x": 513.9,
+          "y": 1182.166,
+          "width": 141.765,
+          "height": 6.0
+        },
+        {
+          "x": 350.931,
+          "y": 1188.166,
+          "width": 298.734,
+          "height": 6.0
+        },
+        {
+          "x": 356.931,
+          "y": 1194.166,
+          "width": 286.734,
+          "height": 6.0
+        },
+        {
+          "x": 362.931,
+          "y": 1200.166,
+          "width": 274.734,
+          "height": 6.0
+        },
+        {
+          "x": 368.931,
+          "y": 1206.166,
+          "width": 262.734,
+          "height": 6.0
+        },
+        {
+          "x": 374.931,
+          "y": 1212.166,
+          "width": 250.734,
+          "height": 6.0
+        },
+        {
+          "x": 376.077,
+          "y": 1218.166,
+          "width": 243.588,
+          "height": 6.0
+        },
+        {
+          "x": 370.077,
+          "y": 1224.166,
+          "width": 243.588,
+          "height": 6.0
+        },
+        {
+          "x": 368.776,
+          "y": 1230.166,
+          "width": 238.889,
+          "height": 6.0
+        },
+        {
+          "x": 373.475,
+          "y": 1236.166,
+          "width": 228.19,
+          "height": 6.0
+        },
+        {
+          "x": 379.475,
+          "y": 1242.166,
+          "width": 216.19,
+          "height": 6.0
+        },
+        {
+          "x": 385.475,
+          "y": 1248.166,
+          "width": 204.19,
+          "height": 6.0
+        },
+        {
+          "x": 391.475,
+          "y": 1254.166,
+          "width": 192.19,
+          "height": 6.0
+        },
+        {
+          "x": 397.475,
+          "y": 1260.166,
+          "width": 180.19,
+          "height": 6.0
+        },
+        {
+          "x": 403.475,
+          "y": 1266.166,
+          "width": 168.19,
+          "height": 6.0
+        },
+        {
+          "x": 409.475,
+          "y": 1272.166,
+          "width": 139.219,
+          "height": 6.0
+        },
+        {
+          "x": 553.725,
+          "y": 1272.166,
+          "width": 11.94,
+          "height": 6.0
+        },
+        {
+          "x": 415.475,
+          "y": 1278.166,
+          "width": 127.219,
+          "height": 6.0
+        },
+        {
+          "x": 421.475,
+          "y": 1284.166,
+          "width": 115.219,
+          "height": 6.0
+        },
+        {
+          "x": 427.475,
+          "y": 1290.166,
+          "width": 103.219,
+          "height": 6.0
+        },
+        {
+          "x": 433.476,
+          "y": 1296.166,
+          "width": 91.218,
+          "height": 6.0
+        },
+        {
+          "x": 439.476,
+          "y": 1302.166,
+          "width": 82.367,
+          "height": 6.0
+        },
+        {
+          "x": 445.476,
+          "y": 1308.166,
+          "width": 82.367,
+          "height": 6.0
+        },
+        {
+          "x": 451.476,
+          "y": 1314.166,
+          "width": 78.52,
+          "height": 6.0
+        },
+        {
+          "x": 457.476,
+          "y": 1320.166,
+          "width": 68.673,
+          "height": 6.0
+        },
+        {
+          "x": 463.476,
+          "y": 1326.166,
+          "width": 56.673,
+          "height": 6.0
+        },
+        {
+          "x": 469.476,
+          "y": 1332.166,
+          "width": 44.674,
+          "height": 6.0
+        },
+        {
+          "x": 475.476,
+          "y": 1338.166,
+          "width": 32.674,
+          "height": 6.0
+        },
+        {
+          "x": 481.476,
+          "y": 1344.166,
+          "width": 20.674,
+          "height": 6.0
+        },
+        {
+          "x": 487.476,
+          "y": 1350.166,
+          "width": 8.674,
+          "height": 4.337
+        }
+      ]
+    },
+    {
+      "id": "Gym",
+      "title": "东区体育馆",
+      "kind": "gym",
+      "blocks": [
+        {
+          "x": 384,
+          "y": 1428,
+          "width": 492,
+          "height": 150,
+          "elevation": 4.2,
+          "floors": 1
+        }
+      ],
+      "x": 384,
+      "y": 1428,
+      "width": 492,
+      "height": 150,
+      "elevation": 4.2,
+      "floors": 1,
+      "front": {
+        "direction": "south",
+        "x": 630,
+        "y": 1578
+      }
+    },
+    {
+      "id": "GymService",
+      "title": "东区体育馆配套用房",
+      "kind": "gym-service",
+      "blocks": [
+        {
+          "x": 120,
+          "y": 720,
+          "width": 324,
+          "height": 102,
+          "elevation": 3.4,
+          "floors": 2,
+          "role": "north-range"
+        },
+        {
+          "x": 120,
+          "y": 822,
+          "width": 96,
+          "height": 120,
+          "elevation": 2.25,
+          "floors": 1,
+          "role": "pitched-link"
+        },
+        {
+          "x": 120,
+          "y": 942,
+          "width": 78,
+          "height": 618,
+          "elevation": 2.2,
+          "floors": 1,
+          "role": "west-range"
+        }
+      ],
+      "x": 120,
+      "y": 720,
+      "width": 324,
+      "height": 840,
+      "elevation": 3.4,
+      "floors": 2
+    },
+    {
+      "id": "Stand",
+      "title": "运动场看台",
+      "kind": "stand",
+      "blocks": [
+        {
+          "x": 1104,
+          "y": 432,
+          "width": 1212,
+          "height": 102,
+          "elevation": 3,
+          "floors": 1
+        }
+      ],
+      "x": 1104,
+      "y": 432,
+      "width": 1212,
+      "height": 102,
+      "elevation": 3,
+      "floors": 1
+    },
+    {
+      "id": "Medical",
+      "title": "医务室、后勤服务",
+      "kind": "blue",
+      "blocks": [
+        {
+          "x": 2340,
+          "y": 396,
+          "width": 456,
+          "height": 120,
+          "elevation": 3.1,
+          "floors": 1
+        }
+      ],
+      "x": 2340,
+      "y": 396,
+      "width": 456,
+      "height": 120,
+      "elevation": 3.1,
+      "floors": 1
+    },
+    {
+      "id": "NorthHall",
+      "title": "北侧蓝顶场馆（名称待核）",
+      "kind": "blue-hall",
+      "blocks": [
+        {
+          "x": 2418,
+          "y": 576,
+          "width": 1110,
+          "height": 288,
+          "elevation": 7.3,
+          "floors": 2
+        }
+      ],
+      "x": 2418,
+      "y": 576,
+      "width": 1110,
+      "height": 288,
+      "elevation": 7.3,
+      "floors": 2,
+      "identityConfirmed": false
+    },
+    {
+      "id": "Tower9",
+      "title": "东校区9号塔楼",
+      "kind": "tower",
+      "blocks": [
+        {
+          "x": 2556,
+          "y": 60,
+          "width": 288,
+          "height": 270,
+          "elevation": 26,
+          "floors": 16
+        }
+      ],
+      "x": 2556,
+      "y": 60,
+      "width": 288,
+      "height": 270,
+      "elevation": 26,
+      "floors": 16
+    },
+    {
+      "id": "Tower5",
+      "title": "东校区5号塔楼",
+      "kind": "tower",
+      "blocks": [
+        {
+          "x": 3084,
+          "y": 60,
+          "width": 288,
+          "height": 270,
+          "elevation": 26,
+          "floors": 16
+        }
+      ],
+      "x": 3084,
+      "y": 60,
+      "width": 288,
+      "height": 270,
+      "elevation": 26,
+      "floors": 16
+    },
+    {
+      "id": "Dorm5",
+      "title": "5号宿舍楼",
+      "kind": "dorm-flat",
+      "blocks": [
+        {
+          "x": 210,
+          "y": 1704,
+          "width": 756,
+          "height": 168,
+          "elevation": 6.2,
+          "floors": 5
+        }
+      ],
+      "x": 210,
+      "y": 1704,
+      "width": 756,
+      "height": 168,
+      "elevation": 6.2,
+      "floors": 5
+    },
+    {
+      "id": "Dorm4",
+      "title": "4号宿舍楼",
+      "kind": "dorm-flat",
+      "blocks": [
+        {
+          "x": 282,
+          "y": 2004,
+          "width": 684,
+          "height": 174,
+          "elevation": 6.1,
+          "floors": 5
+        }
+      ],
+      "x": 282,
+      "y": 2004,
+      "width": 684,
+      "height": 174,
+      "elevation": 6.1,
+      "floors": 5
+    },
+    {
+      "id": "Youth",
+      "title": "东校区青年楼",
+      "kind": "youth",
+      "blocks": [
+        {
+          "x": 120,
+          "y": 1980,
+          "width": 102,
+          "height": 564,
+          "elevation": 7.4,
+          "floors": 6
+        },
+        {
+          "x": 84,
+          "y": 2052,
+          "width": 36,
+          "height": 162,
+          "elevation": 7.4,
+          "floors": 6
+        },
+        {
+          "x": 84,
+          "y": 2310,
+          "width": 36,
+          "height": 162,
+          "elevation": 7.4,
+          "floors": 6
+        }
+      ],
+      "x": 84,
+      "y": 1980,
+      "width": 138,
+      "height": 564,
+      "elevation": 7.4,
+      "floors": 6
+    },
+    {
+      "id": "Dorm3",
+      "title": "3号宿舍楼",
+      "kind": "yellow-gable",
+      "blocks": [
+        {
+          "x": 306,
+          "y": 2382,
+          "width": 666,
+          "height": 174,
+          "elevation": 5.2,
+          "floors": 4
+        }
+      ],
+      "x": 306,
+      "y": 2382,
+      "width": 666,
+      "height": 174,
+      "elevation": 5.2,
+      "floors": 4
+    },
+    {
+      "id": "Dorm2",
+      "title": "2号宿舍楼",
+      "kind": "yellow-gable",
+      "blocks": [
+        {
+          "x": 306,
+          "y": 2736,
+          "width": 666,
+          "height": 174,
+          "elevation": 5.2,
+          "floors": 4
+        }
+      ],
+      "x": 306,
+      "y": 2736,
+      "width": 666,
+      "height": 174,
+      "elevation": 5.2,
+      "floors": 4
+    },
+    {
+      "id": "Dorm1",
+      "title": "1号宿舍楼",
+      "kind": "yellow-gable",
+      "blocks": [
+        {
+          "x": 306,
+          "y": 3090,
+          "width": 666,
+          "height": 174,
+          "elevation": 5.2,
+          "floors": 4
+        }
+      ],
+      "x": 306,
+      "y": 3090,
+      "width": 666,
+      "height": 174,
+      "elevation": 5.2,
+      "floors": 4
+    },
+    {
+      "id": "Boiler",
+      "title": "锅炉房、学生浴室",
+      "kind": "service",
+      "blocks": [
+        {
+          "x": 84,
+          "y": 2712,
+          "width": 162,
+          "height": 540,
+          "elevation": 3.1,
+          "floors": 2
+        }
+      ],
+      "x": 84,
+      "y": 2712,
+      "width": 162,
+      "height": 540,
+      "elevation": 3.1,
+      "floors": 2
+    },
+    {
+      "id": "Xueyuan7",
+      "title": "学苑公寓7号楼",
+      "kind": "red-gable",
+      "blocks": [
+        {
+          "x": 156,
+          "y": 3444,
+          "width": 660,
+          "height": 162,
+          "elevation": 5.5,
+          "floors": 4
+        }
+      ],
+      "x": 156,
+      "y": 3444,
+      "width": 660,
+      "height": 162,
+      "elevation": 5.5,
+      "floors": 4
+    },
+    {
+      "id": "Science",
+      "title": "科教大厦",
+      "kind": "portal",
+      "blocks": [
+        {
+          "x": 180,
+          "y": 3762,
+          "width": 630,
+          "height": 300,
+          "elevation": 19.5,
+          "floors": 12,
+          "role": "main"
+        },
+        {
+          "x": 960,
+          "y": 3762,
+          "width": 90,
+          "height": 60,
+          "elevation": 19.5,
+          "floors": 12,
+          "role": "north-pier"
+        },
+        {
+          "x": 960,
+          "y": 3990,
+          "width": 90,
+          "height": 72,
+          "elevation": 19.5,
+          "floors": 12,
+          "role": "south-pier"
+        },
+        {
+          "x": 810,
+          "y": 3822,
+          "width": 240,
+          "height": 168,
+          "elevation": 19.5,
+          "bottom": 15.8,
+          "floors": 2,
+          "collision": false,
+          "role": "crown"
+        },
+        {
+          "x": 810,
+          "y": 3828,
+          "width": 48,
+          "height": 96,
+          "elevation": 15.8,
+          "floors": 10,
+          "role": "stair-core"
+        }
+      ],
+      "x": 180,
+      "y": 3762,
+      "width": 870,
+      "height": 300,
+      "elevation": 19.5,
+      "floors": 12,
+      "front": {
+        "direction": "east",
+        "x": 1050,
+        "y": 3906,
+        "opening": {
+          "x": 858,
+          "y": 3822,
+          "width": 192,
+          "height": 168
+        }
+      },
+      "bridges": [
+        {
+          "x": 918,
+          "y": 3822,
+          "width": 132,
+          "height": 168,
+          "elevation": 4.82,
+          "bottom": 4.4,
+          "collision": false,
+          "role": "skybridge"
+        },
+        {
+          "x": 918,
+          "y": 3822,
+          "width": 132,
+          "height": 168,
+          "elevation": 8.62,
+          "bottom": 8.2,
+          "collision": false,
+          "role": "skybridge"
+        },
+        {
+          "x": 918,
+          "y": 3822,
+          "width": 132,
+          "height": 168,
+          "elevation": 12.42,
+          "bottom": 12.0,
+          "collision": false,
+          "role": "skybridge"
+        }
+      ]
+    },
+    {
+      "id": "Semisolid",
+      "title": "半固态成形实验室",
+      "kind": "service",
+      "blocks": [
+        {
+          "x": 84,
+          "y": 3924,
+          "width": 72,
+          "height": 132,
+          "elevation": 2.8,
+          "floors": 1
+        }
+      ],
+      "x": 84,
+      "y": 3924,
+      "width": 72,
+      "height": 132,
+      "elevation": 2.8,
+      "floors": 1
+    },
+    {
+      "id": "Teaching2",
+      "title": "东校区第二教学楼",
+      "kind": "teaching2",
+      "blocks": [
+        {
+          "x": 1140,
+          "y": 3078,
+          "width": 138,
+          "height": 150,
+          "elevation": 7.8,
+          "floors": 4,
+          "role": "west-pavilion"
+        },
+        {
+          "x": 1278,
+          "y": 3096,
+          "width": 960,
+          "height": 114,
+          "elevation": 3.0,
+          "floors": 1,
+          "role": "gallery"
+        },
+        {
+          "x": 2238,
+          "y": 3078,
+          "width": 138,
+          "height": 150,
+          "elevation": 7.8,
+          "floors": 4,
+          "role": "east-pavilion"
+        }
+      ],
+      "x": 1140,
+      "y": 3078,
+      "width": 1236,
+      "height": 150,
+      "elevation": 7.8,
+      "floors": 4
+    },
+    {
+      "id": "Teaching1",
+      "title": "东校区第一教学楼",
+      "kind": "teaching1",
+      "blocks": [
+        {
+          "x": 1140,
+          "y": 3348,
+          "width": 1938,
+          "height": 192,
+          "elevation": 7.5,
+          "floors": 6
+        }
+      ],
+      "x": 1140,
+      "y": 3348,
+      "width": 1938,
+      "height": 192,
+      "elevation": 7.5,
+      "floors": 6
+    },
+    {
+      "id": "Continuing",
+      "title": "远程与继续教育学院",
+      "kind": "continuing",
+      "blocks": [
+        {
+          "x": 1536,
+          "y": 3780,
+          "width": 1212,
+          "height": 162,
+          "elevation": 5.2,
+          "floors": 2,
+          "role": "main"
+        },
+        {
+          "x": 2058,
+          "y": 3942,
+          "width": 168,
+          "height": 30,
+          "elevation": 3.0,
+          "floors": 1,
+          "role": "glass-vestibule"
+        }
+      ],
+      "x": 1536,
+      "y": 3780,
+      "width": 1212,
+      "height": 210,
+      "elevation": 5.2,
+      "floors": 2,
+      "front": {
+        "direction": "south",
+        "x": 2142,
+        "y": 3972
+      }
+    },
+    {
+      "id": "Dorm6",
+      "title": "6号宿舍楼",
+      "kind": "dorm-flat",
+      "blocks": [
+        {
+          "x": 3312,
+          "y": 3390,
+          "width": 174,
+          "height": 468,
+          "elevation": 6.8,
+          "floors": 5
+        }
+      ],
+      "x": 3312,
+      "y": 3390,
+      "width": 174,
+      "height": 468,
+      "elevation": 6.8,
+      "floors": 5
+    },
+    {
+      "id": "International",
+      "title": "留学教育中心",
+      "kind": "blue",
+      "blocks": [
+        {
+          "x": 3108,
+          "y": 3996,
+          "width": 450,
+          "height": 132,
+          "elevation": 3,
+          "floors": 2
+        }
+      ],
+      "x": 3108,
+      "y": 3996,
+      "width": 450,
+      "height": 132,
+      "elevation": 3,
+      "floors": 2
+    },
+    {
+      "id": "Library",
+      "title": "东校区图书馆",
+      "kind": "red-flat",
+      "blocks": [
+        {
+          "x": 2490,
+          "y": 1032,
+          "width": 390,
+          "height": 222,
+          "elevation": 5.1,
+          "floors": 3
+        }
+      ],
+      "x": 2490,
+      "y": 1032,
+      "width": 390,
+      "height": 222,
+      "elevation": 5.1,
+      "floors": 3
+    },
+    {
+      "id": "Computing",
+      "title": "计算机实验教学示范中心",
+      "kind": "lab",
+      "blocks": [
+        {
+          "x": 2946,
+          "y": 1032,
+          "width": 294,
+          "height": 234,
+          "elevation": 5.3,
+          "floors": 3
+        }
+      ],
+      "x": 2946,
+      "y": 1032,
+      "width": 294,
+      "height": 234,
+      "elevation": 5.3,
+      "floors": 3
+    },
+    {
+      "id": "Training",
+      "title": "培训公寓",
+      "kind": "dorm-flat",
+      "blocks": [
+        {
+          "x": 2400,
+          "y": 1416,
+          "width": 156,
+          "height": 198,
+          "elevation": 5.3,
+          "floors": 4
+        }
+      ],
+      "x": 2400,
+      "y": 1416,
+      "width": 156,
+      "height": 198,
+      "elevation": 5.3,
+      "floors": 4
+    },
+    {
+      "id": "North",
+      "title": "东校区北楼",
+      "kind": "red-flat",
+      "blocks": [
+        {
+          "x": 2628,
+          "y": 1452,
+          "width": 612,
+          "height": 180,
+          "elevation": 7.5,
+          "floors": 6
+        }
+      ],
+      "x": 2628,
+      "y": 1452,
+      "width": 612,
+      "height": 180,
+      "elevation": 7.5,
+      "floors": 6
+    },
+    {
+      "id": "Middle",
+      "title": "东校区中楼",
+      "kind": "pink-flat",
+      "blocks": [
+        {
+          "x": 2628,
+          "y": 1896,
+          "width": 612,
+          "height": 180,
+          "elevation": 7.5,
+          "floors": 6
+        }
+      ],
+      "x": 2628,
+      "y": 1896,
+      "width": 612,
+      "height": 180,
+      "elevation": 7.5,
+      "floors": 6
+    },
+    {
+      "id": "South",
+      "title": "东校区南楼",
+      "kind": "red-flat",
+      "blocks": [
+        {
+          "x": 2628,
+          "y": 2340,
+          "width": 612,
+          "height": 180,
+          "elevation": 7.5,
+          "floors": 6
+        }
+      ],
+      "x": 2628,
+      "y": 2340,
+      "width": 612,
+      "height": 180,
+      "elevation": 7.5,
+      "floors": 6
+    },
+    {
+      "id": "Tower1",
+      "title": "东校区1号塔楼",
+      "kind": "red-flat",
+      "blocks": [
+        {
+          "x": 3330,
+          "y": 1032,
+          "width": 180,
+          "height": 186,
+          "elevation": 10,
+          "floors": 7
+        }
+      ],
+      "x": 3330,
+      "y": 1032,
+      "width": 180,
+      "height": 186,
+      "elevation": 10,
+      "floors": 7
+    },
+    {
+      "id": "Tower2",
+      "title": "东校区2号塔楼",
+      "kind": "red-flat",
+      "blocks": [
+        {
+          "x": 3330,
+          "y": 1452,
+          "width": 180,
+          "height": 186,
+          "elevation": 10,
+          "floors": 7
+        }
+      ],
+      "x": 3330,
+      "y": 1452,
+      "width": 180,
+      "height": 186,
+      "elevation": 10,
+      "floors": 7
+    },
+    {
+      "id": "Tower3",
+      "title": "东校区3号塔楼",
+      "kind": "red-flat",
+      "blocks": [
+        {
+          "x": 3330,
+          "y": 1896,
+          "width": 180,
+          "height": 186,
+          "elevation": 10,
+          "floors": 7
+        }
+      ],
+      "x": 3330,
+      "y": 1896,
+      "width": 180,
+      "height": 186,
+      "elevation": 10,
+      "floors": 7
+    },
+    {
+      "id": "Tower4",
+      "title": "东校区4号塔楼",
+      "kind": "tower",
+      "blocks": [
+        {
+          "x": 3384,
+          "y": 2358,
+          "width": 216,
+          "height": 252,
+          "elevation": 27,
+          "floors": 18
+        }
+      ],
+      "x": 3384,
+      "y": 2358,
+      "width": 216,
+      "height": 252,
+      "elevation": 27,
+      "floors": 18
+    },
+    {
+      "id": "EastAnnex",
+      "title": "东侧附属楼（名称待核）",
+      "kind": "service",
+      "blocks": [
+        {
+          "x": 3300,
+          "y": 2844,
+          "width": 312,
+          "height": 150,
+          "elevation": 4.1,
+          "floors": 3
+        }
+      ],
+      "x": 3300,
+      "y": 2844,
+      "width": 312,
+      "height": 150,
+      "elevation": 4.1,
+      "floors": 3,
+      "identityConfirmed": false
+    }
+  ],
+  "roads": [
+    {
+      "name": "西侧校园路",
+      "width": 96,
+      "points": [
+        {
+          "x": 24,
+          "y": 570
+        },
+        {
+          "x": 24,
+          "y": 4206
+        },
+        {
+          "x": 3678,
+          "y": 4206
+        }
+      ]
+    },
+    {
+      "name": "东侧校园路",
+      "width": 96,
+      "points": [
+        {
+          "x": 3678,
+          "y": 4206
+        },
+        {
+          "x": 3678,
+          "y": 6
+        },
+        {
+          "x": 2340,
+          "y": 6
+        },
+        {
+          "x": 2340,
+          "y": 360
+        }
+      ]
+    },
+    {
+      "name": "运动场西路",
+      "width": 108,
+      "points": [
+        {
+          "x": 1044,
+          "y": 360
+        },
+        {
+          "x": 1044,
+          "y": 3672
+        },
+        {
+          "x": 1152,
+          "y": 4086
+        },
+        {
+          "x": 2970,
+          "y": 4086
+        }
+      ]
+    },
+    {
+      "name": "运动场东路",
+      "width": 108,
+      "points": [
+        {
+          "x": 2364,
+          "y": 372
+        },
+        {
+          "x": 2364,
+          "y": 3018
+        },
+        {
+          "x": 3186,
+          "y": 3300
+        },
+        {
+          "x": 3186,
+          "y": 4086
+        }
+      ]
+    },
+    {
+      "name": "北侧连接路",
+      "width": 108,
+      "points": [
+        {
+          "x": 1044,
+          "y": 600
+        },
+        {
+          "x": 2364,
+          "y": 600
+        },
+        {
+          "x": 2364,
+          "y": 942
+        },
+        {
+          "x": 3678,
+          "y": 942
+        }
+      ]
+    },
+    {
+      "name": "南部横向路",
+      "width": 108,
+      "points": [
+        {
+          "x": 24,
+          "y": 3660
+        },
+        {
+          "x": 1044,
+          "y": 3660
+        },
+        {
+          "x": 3186,
+          "y": 3660
+        }
+      ]
+    },
+    {
+      "name": "教学楼前路",
+      "width": 96,
+      "points": [
+        {
+          "x": 1044,
+          "y": 3282
+        },
+        {
+          "x": 3186,
+          "y": 3282
+        }
+      ]
+    },
+    {
+      "name": "东楼连接路",
+      "width": 78,
+      "points": [
+        {
+          "x": 3282,
+          "y": 942
+        },
+        {
+          "x": 3282,
+          "y": 2700
+        },
+        {
+          "x": 3678,
+          "y": 2700
+        }
+      ]
+    },
+    {
+      "name": "东侧楼群连接路",
+      "width": 108,
+      "points": [
+        {
+          "x": 2970,
+          "y": 4206
+        },
+        {
+          "x": 2970,
+          "y": 3660
+        }
+      ]
+    },
+    {
+      "name": "东校区南门入口路",
+      "width": 312,
+      "points": [
+        {
+          "x": 2100,
+          "y": 4086
+        },
+        {
+          "x": 2100,
+          "y": 4890
+        }
+      ]
+    },
+    {
+      "name": "南门外道路",
+      "width": 180,
+      "points": [
+        {
+          "x": 1560,
+          "y": 4890
+        },
+        {
+          "x": 2700,
+          "y": 4890
+        }
+      ]
+    }
+  ],
+  "paths": [
+    {
+      "name": "宿舍之间步道",
+      "width": 54,
+      "points": [
+        {
+          "x": 24,
+          "y": 1626
+        },
+        {
+          "x": 1044,
+          "y": 1626
+        }
+      ]
+    },
+    {
+      "name": "宿舍之间步道",
+      "width": 54,
+      "points": [
+        {
+          "x": 24,
+          "y": 1950
+        },
+        {
+          "x": 1044,
+          "y": 1950
+        }
+      ]
+    },
+    {
+      "name": "宿舍之间步道",
+      "width": 54,
+      "points": [
+        {
+          "x": 24,
+          "y": 2286
+        },
+        {
+          "x": 1044,
+          "y": 2286
+        }
+      ]
+    },
+    {
+      "name": "宿舍之间步道",
+      "width": 54,
+      "points": [
+        {
+          "x": 24,
+          "y": 2646
+        },
+        {
+          "x": 1044,
+          "y": 2646
+        }
+      ]
+    },
+    {
+      "name": "宿舍之间步道",
+      "width": 54,
+      "points": [
+        {
+          "x": 24,
+          "y": 3000
+        },
+        {
+          "x": 1044,
+          "y": 3000
+        }
+      ]
+    },
+    {
+      "name": "宿舍之间步道",
+      "width": 54,
+      "points": [
+        {
+          "x": 24,
+          "y": 3300
+        },
+        {
+          "x": 1044,
+          "y": 3300
+        }
+      ]
+    },
+    {
+      "name": "东楼组团步道",
+      "width": 60,
+      "points": [
+        {
+          "x": 2364,
+          "y": 1356
+        },
+        {
+          "x": 3678,
+          "y": 1356
+        }
+      ]
+    },
+    {
+      "name": "东楼组团步道",
+      "width": 60,
+      "points": [
+        {
+          "x": 2364,
+          "y": 1770
+        },
+        {
+          "x": 3678,
+          "y": 1770
+        }
+      ]
+    },
+    {
+      "name": "东楼组团步道",
+      "width": 60,
+      "points": [
+        {
+          "x": 2364,
+          "y": 2214
+        },
+        {
+          "x": 3678,
+          "y": 2214
+        }
+      ]
+    },
+    {
+      "name": "东楼组团步道",
+      "width": 60,
+      "points": [
+        {
+          "x": 2364,
+          "y": 2700
+        },
+        {
+          "x": 3678,
+          "y": 2700
+        }
+      ]
+    },
+    {
+      "name": "运动场南侧步道",
+      "width": 60,
+      "points": [
+        {
+          "x": 1044,
+          "y": 2580
+        },
+        {
+          "x": 2364,
+          "y": 2580
+        }
+      ]
+    }
+  ],
+  "track": {
+    "x": 1140,
+    "y": 654,
+    "width": 1128,
+    "height": 1860,
+    "radius": 540,
+    "lanes": 6,
+    "pitch": {
+      "x": 1320,
+      "y": 1080,
+      "width": 768,
+      "height": 1002
+    }
+  },
+  "courts": [
+    {
+      "x": 1170,
+      "y": 2688,
+      "width": 336,
+      "height": 144
+    },
+    {
+      "x": 1170,
+      "y": 2850,
+      "width": 336,
+      "height": 144
+    },
+    {
+      "x": 1542,
+      "y": 2688,
+      "width": 336,
+      "height": 144
+    },
+    {
+      "x": 1542,
+      "y": 2850,
+      "width": 336,
+      "height": 144
+    },
+    {
+      "x": 1914,
+      "y": 2688,
+      "width": 336,
+      "height": 144
+    },
+    {
+      "x": 1914,
+      "y": 2850,
+      "width": 336,
+      "height": 144
+    }
+  ],
+  "courtFence": {
+    "x": 1146,
+    "y": 2664,
+    "width": 1128,
+    "height": 354,
+    "elevation": 2.6,
+    "thickness": 4.800000000000001,
+    "entrance": {
+      "side": "west",
+      "x": 1146,
+      "y": 2853.0,
+      "width": 60,
+      "open": true
+    },
+    "segments": [
+      {
+        "a": {
+          "x": 1146,
+          "y": 2664
+        },
+        "b": {
+          "x": 2274,
+          "y": 2664
+        }
+      },
+      {
+        "a": {
+          "x": 2274,
+          "y": 2664
+        },
+        "b": {
+          "x": 2274,
+          "y": 3018
+        }
+      },
+      {
+        "a": {
+          "x": 2274,
+          "y": 3018
+        },
+        "b": {
+          "x": 1146,
+          "y": 3018
+        }
+      },
+      {
+        "a": {
+          "x": 1146,
+          "y": 2664
+        },
+        "b": {
+          "x": 1146,
+          "y": 2823.0
+        }
+      },
+      {
+        "a": {
+          "x": 1146,
+          "y": 2883.0
+        },
+        "b": {
+          "x": 1146,
+          "y": 3018
+        }
+      }
+    ],
+    "openLeaf": {
+      "a": {
+        "x": 1146,
+        "y": 2823.0
+      },
+      "b": {
+        "x": 1086,
+        "y": 2823.0
+      }
+    },
+    "collisionRects": [
+      {
+        "x": 1143.6,
+        "y": 2661.6,
+        "width": 1132.8,
+        "height": 4.800000000000001
+      },
+      {
+        "x": 2271.6,
+        "y": 2661.6,
+        "width": 4.800000000000001,
+        "height": 358.8
+      },
+      {
+        "x": 1143.6,
+        "y": 3015.6,
+        "width": 1132.8,
+        "height": 4.800000000000001
+      },
+      {
+        "x": 1143.6,
+        "y": 2661.6,
+        "width": 4.800000000000001,
+        "height": 163.8
+      },
+      {
+        "x": 1143.6,
+        "y": 2880.6,
+        "width": 4.800000000000001,
+        "height": 139.8
+      },
+      {
+        "x": 1083.6,
+        "y": 2820.6,
+        "width": 64.8,
+        "height": 4.800000000000001
+      }
+    ]
+  },
+  "gates": [
+    {
+      "name": "东校区南门",
+      "x": 2100,
+      "y": 4524
+    },
+    {
+      "name": "体育馆西侧入口",
+      "x": 24,
+      "y": 1530
+    }
+  ],
+  "southGate": {
+    "name": "东校区南门",
+    "x": 2100,
+    "y": 4524,
+    "driveway": {
+      "x": 1962,
+      "y": 4338,
+      "width": 312,
+      "height": 306
+    },
+    "leftWall": [
+      {
+        "x": 1620,
+        "y": 4578
+      },
+      {
+        "x": 1710,
+        "y": 4572
+      },
+      {
+        "x": 1812,
+        "y": 4554
+      },
+      {
+        "x": 1920,
+        "y": 4518
+      }
+    ],
+    "wallThickness": 24,
+    "wallHeight": 2.65,
+    "solids": [
+      {
+        "id": "TallPylon",
+        "x": 1920,
+        "y": 4458,
+        "width": 24,
+        "height": 90,
+        "elevation": 4.4
+      },
+      {
+        "id": "SmallPylon",
+        "x": 1944,
+        "y": 4500,
+        "width": 18,
+        "height": 48,
+        "elevation": 3.1
+      },
+      {
+        "id": "Guardhouse",
+        "x": 2292,
+        "y": 4440,
+        "width": 156,
+        "height": 90,
+        "elevation": 2.8
+      },
+      {
+        "id": "GuardWing",
+        "x": 2448,
+        "y": 4476,
+        "width": 186,
+        "height": 54,
+        "elevation": 2.8
+      },
+      {
+        "id": "NameWall",
+        "x": 2292,
+        "y": 4542,
+        "width": 366,
+        "height": 18,
+        "elevation": 2.65
+      }
+    ],
+    "offsetY": 360
+  },
+  "trees": [
+    {
+      "x": 1086,
+      "y": 738,
+      "variant": 0
+    },
+    {
+      "x": 1086,
+      "y": 954,
+      "variant": 1
+    },
+    {
+      "x": 1086,
+      "y": 1170,
+      "variant": 2
+    },
+    {
+      "x": 1086,
+      "y": 1386,
+      "variant": 0
+    },
+    {
+      "x": 1086,
+      "y": 1602,
+      "variant": 1
+    },
+    {
+      "x": 1086,
+      "y": 1818,
+      "variant": 2
+    },
+    {
+      "x": 1086,
+      "y": 2034,
+      "variant": 0
+    },
+    {
+      "x": 1086,
+      "y": 2250,
+      "variant": 1
+    },
+    {
+      "x": 1086,
+      "y": 2466,
+      "variant": 2
+    },
+    {
+      "x": 2316,
+      "y": 738,
+      "variant": 0
+    },
+    {
+      "x": 2316,
+      "y": 954,
+      "variant": 1
+    },
+    {
+      "x": 2316,
+      "y": 1170,
+      "variant": 2
+    },
+    {
+      "x": 2316,
+      "y": 1386,
+      "variant": 0
+    },
+    {
+      "x": 2316,
+      "y": 1602,
+      "variant": 1
+    },
+    {
+      "x": 2316,
+      "y": 1818,
+      "variant": 2
+    },
+    {
+      "x": 2316,
+      "y": 2034,
+      "variant": 0
+    },
+    {
+      "x": 2316,
+      "y": 2250,
+      "variant": 1
+    },
+    {
+      "x": 2316,
+      "y": 2466,
+      "variant": 2
+    },
+    {
+      "x": 1320,
+      "y": 3606,
+      "variant": 0
+    },
+    {
+      "x": 1530,
+      "y": 3606,
+      "variant": 1
+    },
+    {
+      "x": 1740,
+      "y": 3606,
+      "variant": 2
+    },
+    {
+      "x": 1950,
+      "y": 3606,
+      "variant": 0
+    },
+    {
+      "x": 2160,
+      "y": 3606,
+      "variant": 1
+    },
+    {
+      "x": 2370,
+      "y": 3606,
+      "variant": 2
+    },
+    {
+      "x": 2580,
+      "y": 3606,
+      "variant": 0
+    },
+    {
+      "x": 2790,
+      "y": 3606,
+      "variant": 1
+    },
+    {
+      "x": 3000,
+      "y": 3606,
+      "variant": 2
+    },
+    {
+      "x": 1560,
+      "y": 3738,
+      "variant": 0
+    },
+    {
+      "x": 1770,
+      "y": 3738,
+      "variant": 1
+    },
+    {
+      "x": 1980,
+      "y": 3738,
+      "variant": 2
+    },
+    {
+      "x": 2190,
+      "y": 3738,
+      "variant": 0
+    },
+    {
+      "x": 2400,
+      "y": 3738,
+      "variant": 1
+    },
+    {
+      "x": 2610,
+      "y": 3738,
+      "variant": 2
+    },
+    {
+      "x": 2676,
+      "y": 1692,
+      "variant": 0
+    },
+    {
+      "x": 2832,
+      "y": 1692,
+      "variant": 1
+    },
+    {
+      "x": 2988,
+      "y": 1692,
+      "variant": 2
+    },
+    {
+      "x": 3144,
+      "y": 1692,
+      "variant": 0
+    },
+    {
+      "x": 2676,
+      "y": 2142,
+      "variant": 1
+    },
+    {
+      "x": 2832,
+      "y": 2142,
+      "variant": 2
+    },
+    {
+      "x": 2988,
+      "y": 2142,
+      "variant": 0
+    },
+    {
+      "x": 3144,
+      "y": 2142,
+      "variant": 1
+    },
+    {
+      "x": 2676,
+      "y": 2610,
+      "variant": 2
+    },
+    {
+      "x": 2832,
+      "y": 2610,
+      "variant": 0
+    },
+    {
+      "x": 2988,
+      "y": 2610,
+      "variant": 1
+    },
+    {
+      "x": 3144,
+      "y": 2610,
+      "variant": 2
+    },
+    {
+      "x": 2520,
+      "y": 540,
+      "variant": 0
+    },
+    {
+      "x": 2700,
+      "y": 540,
+      "variant": 1
+    },
+    {
+      "x": 2940,
+      "y": 540,
+      "variant": 2
+    },
+    {
+      "x": 3180,
+      "y": 540,
+      "variant": 0
+    },
+    {
+      "x": 3420,
+      "y": 540,
+      "variant": 1
+    },
+    {
+      "x": 1260,
+      "y": 4170,
+      "variant": 2
+    },
+    {
+      "x": 1470,
+      "y": 4170,
+      "variant": 0
+    },
+    {
+      "x": 2730,
+      "y": 4170,
+      "variant": 1
+    }
+  ],
+  "obstacles": [
+    {
+      "x": 659.883,
+      "y": 684.166,
+      "width": 84.003,
+      "height": 6.0
+    },
+    {
+      "x": 624.062,
+      "y": 690.166,
+      "width": 125.824,
+      "height": 6.0
+    },
+    {
+      "x": 618.062,
+      "y": 696.166,
+      "width": 137.824,
+      "height": 6.0
+    },
+    {
+      "x": 612.062,
+      "y": 702.166,
+      "width": 149.824,
+      "height": 6.0
+    },
+    {
+      "x": 606.062,
+      "y": 708.166,
+      "width": 161.824,
+      "height": 6.0
+    },
+    {
+      "x": 600.062,
+      "y": 714.166,
+      "width": 173.824,
+      "height": 6.0
+    },
+    {
+      "x": 594.062,
+      "y": 720.166,
+      "width": 185.824,
+      "height": 6.0
+    },
+    {
+      "x": 588.062,
+      "y": 726.166,
+      "width": 197.824,
+      "height": 6.0
+    },
+    {
+      "x": 582.062,
+      "y": 732.166,
+      "width": 209.824,
+      "height": 6.0
+    },
+    {
+      "x": 576.062,
+      "y": 738.166,
+      "width": 221.824,
+      "height": 6.0
+    },
+    {
+      "x": 570.062,
+      "y": 744.166,
+      "width": 233.824,
+      "height": 6.0
+    },
+    {
+      "x": 564.062,
+      "y": 750.166,
+      "width": 245.824,
+      "height": 6.0
+    },
+    {
+      "x": 558.062,
+      "y": 756.166,
+      "width": 257.824,
+      "height": 6.0
+    },
+    {
+      "x": 552.062,
+      "y": 762.166,
+      "width": 269.824,
+      "height": 6.0
+    },
+    {
+      "x": 546.062,
+      "y": 768.166,
+      "width": 281.824,
+      "height": 6.0
+    },
+    {
+      "x": 540.062,
+      "y": 774.166,
+      "width": 293.824,
+      "height": 6.0
+    },
+    {
+      "x": 534.062,
+      "y": 780.166,
+      "width": 305.824,
+      "height": 6.0
+    },
+    {
+      "x": 528.062,
+      "y": 786.166,
+      "width": 317.824,
+      "height": 6.0
+    },
+    {
+      "x": 522.062,
+      "y": 792.166,
+      "width": 329.824,
+      "height": 6.0
+    },
+    {
+      "x": 516.062,
+      "y": 798.166,
+      "width": 336.375,
+      "height": 6.0
+    },
+    {
+      "x": 510.062,
+      "y": 804.166,
+      "width": 341.956,
+      "height": 6.0
+    },
+    {
+      "x": 504.062,
+      "y": 810.166,
+      "width": 347.494,
+      "height": 6.0
+    },
+    {
+      "x": 498.062,
+      "y": 816.166,
+      "width": 353.033,
+      "height": 6.0
+    },
+    {
+      "x": 492.062,
+      "y": 822.166,
+      "width": 358.571,
+      "height": 6.0
+    },
+    {
+      "x": 486.062,
+      "y": 828.166,
+      "width": 364.11,
+      "height": 6.0
+    },
+    {
+      "x": 867.9,
+      "y": 828.166,
+      "width": 3.016,
+      "height": 6.0
+    },
+    {
+      "x": 480.062,
+      "y": 834.166,
+      "width": 369.648,
+      "height": 6.0
+    },
+    {
+      "x": 861.9,
+      "y": 834.166,
+      "width": 15.016,
+      "height": 6.0
+    },
+    {
+      "x": 474.062,
+      "y": 840.166,
+      "width": 375.187,
+      "height": 6.0
+    },
+    {
+      "x": 855.9,
+      "y": 840.166,
+      "width": 27.016,
+      "height": 6.0
+    },
+    {
+      "x": 468.062,
+      "y": 846.166,
+      "width": 380.725,
+      "height": 6.0
+    },
+    {
+      "x": 849.9,
+      "y": 846.166,
+      "width": 39.016,
+      "height": 6.0
+    },
+    {
+      "x": 462.062,
+      "y": 852.166,
+      "width": 432.854,
+      "height": 6.0
+    },
+    {
+      "x": 456.062,
+      "y": 858.166,
+      "width": 444.854,
+      "height": 6.0
+    },
+    {
+      "x": 450.062,
+      "y": 864.166,
+      "width": 456.853,
+      "height": 6.0
+    },
+    {
+      "x": 444.062,
+      "y": 870.166,
+      "width": 468.853,
+      "height": 6.0
+    },
+    {
+      "x": 438.062,
+      "y": 876.166,
+      "width": 480.853,
+      "height": 6.0
+    },
+    {
+      "x": 432.062,
+      "y": 882.166,
+      "width": 492.853,
+      "height": 6.0
+    },
+    {
+      "x": 426.062,
+      "y": 888.166,
+      "width": 504.853,
+      "height": 6.0
+    },
+    {
+      "x": 420.062,
+      "y": 894.166,
+      "width": 516.853,
+      "height": 6.0
+    },
+    {
+      "x": 414.062,
+      "y": 900.166,
+      "width": 523.228,
+      "height": 6.0
+    },
+    {
+      "x": 408.062,
+      "y": 906.166,
+      "width": 523.603,
+      "height": 6.0
+    },
+    {
+      "x": 402.062,
+      "y": 912.166,
+      "width": 523.603,
+      "height": 6.0
+    },
+    {
+      "x": 396.062,
+      "y": 918.166,
+      "width": 523.603,
+      "height": 6.0
+    },
+    {
+      "x": 390.062,
+      "y": 924.166,
+      "width": 523.603,
+      "height": 6.0
+    },
+    {
+      "x": 384.062,
+      "y": 930.166,
+      "width": 523.603,
+      "height": 6.0
+    },
+    {
+      "x": 378.062,
+      "y": 936.166,
+      "width": 523.603,
+      "height": 6.0
+    },
+    {
+      "x": 372.062,
+      "y": 942.166,
+      "width": 523.603,
+      "height": 6.0
+    },
+    {
+      "x": 366.062,
+      "y": 948.166,
+      "width": 523.603,
+      "height": 6.0
+    },
+    {
+      "x": 364.189,
+      "y": 954.166,
+      "width": 519.476,
+      "height": 6.0
+    },
+    {
+      "x": 363.728,
+      "y": 960.166,
+      "width": 513.937,
+      "height": 6.0
+    },
+    {
+      "x": 363.266,
+      "y": 966.166,
+      "width": 508.399,
+      "height": 6.0
+    },
+    {
+      "x": 362.805,
+      "y": 972.166,
+      "width": 502.86,
+      "height": 6.0
+    },
+    {
+      "x": 362.343,
+      "y": 978.166,
+      "width": 497.322,
+      "height": 6.0
+    },
+    {
+      "x": 361.881,
+      "y": 984.166,
+      "width": 491.784,
+      "height": 6.0
+    },
+    {
+      "x": 361.42,
+      "y": 990.166,
+      "width": 486.245,
+      "height": 6.0
+    },
+    {
+      "x": 360.958,
+      "y": 996.166,
+      "width": 480.707,
+      "height": 6.0
+    },
+    {
+      "x": 360.497,
+      "y": 1002.166,
+      "width": 475.168,
+      "height": 6.0
+    },
+    {
+      "x": 360.035,
+      "y": 1008.166,
+      "width": 469.63,
+      "height": 6.0
+    },
+    {
+      "x": 359.574,
+      "y": 1014.166,
+      "width": 464.091,
+      "height": 6.0
+    },
+    {
+      "x": 359.112,
+      "y": 1020.166,
+      "width": 458.553,
+      "height": 6.0
+    },
+    {
+      "x": 358.651,
+      "y": 1026.166,
+      "width": 453.014,
+      "height": 6.0
+    },
+    {
+      "x": 316.003,
+      "y": 1032.166,
+      "width": 3.722,
+      "height": 6.0
+    },
+    {
+      "x": 358.189,
+      "y": 1032.166,
+      "width": 447.476,
+      "height": 6.0
+    },
+    {
+      "x": 310.003,
+      "y": 1038.166,
+      "width": 15.722,
+      "height": 6.0
+    },
+    {
+      "x": 357.728,
+      "y": 1038.166,
+      "width": 441.937,
+      "height": 6.0
+    },
+    {
+      "x": 304.003,
+      "y": 1044.166,
+      "width": 27.722,
+      "height": 6.0
+    },
+    {
+      "x": 357.266,
+      "y": 1044.166,
+      "width": 436.399,
+      "height": 6.0
+    },
+    {
+      "x": 298.003,
+      "y": 1050.166,
+      "width": 39.722,
+      "height": 6.0
+    },
+    {
+      "x": 356.805,
+      "y": 1050.166,
+      "width": 430.86,
+      "height": 6.0
+    },
+    {
+      "x": 292.003,
+      "y": 1056.166,
+      "width": 51.722,
+      "height": 6.0
+    },
+    {
+      "x": 356.343,
+      "y": 1056.166,
+      "width": 425.322,
+      "height": 6.0
+    },
+    {
+      "x": 286.003,
+      "y": 1062.166,
+      "width": 63.722,
+      "height": 6.0
+    },
+    {
+      "x": 356.048,
+      "y": 1062.166,
+      "width": 419.617,
+      "height": 6.0
+    },
+    {
+      "x": 280.003,
+      "y": 1068.166,
+      "width": 75.722,
+      "height": 6.0
+    },
+    {
+      "x": 358.21,
+      "y": 1068.166,
+      "width": 411.455,
+      "height": 6.0
+    },
+    {
+      "x": 274.003,
+      "y": 1074.166,
+      "width": 87.722,
+      "height": 6.0
+    },
+    {
+      "x": 364.21,
+      "y": 1074.166,
+      "width": 399.455,
+      "height": 6.0
+    },
+    {
+      "x": 268.003,
+      "y": 1080.166,
+      "width": 99.722,
+      "height": 6.0
+    },
+    {
+      "x": 370.21,
+      "y": 1080.166,
+      "width": 387.455,
+      "height": 6.0
+    },
+    {
+      "x": 262.003,
+      "y": 1086.166,
+      "width": 111.722,
+      "height": 6.0
+    },
+    {
+      "x": 376.21,
+      "y": 1086.166,
+      "width": 375.455,
+      "height": 6.0
+    },
+    {
+      "x": 258.467,
+      "y": 1092.166,
+      "width": 121.258,
+      "height": 6.0
+    },
+    {
+      "x": 382.21,
+      "y": 1092.166,
+      "width": 363.455,
+      "height": 6.0
+    },
+    {
+      "x": 260.931,
+      "y": 1098.166,
+      "width": 124.794,
+      "height": 6.0
+    },
+    {
+      "x": 388.21,
+      "y": 1098.166,
+      "width": 351.455,
+      "height": 6.0
+    },
+    {
+      "x": 266.931,
+      "y": 1104.166,
+      "width": 124.794,
+      "height": 6.0
+    },
+    {
+      "x": 394.21,
+      "y": 1104.166,
+      "width": 339.455,
+      "height": 6.0
+    },
+    {
+      "x": 272.931,
+      "y": 1110.166,
+      "width": 124.794,
+      "height": 6.0
+    },
+    {
+      "x": 400.21,
+      "y": 1110.166,
+      "width": 327.455,
+      "height": 6.0
+    },
+    {
+      "x": 278.931,
+      "y": 1116.166,
+      "width": 124.794,
+      "height": 6.0
+    },
+    {
+      "x": 406.21,
+      "y": 1116.166,
+      "width": 315.455,
+      "height": 6.0
+    },
+    {
+      "x": 284.931,
+      "y": 1122.166,
+      "width": 124.794,
+      "height": 6.0
+    },
+    {
+      "x": 412.21,
+      "y": 1122.166,
+      "width": 303.455,
+      "height": 6.0
+    },
+    {
+      "x": 290.931,
+      "y": 1128.166,
+      "width": 124.794,
+      "height": 6.0
+    },
+    {
+      "x": 418.21,
+      "y": 1128.166,
+      "width": 291.455,
+      "height": 6.0
+    },
+    {
+      "x": 296.931,
+      "y": 1134.166,
+      "width": 124.794,
+      "height": 6.0
+    },
+    {
+      "x": 424.21,
+      "y": 1134.166,
+      "width": 279.455,
+      "height": 6.0
+    },
+    {
+      "x": 302.931,
+      "y": 1140.166,
+      "width": 124.794,
+      "height": 6.0
+    },
+    {
+      "x": 430.21,
+      "y": 1140.166,
+      "width": 267.455,
+      "height": 6.0
+    },
+    {
+      "x": 308.931,
+      "y": 1146.166,
+      "width": 382.734,
+      "height": 6.0
+    },
+    {
+      "x": 314.931,
+      "y": 1152.166,
+      "width": 370.734,
+      "height": 6.0
+    },
+    {
+      "x": 320.931,
+      "y": 1158.166,
+      "width": 358.734,
+      "height": 6.0
+    },
+    {
+      "x": 326.931,
+      "y": 1164.166,
+      "width": 346.734,
+      "height": 6.0
+    },
+    {
+      "x": 332.931,
+      "y": 1170.166,
+      "width": 334.734,
+      "height": 6.0
+    },
+    {
+      "x": 338.931,
+      "y": 1176.166,
+      "width": 322.734,
+      "height": 6.0
+    },
+    {
+      "x": 344.931,
+      "y": 1182.166,
+      "width": 167.221,
+      "height": 6.0
+    },
+    {
+      "x": 513.9,
+      "y": 1182.166,
+      "width": 141.765,
+      "height": 6.0
+    },
+    {
+      "x": 350.931,
+      "y": 1188.166,
+      "width": 298.734,
+      "height": 6.0
+    },
+    {
+      "x": 356.931,
+      "y": 1194.166,
+      "width": 286.734,
+      "height": 6.0
+    },
+    {
+      "x": 362.931,
+      "y": 1200.166,
+      "width": 274.734,
+      "height": 6.0
+    },
+    {
+      "x": 368.931,
+      "y": 1206.166,
+      "width": 262.734,
+      "height": 6.0
+    },
+    {
+      "x": 374.931,
+      "y": 1212.166,
+      "width": 250.734,
+      "height": 6.0
+    },
+    {
+      "x": 376.077,
+      "y": 1218.166,
+      "width": 243.588,
+      "height": 6.0
+    },
+    {
+      "x": 370.077,
+      "y": 1224.166,
+      "width": 243.588,
+      "height": 6.0
+    },
+    {
+      "x": 368.776,
+      "y": 1230.166,
+      "width": 238.889,
+      "height": 6.0
+    },
+    {
+      "x": 373.475,
+      "y": 1236.166,
+      "width": 228.19,
+      "height": 6.0
+    },
+    {
+      "x": 379.475,
+      "y": 1242.166,
+      "width": 216.19,
+      "height": 6.0
+    },
+    {
+      "x": 385.475,
+      "y": 1248.166,
+      "width": 204.19,
+      "height": 6.0
+    },
+    {
+      "x": 391.475,
+      "y": 1254.166,
+      "width": 192.19,
+      "height": 6.0
+    },
+    {
+      "x": 397.475,
+      "y": 1260.166,
+      "width": 180.19,
+      "height": 6.0
+    },
+    {
+      "x": 403.475,
+      "y": 1266.166,
+      "width": 168.19,
+      "height": 6.0
+    },
+    {
+      "x": 409.475,
+      "y": 1272.166,
+      "width": 139.219,
+      "height": 6.0
+    },
+    {
+      "x": 553.725,
+      "y": 1272.166,
+      "width": 11.94,
+      "height": 6.0
+    },
+    {
+      "x": 415.475,
+      "y": 1278.166,
+      "width": 127.219,
+      "height": 6.0
+    },
+    {
+      "x": 421.475,
+      "y": 1284.166,
+      "width": 115.219,
+      "height": 6.0
+    },
+    {
+      "x": 427.475,
+      "y": 1290.166,
+      "width": 103.219,
+      "height": 6.0
+    },
+    {
+      "x": 433.476,
+      "y": 1296.166,
+      "width": 91.218,
+      "height": 6.0
+    },
+    {
+      "x": 439.476,
+      "y": 1302.166,
+      "width": 82.367,
+      "height": 6.0
+    },
+    {
+      "x": 445.476,
+      "y": 1308.166,
+      "width": 82.367,
+      "height": 6.0
+    },
+    {
+      "x": 451.476,
+      "y": 1314.166,
+      "width": 78.52,
+      "height": 6.0
+    },
+    {
+      "x": 457.476,
+      "y": 1320.166,
+      "width": 68.673,
+      "height": 6.0
+    },
+    {
+      "x": 463.476,
+      "y": 1326.166,
+      "width": 56.673,
+      "height": 6.0
+    },
+    {
+      "x": 469.476,
+      "y": 1332.166,
+      "width": 44.674,
+      "height": 6.0
+    },
+    {
+      "x": 475.476,
+      "y": 1338.166,
+      "width": 32.674,
+      "height": 6.0
+    },
+    {
+      "x": 481.476,
+      "y": 1344.166,
+      "width": 20.674,
+      "height": 6.0
+    },
+    {
+      "x": 487.476,
+      "y": 1350.166,
+      "width": 8.674,
+      "height": 4.337
+    },
+    {
+      "x": 384,
+      "y": 1428,
+      "width": 492,
+      "height": 150
+    },
+    {
+      "x": 120,
+      "y": 720,
+      "width": 324,
+      "height": 102
+    },
+    {
+      "x": 120,
+      "y": 822,
+      "width": 96,
+      "height": 120
+    },
+    {
+      "x": 120,
+      "y": 942,
+      "width": 78,
+      "height": 618
+    },
+    {
+      "x": 1104,
+      "y": 432,
+      "width": 1212,
+      "height": 102
+    },
+    {
+      "x": 2340,
+      "y": 396,
+      "width": 456,
+      "height": 120
+    },
+    {
+      "x": 2418,
+      "y": 576,
+      "width": 1110,
+      "height": 288
+    },
+    {
+      "x": 2556,
+      "y": 60,
+      "width": 288,
+      "height": 270
+    },
+    {
+      "x": 3084,
+      "y": 60,
+      "width": 288,
+      "height": 270
+    },
+    {
+      "x": 210,
+      "y": 1704,
+      "width": 756,
+      "height": 168
+    },
+    {
+      "x": 282,
+      "y": 2004,
+      "width": 684,
+      "height": 174
+    },
+    {
+      "x": 120,
+      "y": 1980,
+      "width": 102,
+      "height": 564
+    },
+    {
+      "x": 84,
+      "y": 2052,
+      "width": 36,
+      "height": 162
+    },
+    {
+      "x": 84,
+      "y": 2310,
+      "width": 36,
+      "height": 162
+    },
+    {
+      "x": 306,
+      "y": 2382,
+      "width": 666,
+      "height": 174
+    },
+    {
+      "x": 306,
+      "y": 2736,
+      "width": 666,
+      "height": 174
+    },
+    {
+      "x": 306,
+      "y": 3090,
+      "width": 666,
+      "height": 174
+    },
+    {
+      "x": 84,
+      "y": 2712,
+      "width": 162,
+      "height": 540
+    },
+    {
+      "x": 156,
+      "y": 3444,
+      "width": 660,
+      "height": 162
+    },
+    {
+      "x": 180,
+      "y": 3762,
+      "width": 630,
+      "height": 300
+    },
+    {
+      "x": 960,
+      "y": 3762,
+      "width": 90,
+      "height": 60
+    },
+    {
+      "x": 960,
+      "y": 3990,
+      "width": 90,
+      "height": 72
+    },
+    {
+      "x": 810,
+      "y": 3828,
+      "width": 48,
+      "height": 96
+    },
+    {
+      "x": 84,
+      "y": 3924,
+      "width": 72,
+      "height": 132
+    },
+    {
+      "x": 1140,
+      "y": 3078,
+      "width": 138,
+      "height": 150
+    },
+    {
+      "x": 1278,
+      "y": 3096,
+      "width": 960,
+      "height": 114
+    },
+    {
+      "x": 2238,
+      "y": 3078,
+      "width": 138,
+      "height": 150
+    },
+    {
+      "x": 1140,
+      "y": 3348,
+      "width": 1938,
+      "height": 192
+    },
+    {
+      "x": 1536,
+      "y": 3780,
+      "width": 1212,
+      "height": 162
+    },
+    {
+      "x": 2058,
+      "y": 3942,
+      "width": 168,
+      "height": 30
+    },
+    {
+      "x": 3312,
+      "y": 3390,
+      "width": 174,
+      "height": 468
+    },
+    {
+      "x": 3108,
+      "y": 3996,
+      "width": 450,
+      "height": 132
+    },
+    {
+      "x": 2490,
+      "y": 1032,
+      "width": 390,
+      "height": 222
+    },
+    {
+      "x": 2946,
+      "y": 1032,
+      "width": 294,
+      "height": 234
+    },
+    {
+      "x": 2400,
+      "y": 1416,
+      "width": 156,
+      "height": 198
+    },
+    {
+      "x": 2628,
+      "y": 1452,
+      "width": 612,
+      "height": 180
+    },
+    {
+      "x": 2628,
+      "y": 1896,
+      "width": 612,
+      "height": 180
+    },
+    {
+      "x": 2628,
+      "y": 2340,
+      "width": 612,
+      "height": 180
+    },
+    {
+      "x": 3330,
+      "y": 1032,
+      "width": 180,
+      "height": 186
+    },
+    {
+      "x": 3330,
+      "y": 1452,
+      "width": 180,
+      "height": 186
+    },
+    {
+      "x": 3330,
+      "y": 1896,
+      "width": 180,
+      "height": 186
+    },
+    {
+      "x": 3384,
+      "y": 2358,
+      "width": 216,
+      "height": 252
+    },
+    {
+      "x": 3300,
+      "y": 2844,
+      "width": 312,
+      "height": 150
+    },
+    {
+      "x": 1143.6,
+      "y": 2661.6,
+      "width": 1132.8,
+      "height": 4.800000000000001
+    },
+    {
+      "x": 2271.6,
+      "y": 2661.6,
+      "width": 4.800000000000001,
+      "height": 358.8
+    },
+    {
+      "x": 1143.6,
+      "y": 3015.6,
+      "width": 1132.8,
+      "height": 4.800000000000001
+    },
+    {
+      "x": 1143.6,
+      "y": 2661.6,
+      "width": 4.800000000000001,
+      "height": 163.8
+    },
+    {
+      "x": 1143.6,
+      "y": 2880.6,
+      "width": 4.800000000000001,
+      "height": 139.8
+    },
+    {
+      "x": 1083.6,
+      "y": 2820.6,
+      "width": 64.8,
+      "height": 4.800000000000001
+    },
+    {
+      "x": -18,
+      "y": 0,
+      "width": 24,
+      "height": 5184
+    },
+    {
+      "x": 0,
+      "y": -18,
+      "width": 3720,
+      "height": 24
+    },
+    {
+      "x": 3702,
+      "y": 0,
+      "width": 24,
+      "height": 5184
+    },
+    {
+      "x": 0,
+      "y": 5166,
+      "width": 3720,
+      "height": 24
+    },
+    {
+      "x": 1920,
+      "y": 4458,
+      "width": 24,
+      "height": 90
+    },
+    {
+      "x": 1944,
+      "y": 4500,
+      "width": 18,
+      "height": 48
+    },
+    {
+      "x": 2292,
+      "y": 4440,
+      "width": 156,
+      "height": 90
+    },
+    {
+      "x": 2448,
+      "y": 4476,
+      "width": 186,
+      "height": 54
+    },
+    {
+      "x": 2292,
+      "y": 4542,
+      "width": 366,
+      "height": 18
+    },
+    {
+      "x": 1608.0,
+      "y": 4560.0,
+      "width": 114.0,
+      "height": 30.0
+    },
+    {
+      "x": 1698.0,
+      "y": 4542.0,
+      "width": 126.0,
+      "height": 42.0
+    },
+    {
+      "x": 1800.0,
+      "y": 4506.0,
+      "width": 132.0,
+      "height": 60.0
+    },
+    {
+      "x": 1080,
+      "y": 732,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 1080,
+      "y": 948,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 1080,
+      "y": 1164,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 1080,
+      "y": 1380,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 1080,
+      "y": 1596,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 1080,
+      "y": 1812,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 1080,
+      "y": 2028,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 1080,
+      "y": 2244,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 1080,
+      "y": 2460,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 2310,
+      "y": 732,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 2310,
+      "y": 948,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 2310,
+      "y": 1164,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 2310,
+      "y": 1380,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 2310,
+      "y": 1596,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 2310,
+      "y": 1812,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 2310,
+      "y": 2028,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 2310,
+      "y": 2244,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 2310,
+      "y": 2460,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 1314,
+      "y": 3600,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 1524,
+      "y": 3600,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 1734,
+      "y": 3600,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 1944,
+      "y": 3600,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 2154,
+      "y": 3600,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 2364,
+      "y": 3600,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 2574,
+      "y": 3600,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 2784,
+      "y": 3600,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 2994,
+      "y": 3600,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 1554,
+      "y": 3732,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 1764,
+      "y": 3732,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 1974,
+      "y": 3732,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 2184,
+      "y": 3732,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 2394,
+      "y": 3732,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 2604,
+      "y": 3732,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 2670,
+      "y": 1686,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 2826,
+      "y": 1686,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 2982,
+      "y": 1686,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 3138,
+      "y": 1686,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 2670,
+      "y": 2136,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 2826,
+      "y": 2136,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 2982,
+      "y": 2136,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 3138,
+      "y": 2136,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 2670,
+      "y": 2604,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 2826,
+      "y": 2604,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 2982,
+      "y": 2604,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 3138,
+      "y": 2604,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 2514,
+      "y": 534,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 2694,
+      "y": 534,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 2934,
+      "y": 534,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 3174,
+      "y": 534,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 3414,
+      "y": 534,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 1254,
+      "y": 4164,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 1464,
+      "y": 4164,
+      "width": 12,
+      "height": 12
+    },
+    {
+      "x": 2724,
+      "y": 4164,
+      "width": 12,
+      "height": 12
+    }
+  ],
+  "chests": [
+    {
+      "x": 2844,
+      "y": 4050
+    },
+    {
+      "x": 1362,
+      "y": 3648
+    },
+    {
+      "x": 1050,
+      "y": 2910
+    },
+    {
+      "x": 1044,
+      "y": 1530
+    },
+    {
+      "x": 1710,
+      "y": 2550
+    },
+    {
+      "x": 2364,
+      "y": 1746
+    },
+    {
+      "x": 3282,
+      "y": 2214
+    },
+    {
+      "x": 2958,
+      "y": 522
+    }
+  ],
+  "landmarks": [
+    {
+      "id": "Dining",
+      "title": "东区学生餐厅",
+      "x": 597.879,
+      "y": 1396.503
+    },
+    {
+      "id": "Gym",
+      "title": "东区体育馆",
+      "x": 630.0,
+      "y": 1620.0
+    },
+    {
+      "id": "GymService",
+      "title": "东区体育馆配套用房",
+      "x": 282.0,
+      "y": 1602.0
+    },
+    {
+      "id": "Stand",
+      "title": "运动场看台",
+      "x": 1710.0,
+      "y": 576.0
+    },
+    {
+      "id": "Medical",
+      "title": "医务室、后勤服务",
+      "x": 2568.0,
+      "y": 558.0
+    },
+    {
+      "id": "NorthHall",
+      "title": "北侧蓝顶场馆（名称待核）",
+      "x": 2973.0,
+      "y": 906.0
+    },
+    {
+      "id": "Tower9",
+      "title": "东校区9号塔楼",
+      "x": 2700.0,
+      "y": 372.0
+    },
+    {
+      "id": "Tower5",
+      "title": "东校区5号塔楼",
+      "x": 3228.0,
+      "y": 372.0
+    },
+    {
+      "id": "Dorm5",
+      "title": "5号宿舍楼",
+      "x": 588.0,
+      "y": 1914.0
+    },
+    {
+      "id": "Dorm4",
+      "title": "4号宿舍楼",
+      "x": 624.0,
+      "y": 2220.0
+    },
+    {
+      "id": "Youth",
+      "title": "东校区青年楼",
+      "x": 153.0,
+      "y": 2586.0
+    },
+    {
+      "id": "Dorm3",
+      "title": "3号宿舍楼",
+      "x": 639.0,
+      "y": 2598.0
+    },
+    {
+      "id": "Dorm2",
+      "title": "2号宿舍楼",
+      "x": 639.0,
+      "y": 2952.0
+    },
+    {
+      "id": "Dorm1",
+      "title": "1号宿舍楼",
+      "x": 639.0,
+      "y": 3306.0
+    },
+    {
+      "id": "Boiler",
+      "title": "锅炉房、学生浴室",
+      "x": 165.0,
+      "y": 3294.0
+    },
+    {
+      "id": "Xueyuan7",
+      "title": "学苑公寓7号楼",
+      "x": 486.0,
+      "y": 3648.0
+    },
+    {
+      "id": "Science",
+      "title": "科教大厦",
+      "x": 615.0,
+      "y": 4104.0
+    },
+    {
+      "id": "Semisolid",
+      "title": "半固态成形实验室",
+      "x": 120.0,
+      "y": 4098.0
+    },
+    {
+      "id": "Teaching2",
+      "title": "东校区第二教学楼",
+      "x": 1758.0,
+      "y": 3270.0
+    },
+    {
+      "id": "Teaching1",
+      "title": "东校区第一教学楼",
+      "x": 2109.0,
+      "y": 3582.0
+    },
+    {
+      "id": "Continuing",
+      "title": "远程与继续教育学院",
+      "x": 2142.0,
+      "y": 4032.0
+    },
+    {
+      "id": "Dorm6",
+      "title": "6号宿舍楼",
+      "x": 3399.0,
+      "y": 3900.0
+    },
+    {
+      "id": "International",
+      "title": "留学教育中心",
+      "x": 3333.0,
+      "y": 4170.0
+    },
+    {
+      "id": "Library",
+      "title": "东校区图书馆",
+      "x": 2685.0,
+      "y": 1296.0
+    },
+    {
+      "id": "Computing",
+      "title": "计算机实验教学示范中心",
+      "x": 3093.0,
+      "y": 1308.0
+    },
+    {
+      "id": "Training",
+      "title": "培训公寓",
+      "x": 2478.0,
+      "y": 1656.0
+    },
+    {
+      "id": "North",
+      "title": "东校区北楼",
+      "x": 2934.0,
+      "y": 1674.0
+    },
+    {
+      "id": "Middle",
+      "title": "东校区中楼",
+      "x": 2934.0,
+      "y": 2118.0
+    },
+    {
+      "id": "South",
+      "title": "东校区南楼",
+      "x": 2934.0,
+      "y": 2562.0
+    },
+    {
+      "id": "Tower1",
+      "title": "东校区1号塔楼",
+      "x": 3420.0,
+      "y": 1260.0
+    },
+    {
+      "id": "Tower2",
+      "title": "东校区2号塔楼",
+      "x": 3420.0,
+      "y": 1680.0
+    },
+    {
+      "id": "Tower3",
+      "title": "东校区3号塔楼",
+      "x": 3420.0,
+      "y": 2124.0
+    },
+    {
+      "id": "Tower4",
+      "title": "东校区4号塔楼",
+      "x": 3492.0,
+      "y": 2652.0
+    },
+    {
+      "id": "EastAnnex",
+      "title": "东侧附属楼（名称待核）",
+      "x": 3456.0,
+      "y": 3036.0
+    }
+  ],
+  "spawn": {
+    "x": 2100,
+    "y": 4446
+  },
+  "extraction": {
+    "x": 1944,
+    "y": 4800,
+    "width": 312,
+    "height": 180
+  }
+}

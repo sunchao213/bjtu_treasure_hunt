@@ -172,7 +172,7 @@ IResult WithSocial(HttpContext context, Func<LoginSession, IResult> action)
 
 var rooms = new RoomDirectory();
 var json = new JsonSerializerOptions(JsonSerializerDefaults.Web);
-const int protocolVersion = 2;
+const int protocolVersion = 3;
 const int maxMessageBytes = 4096;
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok", protocol = protocolVersion }));
@@ -217,7 +217,7 @@ app.Map("/ws", async context =>
                 case "hello":
                     if (!root.TryGetProperty("protocol", out var protocol) || protocol.GetInt32() != protocolVersion)
                     {
-                        await SendError(client, "PROTOCOL_MISMATCH", "Unsupported protocol version.", json);
+                        await SendError(client, "PROTOCOL_MISMATCH", "客户端与服务端版本不一致，请刷新页面；若仍失败，请同步更新服务端。", json);
                         return;
                     }
                     await Send(client, new { type = "welcome", protocol = protocolVersion, playerId = client.Id, serverTime = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() }, json);
@@ -229,8 +229,10 @@ app.Map("/ws", async context =>
                 case "finish-game":
                 case "player-death":
                 case "room-settings":
+                case "select-map":
+                case "map-loaded":
                 case "transfer-host":
-                    // 章节完成度暂不作为联机入口门槛，保留存档校验供后续重新启用。
+                    // 南部校园保持开放；东校区由房间操作读取云存档校验全员通关资格。
                     RoomAction action;
                     if (type == "set-ready" && (!root.TryGetProperty("ready", out var readyValue)
                         || readyValue.ValueKind is not (JsonValueKind.True or JsonValueKind.False)))
@@ -251,11 +253,16 @@ app.Map("/ws", async context =>
                             client.SkinId = database.GetEquippedSkinId(session.User.Id);
                         action = type switch
                         {
-                            "create-room" => rooms.Create(client),
-                            "join-room" => rooms.Join(client, ReadString(root, "roomId", "")),
-                            "set-ready" => rooms.Ready(client, root.GetProperty("ready").GetBoolean()),
-                            "start-game" => rooms.Start(client, database.GetEquippedSkinId),
+                            "create-room" => rooms.Create(client, ReadString(root, "mapId", "campus"), database.CanPlayOnline),
+                            "join-room" => rooms.Join(client, ReadString(root, "roomId", ""), database.CanPlayOnline),
+                            "set-ready" => rooms.Ready(client, root.GetProperty("ready").GetBoolean(), database.CanPlayOnline),
+                            "start-game" => rooms.Start(client, database.GetEquippedSkinId, database.CanPlayOnline),
                             "room-settings" => rooms.Settings(client, root.GetProperty("maxPlayers").GetInt32(), root.GetProperty("admissionOpen").GetBoolean()),
+                            "select-map" => rooms.SelectMap(client, ReadString(root, "mapId", ""), database.CanPlayOnline),
+                            "map-loaded" => root.TryGetProperty("mapRevision", out var revisionValue)
+                                && revisionValue.ValueKind == JsonValueKind.Number && revisionValue.TryGetInt32(out var mapRevision)
+                                    ? rooms.MapLoaded(client, ReadString(root, "mapId", ""), mapRevision)
+                                    : new RoomAction("INVALID_MESSAGE", "地图版本无效。"),
                             "transfer-host" => rooms.TransferHost(client, ReadString(root, "playerId", "")),
                             "player-death" => ReadRelics(root) is { } relics
                                 ? rooms.Die(client, ReadString(root, "roundId", ""), relics)
@@ -498,9 +505,11 @@ static async Task BroadcastRoom(string roomId, Room room, RoomDirectory rooms, J
             hostId = room.HostId,
             maxPlayers = room.MaxPlayers,
             admissionOpen = room.AdmissionOpen,
+            mapId = room.MapId,
+            mapRevision = room.MapRevision,
             started = room.Started,
             roundId = room.RoundId,
-            chests = room.Loot?.Chests.Select(chest => new { chest.Id, chest.X, chest.Y, chest.ZoneId, chest.ItemId, chest.ClaimedBy }).ToArray() ?? [],
+            chests = room.Loot?.Chests.Select(chest => new { chest.Id, chest.X, chest.Y, chest.ZoneId, chest.ItemId, chest.ClaimedBy, Tier = chest.Tier ?? "normal" }).ToArray() ?? [],
             relics = room.Loot?.Relics.Select(relic => new
             {
                 relic.OwnerId, relic.X, relic.Y,
@@ -510,13 +519,14 @@ static async Task BroadcastRoom(string roomId, Room room, RoomDirectory rooms, J
             {
                 playerId = client.Id,
                 displayName = client.DisplayName,
-                position = client.Position ?? CampusWorld.Spawn(0),
+                position = client.Position ?? room.World.Spawn(0),
                 aim = client.Aim,
                 camera = client.Camera,
                 health = client.Dead ? 0 : 100,
                 skinId = client.SkinId,
                 connected = client.Socket.State == WebSocketState.Open,
                 ready = client.Ready,
+                mapLoaded = client.LoadedMapRevision == room.MapRevision,
                 finished = client.Finished,
                 dead = client.Dead,
             }).ToArray(),
@@ -582,6 +592,7 @@ sealed class Client(WebSocket socket, string id)
     public long LastInputAt { get; set; }
     public string? RoomId { get; set; }
     public bool Ready { get; set; }
+    public int LoadedMapRevision { get; set; }
     public bool Finished { get; set; }
     public bool Dead { get; set; }
     public string SkinId { get; set; } = "school-uniform";
@@ -594,6 +605,9 @@ sealed class Room(object gate)
     public Dictionary<string, Client> Clients { get; } = new(StringComparer.Ordinal);
     public long Tick { get; set; }
     public string HostId { get; set; } = "";
+    public string MapId { get; set; } = "campus";
+    public int MapRevision { get; set; } = 1;
+    public CampusWorld World => CampusWorld.For(MapId);
     public int MaxPlayers { get; set; } = RoomDirectory.Capacity;
     public bool AdmissionOpen { get; set; } = true;
     public bool Started { get; set; }

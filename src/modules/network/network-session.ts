@@ -1,3 +1,4 @@
+import type { PlayMapId } from '../../config/map-access';
 import {
   decodeServerMessage,
   encodeClientMessage,
@@ -215,11 +216,19 @@ export class NetworkSession {
     return true;
   }
 
-  createRoom(): boolean {
-    if (this.inRoom || this.membershipPending || !this.send({ type: 'create-room' })) return false;
+  createRoom(mapId: PlayMapId = 'campus'): boolean {
+    if (this.inRoom || this.membershipPending || !this.send({ type: 'create-room', mapId }))
+      return false;
     this.membershipPending = true;
     this.lastRoomTick = -1;
     return true;
+  }
+
+  selectMap(mapId: PlayMapId): boolean {
+    return this.inRoom && this.send({ type: 'select-map', mapId });
+  }
+  mapLoaded(mapId: PlayMapId, mapRevision: number): boolean {
+    return this.inRoom && this.send({ type: 'map-loaded', mapId, mapRevision });
   }
 
   setReady(ready: boolean): boolean {

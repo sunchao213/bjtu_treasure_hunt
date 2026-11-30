@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  bindMobileLayout,
   fitMobileStage,
   isTouchDevice,
   isPortraitTouch,
@@ -8,7 +9,38 @@ import {
   mobileLayoutStyleValue,
 } from '../../src/modules/ui/mobile-layout';
 
+afterEach(() => vi.unstubAllGlobals());
 describe('mobile landscape coordinates', () => {
+  it('writes a dimensionless CSS scale so the real mobile artboard fits its viewport', () => {
+    const styles = new Map<string, string>();
+    const events = { addEventListener: vi.fn(), removeEventListener: vi.fn() };
+    const root = {
+      dataset: {},
+      style: { setProperty: (name: string, value: string) => styles.set(name, value) },
+    };
+    vi.stubGlobal('document', { documentElement: root, ...events });
+    vi.stubGlobal('window', {
+      ...events,
+      visualViewport: { width: 844, height: 390, offsetLeft: 0, offsetTop: 0, ...events },
+    });
+    vi.stubGlobal('screen', { orientation: events });
+    vi.stubGlobal('navigator', {
+      userAgent: 'Android Mobile',
+      platform: 'Linux armv8l',
+      maxTouchPoints: 1,
+    });
+    vi.stubGlobal('matchMedia', () => ({ matches: true, ...events }));
+    vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '0' }));
+    const app = { dataset: {} } as HTMLElement;
+    const dispose = bindMobileLayout(app, vi.fn());
+    expect(root.dataset).toMatchObject({ touch: 'true' });
+    expect(styles.get('--mobile-scale')).toBe(String(390 / 720));
+    expect(styles.get('--game-width')).toBe('1280px');
+    const scale = Number(styles.get('--mobile-scale'));
+    expect(1280 * scale + parseFloat(styles.get('--view-x')!)).toBeLessThanOrEqual(844);
+    expect(720 * scale + parseFloat(styles.get('--view-y')!)).toBeLessThanOrEqual(390);
+    dispose();
+  });
   it('detects touch hardware and mobile WebViews with fine or missing pointer data', () => {
     expect(isTouchDevice(true, 0, 'Mozilla/5.0 (iPhone) AppleWebKit', 'iPhone')).toBe(true);
     expect(isTouchDevice(false, 0, 'Mozilla/5.0 (iPad) AppleWebKit', 'iPad')).toBe(true);

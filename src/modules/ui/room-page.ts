@@ -31,7 +31,7 @@ export function roomPageMarkup(): string {
         <div class="room-summary"><div><p class="rules-eyebrow">房间号 · 分享给同伴</p><h2 id="room-state-title" class="room-code"></h2></div><div class="room-summary-actions"><span id="room-count" class="build-label">0 / 10 人</span><button id="network-copy" class="rules-button">复制房间号</button><button id="network-leave" class="rules-button">退出房间</button></div></div>
         <div class="room-lobby-layout">
           <section class="side-card" aria-label="房间成员"><div class="section-kicker">集合成员 <span id="room-readiness">等待准备</span></div><ul id="network-players" class="room-players"></ul>
-            <fieldset id="room-settings" class="room-settings"><legend>房间规则</legend>
+            <fieldset id="room-settings" class="room-settings"><legend>房间规则</legend><p id="network-map-name" class="muted">南部校园</p><button id="room-map-select" type="button" class="rules-button">选择地图</button>
               <label for="network-capacity">人数上限<select id="network-capacity">${Array.from({ length: 9 }, (_, i) => `<option value="${i + 2}">${i + 2} 人</option>`).join('')}</select></label>
               <label for="network-admission">加入权限<select id="network-admission"><option value="open">凭房间号加入</option><option value="closed">关闭加入</option></select></label>
               <p id="room-settings-hint" class="muted">仅房主可修改；规则变更后，队友需要重新准备。</p>

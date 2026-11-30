@@ -12,6 +12,7 @@ import {
 import { activeMap } from '../config/play-map';
 import formal from '../config/formal-campus.json';
 import district from '../../assets-source/campus-3d/district/layout.json';
+import east from '../../assets-source/campus-3d/east-campus/layout.json';
 import '../formal-world.css';
 
 interface SceneServices extends FormalWorldServices {
@@ -44,20 +45,36 @@ export class FormalWorldScene extends FormalWorld {
       const map = activeMap();
       this.view = new CampusView(parent, true, {
         ...DISTRICT_SCENE,
+        area: map.id === 'east-campus' ? 'east' : 'district',
+        name: map.title,
+        modelUrl:
+          map.id === 'east-campus'
+            ? 'assets/models/bjtu-east-campus/east-campus.glb'
+            : DISTRICT_SCENE.modelUrl,
+        trees: map.id === 'east-campus' ? east.trees : district.trees,
+        roads: map.id === 'east-campus' ? [...east.roads, ...east.paths] : DISTRICT_SCENE.roads,
         map: {
           ...DISTRICT_SCENE.map,
+          id: map.id,
+          width: map.width,
+          height: map.height,
+          playerRadius: map.playerRadius,
+          playerSpeed: map.playerSpeed,
+          bounds: { x: 30, y: 35, width: map.width - 60, height: map.height - 70 },
           chests: [],
           spawn: map.spawn,
           extraction: map.extraction,
           obstacles: map.obstacles,
         },
         lamps: map.lamps,
-        markers: [
-          { ...formal.stone, kind: 'stele' },
-          { ...formal.chapterTwoPoints.campusMap, kind: 'board' },
-          { ...formal.chapterTwoPoints.siyuanKey, kind: 'door' },
-          { ...formal.chapterThreePoints.record, kind: 'record' },
-        ],
+        markers: map.hasStory
+          ? [
+              { ...formal.stone, kind: 'stele' },
+              { ...formal.chapterTwoPoints.campusMap, kind: 'board' },
+              { ...formal.chapterTwoPoints.siyuanKey, kind: 'door' },
+              { ...formal.chapterThreePoints.record, kind: 'record' },
+            ]
+          : [],
       });
       await this.view.init();
       if (this.disposed) return;
@@ -190,16 +207,18 @@ export class FormalWorldScene extends FormalWorld {
   }
   private makeOverview(): HTMLCanvasElement {
     const image = document.createElement('canvas');
-    image.width = 816;
-    image.height = 832;
+    const map = activeMap();
+    const layout = map.id === 'east-campus' ? east : district;
+    image.width = Math.ceil(map.width / 4);
+    image.height = Math.ceil(map.height / 4);
     const ctx = image.getContext('2d')!;
     ctx.scale(0.25, 0.25);
     ctx.fillStyle = '#29462e';
-    ctx.fillRect(0, 0, formal.width, formal.height);
+    ctx.fillRect(0, 0, map.width, map.height);
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
-    for (const road of [...district.roads, ...district.paths]) {
-      ctx.strokeStyle = road.kind === 'road' ? '#4a5669' : '#867c66';
+    for (const road of [...layout.roads, ...layout.paths]) {
+      ctx.strokeStyle = road.width >= 90 ? '#4a5669' : '#867c66';
       ctx.lineWidth = road.width;
       ctx.beginPath();
       road.points.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
@@ -207,12 +226,47 @@ export class FormalWorldScene extends FormalWorld {
     }
     ctx.fillStyle = '#1b4051';
     ctx.beginPath();
-    district.lake.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+    (map.id === 'campus' ? district.lake : []).forEach((p, i) =>
+      i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y),
+    );
     ctx.closePath();
     ctx.fill();
+    if (map.id === 'east-campus') {
+      ctx.fillStyle = '#98594d';
+      ctx.beginPath();
+      ctx.roundRect(
+        east.track.x,
+        east.track.y,
+        east.track.width,
+        east.track.height,
+        east.track.radius,
+      );
+      ctx.fill();
+      ctx.fillStyle = '#537e4b';
+      const pitch = east.track.pitch;
+      ctx.fillRect(pitch.x, pitch.y, pitch.width, pitch.height);
+      ctx.fillStyle = '#477c92';
+      for (const court of east.courts) ctx.fillRect(court.x, court.y, court.width, court.height);
+      ctx.strokeStyle = '#18252b';
+      ctx.lineWidth = 6;
+      for (const segment of [...east.courtFence.segments, east.courtFence.openLeaf]) {
+        ctx.beginPath();
+        ctx.moveTo(segment.a.x, segment.a.y);
+        ctx.lineTo(segment.b.x, segment.b.y);
+        ctx.stroke();
+      }
+    }
     ctx.fillStyle = '#a3aaa0';
-    for (const building of district.buildings)
-      for (const b of building.blocks) ctx.fillRect(b.x, b.y, b.width, b.height);
+    for (const building of layout.buildings) {
+      for (const b of building.blocks) {
+        if ('footprint' in b && b.footprint) {
+          ctx.beginPath();
+          b.footprint.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+          ctx.closePath();
+          ctx.fill();
+        } else ctx.fillRect(b.x, b.y, b.width, b.height);
+      }
+    }
     return image;
   }
   private drawMaps(): void {

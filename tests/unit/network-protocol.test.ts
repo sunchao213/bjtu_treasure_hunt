@@ -8,6 +8,16 @@ import {
 } from '../../src/modules/network/network-protocol';
 
 describe('online protocol boundary', () => {
+  it('validates map selection and revision acknowledgements', () => {
+    expect(isClientMessage({ type: 'select-map', mapId: 'east-campus' })).toBe(true);
+    expect(isClientMessage({ type: 'select-map', mapId: 'other' })).toBe(false);
+    expect(isClientMessage({ type: 'map-loaded', mapId: 'east-campus', mapRevision: 2 })).toBe(
+      true,
+    );
+    for (const mapRevision of [0, -1, 1.5, '2', null])
+      expect(isClientMessage({ type: 'map-loaded', mapId: 'campus', mapRevision })).toBe(false);
+    expect(isClientMessage({ type: 'create-room', mapId: 'unknown' })).toBe(false);
+  });
   it('validates loot requests and rejects invalid chest snapshots and offers', () => {
     const search = {
       type: 'loot-search',
@@ -29,6 +39,8 @@ describe('online protocol boundary', () => {
     ).toBe(true);
     const room = {
       type: 'room-state',
+      mapId: 'campus',
+      mapRevision: 1,
       roomId: '123456',
       tick: 1,
       hostId: 'host',
@@ -73,6 +85,8 @@ describe('online protocol boundary', () => {
     expect(isClientMessage({ type: 'transfer-host', playerId: '' })).toBe(false);
     const room = {
       type: 'room-state',
+      mapId: 'campus',
+      mapRevision: 1,
       roomId: '123456',
       tick: 1,
       hostId: 'p1',
@@ -123,6 +137,8 @@ describe('online protocol boundary', () => {
     expect(
       isServerMessage({
         type: 'room-state',
+        mapId: 'campus',
+        mapRevision: 1,
         roomId: '123456',
         tick: 1,
         hostId: 'p1',

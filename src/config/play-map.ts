@@ -1,5 +1,8 @@
 import type { Point, Rect } from '../shared/types/game';
 import formal from './formal-campus.json';
+import eastFormal from './formal-east-campus.json';
+import eastLayout from '../../assets-source/campus-3d/east-campus/layout.json';
+import { type PlayMapId } from './map-access';
 import district from '../../assets-source/campus-3d/district/layout.json';
 import { reachableGround } from '../modules/world/reachable-ground';
 import { WORLD } from './world-config';
@@ -9,7 +12,7 @@ export interface MapZone extends Rect {
 }
 
 export interface PlayMap {
-  readonly id: 'campus' | 'generated';
+  readonly id: PlayMapId | 'generated';
   readonly canSpawn?: (point: Point) => boolean;
   readonly title: string;
   readonly imageKey: string;
@@ -90,6 +93,38 @@ const CAMPUS_MAP: PlayMap = {
   })),
   canSpawn: reachableGround(formal),
 };
+
+export const EAST_CAMPUS_MAP: PlayMap = {
+  ...eastFormal,
+  id: 'east-campus',
+  title: '东校区',
+  imageKey: 'east-campus-overview',
+  hasStory: false,
+  trees: eastLayout.trees,
+  extractions: [eastFormal.extraction],
+  canSpawn: (point) => reachableGround(eastFormal)(point),
+  enemyRoutes: eastFormal.enemyRoutes.map((route) => ({
+    ...route,
+    kind: route.kind as 'patrol' | 'hug' | 'amplifier',
+  })),
+  gates: eastFormal.gates.map((gate) => ({
+    ...gate,
+    role: gate.role as 'extraction' | 'landmark',
+  })),
+};
+export function playMapById(id: PlayMapId): PlayMap {
+  return id === 'east-campus' ? EAST_CAMPUS_MAP : CAMPUS_MAP;
+}
+let selectedMapId: PlayMapId = 'campus';
+let currentMapId: PlayMapId = 'campus';
+export function selectPlayMap(id: PlayMapId): PlayMap {
+  selectedMapId = id;
+  return upcomingMap();
+}
+export function activatePlayMap(id: PlayMapId): PlayMap {
+  currentMapId = id;
+  return activeMap();
+}
 
 function layer(map: TiledDocument, name: string): TiledLayer {
   const found = map.layers.find((entry) => entry.name === name);
@@ -178,24 +213,24 @@ export function playMapFromTiled(
   };
 }
 
-// Keep the Tiled parser for archived resources; production always uses the 3D district.
 export function activeMap(): PlayMap {
-  return CAMPUS_MAP;
+  return playMapById(currentMapId);
 }
 export function upcomingMap(): PlayMap {
-  return CAMPUS_MAP;
+  return playMapById(selectedMapId);
 }
 export function beginRaidMap(): PlayMap {
-  return CAMPUS_MAP;
+  return activatePlayMap(selectedMapId);
 }
 export function useCampusMap(): PlayMap {
-  return CAMPUS_MAP;
+  selectPlayMap('campus');
+  return activatePlayMap('campus');
 }
 export function previewUpcomingMap(): PlayMap {
-  return CAMPUS_MAP;
+  return upcomingMap();
 }
 export function resetMapRotation(): void {
-  /* One production map, no rotation state. */
+  selectedMapId = currentMapId = 'campus';
 }
 
 export function zoneContains(zone: MapZone, point: Point): boolean {
@@ -222,6 +257,6 @@ export function zoneContains(zone: MapZone, point: Point): boolean {
   return inside;
 }
 
-export function inExtraction(point: Point, map: PlayMap = CAMPUS_MAP): boolean {
+export function inExtraction(point: Point, map: PlayMap = activeMap()): boolean {
   return map.extractions.some((zone) => zoneContains(zone, point));
 }

@@ -14,6 +14,9 @@ import './warehouse-panel.css';
 import './bag-panel.css';
 import './shop.css';
 import './room-page.css';
+import './map-select.css';
+import { bindMapSelect } from './modules/ui/map-select';
+import { canSelectMap, type PlayMapId } from './config/map-access';
 import './immersive.css';
 import { bindMobileLayout, isTouchLayout, requestLandscape } from './modules/ui/mobile-layout';
 import { GameFullscreen } from './modules/ui/game-fullscreen';
@@ -93,7 +96,13 @@ import { renderBagPanel } from './modules/ui/bag-panel';
 import { createTutorial, renderTutorial, tutorialStore } from './modules/ui/tutorial';
 import { FormalWorldScene as WorldScene } from './scenes/formal-world-scene';
 import { contains } from './modules/world/movement';
-import { activeMap } from './config/play-map';
+import {
+  activeMap,
+  activatePlayMap,
+  selectPlayMap,
+  upcomingMap,
+  resetMapRotation,
+} from './config/play-map';
 import { EventBus } from './shared/events/game-events';
 import type {
   CampaignMail,
@@ -525,6 +534,7 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
     if (recovered) {
       notify('检测到上次未结束的探索，已按中断失败处理；未带入仓库的物品不受影响。');
     }
+    resetMapRotation();
     const events = new EventBus();
     const inventory = new ReferenceInventory(
       events,
@@ -540,7 +550,10 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
       ITEM_DEFINITIONS,
       Date.now,
       () => crypto.randomUUID(),
-      () => activeQuestChapter(save.view().unlockedChapterIds)?.id ?? null,
+      () =>
+        activeMap().hasStory
+          ? (activeQuestChapter(save.view().unlockedChapterIds)?.id ?? null)
+          : null,
     );
     const migrate = element<HTMLButtonElement>('account-import-legacy');
     migrate.hidden = localStorage.getItem(FORMAL_SAVE_KEY) === null;
@@ -673,10 +686,19 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
       spectatorTarget = null;
       render();
     };
+    let mapSelector: ReturnType<typeof bindMapSelect> | undefined = undefined;
+    let acknowledgedMap = '';
     let sceneReady = false;
     let sceneError = '';
     const lobby = bindRoomLobby({
       network,
+      selectedMap: () => upcomingMap().id as PlayMapId,
+      onRoomState: (state) => {
+        if (!state) acknowledgedMap = '';
+        const id = state?.mapId ?? (upcomingMap().id as PlayMapId);
+        if (activeMap().id !== id) switchMap(id);
+        else if (sceneReady) acknowledgeMap();
+      },
       confirm: confirmDialog,
       unlock: () => onlineUnlockProgress(save.view().unlockedChapterIds),
       canEnter: () => onlineUnlockProgress(save.view().unlockedChapterIds).unlocked,
@@ -745,61 +767,99 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
     volume.oninput = applySettings;
     brightness.oninput = applySettings;
     applySettings();
-    const scene = new WorldScene({
-      displayName: user.displayName,
-      skinId: () => {
-        const archive = save.view();
-        return archive.activeRaidSkinId ?? archive.equippedSkinId;
-      },
-      spectating: () => spectatorTarget,
-      openRelics: (ownerId) => {
-        openedRelic = ownerId;
-        relicSignature = '';
-        relicDialog.querySelector('p')!.textContent = '';
-        scene.releaseMouse();
-        relicDialog.showModal();
-        render();
-      },
-      network,
-      controller: activeController,
-      inventory: activeInventory,
-      inventoryCapacities: RAID_INVENTORY_CAPACITIES,
-      useItem: (instanceId) => useRaidItem(instanceId),
-      questChapter: () => activeQuestChapter(save.view().unlockedChapterIds)?.id ?? null,
-      events,
-      notify,
-      touch,
-      sound,
-      onReady: () => {
-        sceneReady = true;
-        const players = network.getRoomState()?.players;
-        if (players) scene.syncRemotePlayers(players);
-        render();
-      },
-      onLoadError: (message) => {
-        sceneError = message;
-        sceneReady = false;
-        notify(message);
-        render();
-      },
-      onFrame: (interaction, progress, prompt) => {
-        interacted = interaction;
-        searchProgress = progress;
-        const feedback = element('key-prompt');
-        feedback.hidden =
-          !prompt || !!document.querySelector('dialog[open]') || app.dataset.bagOpen === 'true';
-        feedback.style.setProperty('--prompt-progress', String(Math.max(0, Math.min(1, progress))));
-        if (prompt) {
-          element('key-prompt-key').textContent = prompt.key;
-          element('key-prompt-label').textContent = prompt.label;
-        }
-        syncStatusEffects(activeController.getView());
-        if (performance.now() - renderedAt > 80) {
+    const createScene = () =>
+      new WorldScene({
+        displayName: user.displayName,
+        skinId: () => {
+          const archive = save.view();
+          return archive.activeRaidSkinId ?? archive.equippedSkinId;
+        },
+        spectating: () => spectatorTarget,
+        openRelics: (ownerId) => {
+          openedRelic = ownerId;
+          relicSignature = '';
+          relicDialog.querySelector('p')!.textContent = '';
+          scene.releaseMouse();
+          relicDialog.showModal();
           render();
-          renderedAt = performance.now();
-        }
-      },
-    });
+        },
+        network,
+        controller: activeController,
+        inventory: activeInventory,
+        inventoryCapacities: RAID_INVENTORY_CAPACITIES,
+        useItem: (instanceId) => useRaidItem(instanceId),
+        questChapter: () =>
+          activeMap().hasStory
+            ? (activeQuestChapter(save.view().unlockedChapterIds)?.id ?? null)
+            : null,
+        events,
+        notify,
+        touch,
+        sound,
+        onReady: () => {
+          sceneReady = true;
+          sceneError = '';
+          acknowledgeMap();
+          const players = network.getRoomState()?.players;
+          if (players) scene.syncRemotePlayers(players);
+          render();
+        },
+        onLoadError: (message) => {
+          sceneError = message;
+          sceneReady = false;
+          notify(message);
+          render();
+        },
+        onFrame: (interaction, progress, prompt) => {
+          interacted = interaction;
+          searchProgress = progress;
+          const feedback = element('key-prompt');
+          feedback.hidden =
+            !prompt || !!document.querySelector('dialog[open]') || app.dataset.bagOpen === 'true';
+          feedback.style.setProperty(
+            '--prompt-progress',
+            String(Math.max(0, Math.min(1, progress))),
+          );
+          if (prompt) {
+            element('key-prompt-key').textContent = prompt.key;
+            element('key-prompt-label').textContent = prompt.label;
+          }
+          syncStatusEffects(activeController.getView());
+          if (performance.now() - renderedAt > 80) {
+            render();
+            renderedAt = performance.now();
+          }
+        },
+      });
+    let scene = createScene();
+    function acknowledgeMap(): void {
+      const room = network.getRoomState();
+      if (!sceneReady || !room || room.started || activeMap().id !== room.mapId) return;
+      const key = room.roomId + ':' + room.mapRevision + ':' + network.getPlayerId();
+      if (
+        acknowledgedMap === key ||
+        room.players.find((p) => p.playerId === network.getPlayerId())?.mapLoaded
+      )
+        return;
+      if (network.mapLoaded(room.mapId, room.mapRevision)) acknowledgedMap = key;
+    }
+    function switchMap(id: PlayMapId): void {
+      const view = controller.getView();
+      if (
+        ['active', 'extracting', 'settling'].includes(view.phase) ||
+        view.isBusy ||
+        explorationStarting
+      )
+        return;
+      sceneReady = false;
+      sceneError = '';
+      acknowledgedMap = '';
+      scene.destroy();
+      activatePlayMap(id);
+      scene = createScene();
+      void scene.start();
+      queueMicrotask(render);
+    }
     network.onMessage((message) => {
       if (message.type === 'room-state' && pendingRelic?.roundId !== message.roundId)
         pendingRelic = null;
@@ -1191,7 +1251,31 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
       syncVoice();
     };
     syncVoice();
-    element('v19-map-open').onclick = () => element('open-campus-map').click();
+    mapSelector = bindMapSelect({
+      completed: () => save.view().unlockedChapterIds,
+      selected: () => upcomingMap().id as PlayMapId,
+      room: () => network.getRoomState(),
+      playerId: () => network.getPlayerId(),
+      loading: () => !sceneReady,
+      error: () => sceneError,
+      retry: () => switchMap(activeMap().id as PlayMapId),
+      canChange: () =>
+        !explorationStarting &&
+        !controller.getView().isBusy &&
+        !['active', 'extracting', 'settling'].includes(controller.getView().phase),
+      select: (id) => {
+        if (!canSelectMap(id, save.view().unlockedChapterIds)) return;
+        const room = network.getRoomState();
+        if (room) {
+          if (room.hostId === network.getPlayerId() && !room.started) network.selectMap(id);
+        } else {
+          selectPlayMap(id);
+          if (activeMap().id !== id || sceneError) switchMap(id);
+        }
+      },
+      preview: () => element('open-campus-map').click(),
+    });
+    element('room-map-select').onclick = () => element('v19-map-open').click();
     // 舞台固定 1672×941，按弹窗可用区域等比缩放（桌面端弹窗尺寸就是 1280×720 画框）
     function fitBagStage(): void {
       const dialog = element<HTMLDialogElement>('v19-loadout-dialog');
@@ -1585,6 +1669,25 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
     function render(): void {
       syncOrientation();
       lobby.render();
+      if (
+        !network.isInRoom() &&
+        !canSelectMap(upcomingMap().id as PlayMapId, save.view().unlockedChapterIds)
+      ) {
+        selectPlayMap('campus');
+        queueMicrotask(() => switchMap('campus'));
+      }
+      mapSelector?.render();
+      const eastCampus = activeMap().id === 'east-campus';
+      element('game-page').querySelector<HTMLElement>('.map-scene')!.textContent = eastCampus
+        ? '东校区 · 夜巡'
+        : '海淀校区 · 夜巡';
+      element('campus-map-title').textContent = eastCampus
+        ? '东校区 · 校园图'
+        : '海淀主校区 · 校园图';
+      element('campus-map-expanded').setAttribute(
+        'aria-label',
+        (eastCampus ? '东校区' : '海淀主校区') + '地图，绿色圆点为撤离点，金色圆点为玩家当前位置',
+      );
       element('game-load-status').textContent =
         sceneError || (sceneReady ? '校园已就绪' : '正在加载校园与角色资源…');
       element('game-load-status').dataset.state = sceneError
@@ -2389,6 +2492,7 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
     async function startExploration(): Promise<boolean> {
       if (
         !sceneReady ||
+        !canSelectMap(activeMap().id as PlayMapId, save.view().unlockedChapterIds) ||
         !element<HTMLInputElement>('risk-consent').checked ||
         controller.getView().isBusy ||
         buyingItem !== null ||
@@ -2436,14 +2540,16 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
       ) {
         activeController.resume();
       }
-      notify(`探索开始。当前物资价值达到 ${RAID_RULES.threshold} 后，回到南侧撤离点。`);
+      notify(
+        `探索开始。${activeMap().title}：物资价值达到 ${RAID_RULES.threshold} 后，回到南侧撤离点。`,
+      );
       render();
       element<HTMLButtonElement>('start').blur();
       app.scrollTo(0, 0);
       window.scrollTo(0, 0);
       return true;
     }
-    element('reload-game').onclick = () => location.reload();
+    element('reload-game').onclick = () => switchMap(activeMap().id as PlayMapId);
     element('mode-room').onclick = () => element('open-room').click();
     for (const button of document.querySelectorAll<HTMLButtonElement>('[data-open-room]')) {
       button.onclick = () => element('open-room').click();
@@ -2700,6 +2806,7 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
       controller.dispose();
       touch.dispose();
       game.destroy();
+      scene.destroy();
       document.documentElement.classList.remove('raid-immersive');
       unlock();
     };

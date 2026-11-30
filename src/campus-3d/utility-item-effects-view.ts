@@ -75,7 +75,7 @@ export class UtilityItemEffectsView {
         setFrame(this.skates, frame, facingLeft);
         this.skates.material.opacity = 0.95 * opacity;
         this.skates.position.set(p.x, 0.28, p.z);
-      } else {
+      } else if (state.itemId === 'thick-down-jacket') {
         this.shield.visible = true;
         setFrame(this.shield, frame);
         this.shield.material.opacity = 0.85 * opacity;

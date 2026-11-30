@@ -5,7 +5,7 @@ import type { TrialMap } from './map';
 export const toWorld = (p: Point) => ({ x: p.x / 32, z: p.y / 32 });
 export const toMap = (x: number, z: number): Point => ({ x: x * 32, y: z * 32 });
 export interface CampusSceneConfig {
-  area: 'district' | 'siyuan' | 'south-gate';
+  area: 'district' | 'siyuan' | 'south-gate' | 'east';
   name: string;
   modelUrl: string;
   map: TrialMap;

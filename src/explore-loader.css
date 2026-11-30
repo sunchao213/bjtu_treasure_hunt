@@ -27,23 +27,28 @@
 }
 
 .explore-loader-video {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-/* 视频编码不被支持时（例如没装 HEVC 扩展的 Chrome），退回纯 CSS 进度环。 */
+/* 首帧未就绪、缓冲或播放失败时，用加载提示覆盖视频，避免纯黑屏。 */
+.explore-loader.is-buffering .explore-loader-video,
 .explore-loader.is-fallback .explore-loader-video {
   display: none;
 }
 
 .explore-loader-fallback {
+  position: relative;
   display: none;
   place-items: center;
   gap: 18px;
 }
 
+.explore-loader.is-buffering .explore-loader-fallback,
 .explore-loader.is-fallback .explore-loader-fallback {
   display: grid;
 }
