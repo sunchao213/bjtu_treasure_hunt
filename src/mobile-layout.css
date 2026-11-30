@@ -203,7 +203,7 @@ html[data-touch='true'] #app .tutorial-actions .text-button {
   font-size: 10px;
 }
 html[data-touch='true'] #app .touch-controls {
-  --stick-size: clamp(64px, calc(var(--game-height) * 0.2), 84px);
+  --stick-size: clamp(104px, calc(var(--game-height) * 0.29), 144px);
   display: flex;
   inset: auto 10px 10px;
   gap: 14px;
@@ -215,19 +215,24 @@ html[data-touch='true'] #app .touch-stick {
   flex-shrink: 0;
 }
 html[data-touch='true'] #app .stick-knob {
-  top: calc(50% - 18px);
-  left: calc(50% - 18px);
+  top: calc(50% - 22px);
+  left: calc(50% - 22px);
+  width: 44px;
+  height: 44px;
 }
 html[data-touch='true'] #app .stick-arrows {
   font-size: 16px;
   line-height: calc((var(--stick-size) - 10px) / 3);
 }
 html[data-touch='true'] #app .touch-actions {
-  grid-template-columns: repeat(3, 48px);
-  gap: 5px;
+  grid-template-columns: repeat(3, 82px);
+  gap: 8px;
 }
 html[data-touch='true'] #app .touch-actions button {
-  height: 44px;
+  min-height: 82px;
+  height: 82px;
+  padding: 6px;
+  font-size: 18px;
 }
 html[data-touch='true'] #app .touch-interact {
   grid-column: auto;
@@ -339,8 +344,25 @@ html[data-touch='true'] #open-raid-settings kbd {
 html[data-touch='true'] #app .raid-inventory {
   left: 104px;
   bottom: 66px;
-  width: 208px;
+  width: 360px;
   max-height: calc(100% - 72px);
+}
+html[data-touch='true'] #app .item-slot {
+  min-height: 72px;
+  font-size: 14px;
+}
+html[data-touch='true'] #app .item-slot small,
+html[data-touch='true'] #app .inventory-details {
+  font-size: 14px;
+}
+html[data-touch='true'] #app :is(.wh-carry-btn, .wh-carry-clear) {
+  min-height: 88px;
+  padding: 8px 20px;
+  font-size: 28px;
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 html[data-touch='true'] #app .inventory-details {
   padding: 5px 8px;
@@ -381,6 +403,16 @@ html[data-touch='true'] #app[data-bag-open='true'] .map-toast {
 }
 html[data-touch='true'] #app[data-bag-open='true'] .tutorial-card {
   display: none;
+}
+
+/* Stop Android WebView's callout/selection overlay from replacing the game while holding E. */
+html[data-touch='true']
+  #app
+  :is(.touch-controls, .touch-controls *, #game-canvas, #game-canvas canvas) {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* Keep every mobile screen on the same fixed 16:9 artboard. */

@@ -4,6 +4,12 @@ import type { TouchControls } from './touch-controls';
 import type { WorldInput } from './formal-world';
 import { isTouchLayout, localTouchDelta } from '../ui/mobile-layout';
 
+export function scaledPointerDelta(dx: number, dy: number, sensitivity = 1): [number, number] {
+  const factor = Number.isFinite(sensitivity) ? Math.min(2, Math.max(0.25, sensitivity)) : 1;
+  // Drop implausible browser resume/cursor-warp deltas so one event cannot spin the view.
+  return [Math.max(-120, Math.min(120, dx)) * factor, Math.max(-120, Math.min(120, dy)) * factor];
+}
+
 /** Production Tab/Esc remain owned by the shell. This adapter owns world input only. */
 export class FormalControls {
   private readonly abort = new AbortController();
@@ -24,9 +30,11 @@ export class FormalControls {
     private readonly enabled: () => boolean,
     private readonly unlocked: () => void,
     private readonly inventoryOpen: () => boolean = () => false,
+    private readonly sensitivity: () => number = () => 1,
   ) {
     const canvas = view.renderer.domElement;
     const options = { signal: this.abort.signal };
+    canvas.addEventListener('contextmenu', (event) => event.preventDefault(), options);
     document.addEventListener(
       'keydown',
       (event) => {
@@ -134,21 +142,22 @@ export class FormalControls {
             this.firstLockedMove = false;
             return;
           }
-          view.orbitCamera(event.movementX, event.movementY);
+          view.orbitCamera(...this.scaledDelta(event.movementX, event.movementY));
         } else if (this.drag && this.drag.id === event.pointerId) {
           const delta = localTouchDelta(
             event.clientX - this.drag.x,
             event.clientY - this.drag.y,
             document.documentElement.dataset.rotated === 'true',
           );
-          view.orbitCamera(delta.x, delta.y);
+          view.orbitCamera(...this.scaledDelta(delta.x, delta.y));
           this.drag.x = event.clientX;
           this.drag.y = event.clientY;
         } else if (event.pointerType !== 'touch') {
           if (this.mouse) {
             const dx = event.clientX - this.mouse.x;
             const dy = event.clientY - this.mouse.y;
-            if (Number.isFinite(dx) && Number.isFinite(dy)) view.orbitCamera(dx, dy);
+            if (Number.isFinite(dx) && Number.isFinite(dy))
+              view.orbitCamera(...this.scaledDelta(dx, dy));
           }
           this.mouse = { x: event.clientX, y: event.clientY };
         }
@@ -175,6 +184,9 @@ export class FormalControls {
   }
   private worldInputEnabled(): boolean {
     return this.enabled() && !this.inventoryOpen();
+  }
+  private scaledDelta(dx: number, dy: number): [number, number] {
+    return scaledPointerDelta(dx, dy, this.sensitivity());
   }
   private formFocused() {
     return !!document.activeElement?.closest('input,textarea,select,[contenteditable="true"]');

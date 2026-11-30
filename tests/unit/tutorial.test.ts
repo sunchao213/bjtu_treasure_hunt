@@ -35,13 +35,15 @@ function fakeStore(initial = false) {
   };
 }
 
-describe('F04 新手引导 · 五步顺序与文案', () => {
-  it('按「移动 → 手电发现 → 长按搜索 → 价值差额 → 南门撤离」排列', () => {
+describe('F04 新手引导 · 七步顺序与文案', () => {
+  it('按「移动 → 手电发现 → 长按搜索 → 价值 → 背包 → 战斗 → 撤离」排列', () => {
     expect(TUTORIAL_STEPS.map((step) => step.id)).toEqual([
       'move',
       'light',
       'search',
       'value',
+      'inventory',
+      'combat',
       'extract',
     ]);
   });
@@ -85,13 +87,18 @@ describe('F04 新手引导 · 单步推进条件', () => {
     expect(advanceStep('search', { ...idle, interacted: '按 E 拾取掉落物' })).toBe('value');
   });
 
-  it('第四步：价值达标或已经站在撤离区才进第五步', () => {
-    expect(advanceStep('value', { ...idle, value: RAID_RULES.threshold })).toBe('extract');
-    expect(advanceStep('value', { ...idle, inExtractionZone: true })).toBe('extract');
+  it('第四步：价值达标或已经站在撤离区才进入背包说明', () => {
+    expect(advanceStep('value', { ...idle, value: RAID_RULES.threshold })).toBe('inventory');
+    expect(advanceStep('value', { ...idle, inExtractionZone: true })).toBe('inventory');
     expect(advanceStep('value', { ...idle, value: RAID_RULES.threshold - 1 })).toBeNull();
   });
 
-  it('第五步：只有真的开始读条才算走完引导', () => {
+  it('背包和战斗说明分别在玩家打开背包、实际攻击后推进', () => {
+    expect(advanceStep('inventory', { ...idle, inventoryOpened: true })).toBe('combat');
+    expect(advanceStep('combat', { ...idle, attacked: true })).toBe('extract');
+  });
+
+  it('第七步：只有真的开始读条才算走完引导', () => {
     expect(advanceStep('extract', { ...idle, phase: 'extracting' })).toBe('done');
     expect(advanceStep('extract', { ...idle, phase: 'success' })).toBeNull();
   });
@@ -109,7 +116,9 @@ describe('F04 新手引导 · 单步推进条件', () => {
     expect(advanceStep('move', { ...idle, stepElapsedMs: 8_000 })).toBe('light');
     expect(advanceStep('light', { ...idle, stepElapsedMs: 25_000 })).toBe('search');
     expect(advanceStep('search', { ...idle, stepElapsedMs: 30_000 })).toBe('value');
-    expect(advanceStep('value', { ...idle, stepElapsedMs: 30_000 })).toBe('extract');
+    expect(advanceStep('value', { ...idle, stepElapsedMs: 30_000 })).toBe('inventory');
+    expect(advanceStep('inventory', { ...idle, stepElapsedMs: 30_000 })).toBe('combat');
+    expect(advanceStep('combat', { ...idle, stepElapsedMs: 35_000 })).toBe('extract');
     expect(advanceStep('extract', { ...idle, stepElapsedMs: 45_000 })).toBe('done');
   });
 });
@@ -129,7 +138,7 @@ describe('F04 新手引导 · 状态机', () => {
     expect(tutorial.currentStep()).toBe('move');
   });
 
-  it('进入局内显示第一步，按动作顺序走完五步后自动收起', () => {
+  it('进入局内显示第一步，并在背包/攻击动作后展示新增说明', () => {
     const { store, saved } = fakeStore();
     const tutorial = createTutorial({ store });
 
@@ -150,7 +159,15 @@ describe('F04 新手引导 · 状态机', () => {
     snapshot = tutorial.sync(tick({ value: RAID_RULES.threshold, bagCount: 1 }, 12_000));
     expect(snapshot.index).toBe(5);
 
-    snapshot = tutorial.sync(tick({ phase: 'extracting', value: RAID_RULES.threshold }, 13_000));
+    snapshot = tutorial.sync(
+      tick({ value: RAID_RULES.threshold, bagCount: 1, inventoryOpened: true }, 15_000),
+    );
+    expect(snapshot.index).toBe(6);
+    snapshot = tutorial.sync(
+      tick({ value: RAID_RULES.threshold, bagCount: 1, attacked: true }, 18_000),
+    );
+    expect(snapshot.index).toBe(7);
+    snapshot = tutorial.sync(tick({ phase: 'extracting', value: RAID_RULES.threshold }, 19_000));
     expect(snapshot.visible).toBe(false);
     expect(tutorial.isDone()).toBe(true);
     expect(saved).toEqual([true]);

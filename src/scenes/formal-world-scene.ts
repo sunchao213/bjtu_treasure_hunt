@@ -17,6 +17,7 @@ import '../formal-world.css';
 
 interface SceneServices extends FormalWorldServices {
   touch: TouchControls;
+  cameraSensitivity?: () => number;
   onReady?(): void;
   onLoadError?(message: string): void;
 }
@@ -84,6 +85,7 @@ export class FormalWorldScene extends FormalWorld {
         () => this.inputEnabled(),
         () => document.getElementById('open-raid-settings')?.click(),
         () => document.getElementById('app')?.dataset.bagOpen === 'true',
+        this.sceneServices.cameraSensitivity,
       );
       const canvas = this.view.renderer.domElement;
       canvas.addEventListener(

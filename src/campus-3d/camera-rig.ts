@@ -22,6 +22,11 @@ export function screenFacing(facing: Facing, yaw: number): Facing {
   return facingFromDirection(screenToGround(direction, -yaw));
 }
 
+/** Eight-way costume rows are clockwise from the camera-facing direction. */
+export function costumeDirectionRow(aim: number, yaw: number): number {
+  return MathUtils.euclideanModulo(Math.round((Math.PI / 2 - yaw - aim) / (Math.PI / 4)), 8);
+}
+
 /** A close third-person orbit; geometry never overrides the selected distance. */
 export class PlayerCameraRig {
   yaw = ORBIT_DEFAULTS.yaw;

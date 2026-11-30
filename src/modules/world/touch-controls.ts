@@ -21,6 +21,7 @@ export class TouchControls {
     if (!stick) throw new Error('Missing touch stick');
     this.stick = stick;
     const options = { signal: this.cleanup.signal };
+    root.addEventListener('contextmenu', (event) => event.preventDefault(), options);
     stick.addEventListener(
       'pointerdown',
       (event) => {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FormalControls } from '../../src/modules/world/formal-controls';
+import { FormalControls, scaledPointerDelta } from '../../src/modules/world/formal-controls';
 import type { CampusView } from '../../src/campus-3d/view';
 import type { TouchControls } from '../../src/modules/world/touch-controls';
 
@@ -67,6 +67,17 @@ function setup() {
   };
 }
 describe('formal game controls', () => {
+  it('scales mouse look and clamps browser cursor-warp deltas', () => {
+    expect(scaledPointerDelta(20, -10, 1.5)).toEqual([30, -15]);
+    expect(scaledPointerDelta(900, -800, 1)).toEqual([120, -120]);
+    expect(scaledPointerDelta(20, 10, Number.NaN)).toEqual([20, 10]);
+  });
+
+  it('suppresses browser context menus over the game canvas', () => {
+    const t = setup();
+    expect(t.send(t.canvas, 'contextmenu', {})).toBe(false);
+  });
+
   it('allows WASD with the backpack open while keeping camera and gameplay actions blocked', () => {
     const t = setup();
     t.controls.captureMouse();

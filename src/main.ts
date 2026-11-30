@@ -5,6 +5,7 @@ import {
   fitMobileStage,
   isPortraitTouch,
   isTouchLayout,
+  androidChromeIntentUrl,
   readSafeAreaInsets,
   requestLandscape,
 } from './modules/ui/mobile-layout';
@@ -139,6 +140,10 @@ window.addEventListener('focus', onFocus);
 document.addEventListener('visibilitychange', onVisibility);
 
 function showLogin(message = ''): void {
+  const externalBrowserUrl =
+    message.includes('Web Locks') && /Android/i.test(navigator.userAgent)
+      ? androidChromeIntentUrl(location.href)
+      : null;
   frame(`<h2 id="auth-title">欢迎回来</h2>
     <p id="auth-intro">登录账号，继续你的校园探索。</p>
     <div class="auth-tabs" role="group" aria-label="选择账号操作">
@@ -156,6 +161,7 @@ function showLogin(message = ''): void {
       <div id="register-confirm" hidden><label for="auth-confirm">确认密码</label>
         <input id="auth-confirm" name="confirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" disabled placeholder="再次输入密码"></div>
       <p id="auth-message" class="auth-message" role="status" aria-live="polite"></p>
+      ${externalBrowserUrl ? `<a id="open-system-browser" class="auth-primary primary" href="${externalBrowserUrl}">用 Chrome 打开游戏</a>` : ''}
       <button id="auth-submit" class="auth-primary primary" type="submit">登录并进入游戏</button>
     </fieldset></form>
     <button id="auth-retry" type="button" class="auth-retry">重新检查登录状态</button>

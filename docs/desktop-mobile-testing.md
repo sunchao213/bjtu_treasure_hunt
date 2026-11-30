@@ -333,3 +333,8 @@ npm.cmd run check
 - 验收脚本：`artifacts/integration-ui-smoke.mjs --integration-ui-only`；结果、布局测量及截图：`artifacts/game-flow-1796011359369`。验证使用独立账号、数据库和浏览器档案。
 
 - 东校区双人大厅已验证建房、加入、双方地图加载与准备，房主开始按钮可用，无未捕获异常；证据：`artifacts/game-flow-1796012537789`。单人三章解锁、开箱与撤离截图见 `artifacts/game-flow-1796012081569`；多人局内完整搜集/撤离未在本轮浏览器验收通过。
+
+## 2026-11-30 · CHG-69 触屏与输入修正
+
+- 自动化回归覆盖：手机触控按钮/快捷栏/局内背包格与大厅仓库带入按钮目标放大、触摸长按 contextmenu 抑制、鼠标灵敏度限幅和皮肤八方向相机映射。
+- 本轮未做真实 Android 微信、Android 系统浏览器或真机触屏目视验收；请在设备上确认 Chrome intent 跳转、长按搜索和按键尺寸。

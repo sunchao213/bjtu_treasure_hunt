@@ -21,6 +21,17 @@ export const isTouchLayout = (): boolean =>
 export const isPortraitTouch = (width: number, height: number, touch: boolean): boolean =>
   touch && height > width;
 
+/** Android WebView escape hatch for browsers that lack Web Locks. */
+export function androidChromeIntentUrl(href: string): string | null {
+  try {
+    const target = new URL(href);
+    if (target.protocol !== 'https:') return null;
+    return `intent://${target.host}${target.pathname}${target.search}#Intent;scheme=https;package=com.android.chrome;end`;
+  } catch {
+    return null;
+  }
+}
+
 export interface SafeAreaInsets {
   top: number;
   right: number;

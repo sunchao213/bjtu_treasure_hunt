@@ -321,7 +321,7 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
   const settings = document.createElement('section');
   settings.className = 'side-card settings';
   settings.innerHTML =
-    '<h2>设置</h2><label>游戏音量 <input id="sound-volume" type="range" min="0" max="1" step="0.05" value="0.8"></label><label>界面亮度 <input id="screen-brightness" type="range" min="0.65" max="1.2" step="0.05" value="1"></label>';
+    '<h2>设置</h2><label>游戏音量 <input id="sound-volume" type="range" min="0" max="1" step="0.05" value="0.8"></label><label>界面亮度 <input id="screen-brightness" type="range" min="0.65" max="1.2" step="0.05" value="1"></label><label>鼠标灵敏度 <input id="mouse-sensitivity" type="range" min="0.25" max="2" step="0.05" value="1"><output id="mouse-sensitivity-value" for="mouse-sensitivity">1.00×</output></label>';
   document.querySelector('#lobby-settings-slot')?.append(settings);
   const account = document.createElement('section');
   account.className = 'side-card settings';
@@ -758,6 +758,23 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
     const volume = element<HTMLInputElement>('sound-volume');
     let audibleVolume = sound.getSettings().volume || 0.8;
     const brightness = element<HTMLInputElement>('screen-brightness');
+    const mouseSensitivity = element<HTMLInputElement>('mouse-sensitivity');
+    const mouseSensitivityValue = element<HTMLOutputElement>('mouse-sensitivity-value');
+    try {
+      const storedSensitivity = Number(localStorage.getItem('bjtu-mouse-sensitivity-v1'));
+      if (Number.isFinite(storedSensitivity) && storedSensitivity >= 0.25 && storedSensitivity <= 2)
+        mouseSensitivity.value = String(storedSensitivity);
+    } catch {
+      // Sensitivity remains a session setting when browser storage is unavailable.
+    }
+    const applyMouseSensitivity = () => {
+      mouseSensitivityValue.value = `${Number(mouseSensitivity.value).toFixed(2)}×`;
+      try {
+        localStorage.setItem('bjtu-mouse-sensitivity-v1', mouseSensitivity.value);
+      } catch {
+        // The live setting still works when browser storage is unavailable.
+      }
+    };
     const applySettings = () => {
       sound.setSettings({ volume: Number(volume.value), brightness: Number(brightness.value) });
       document.documentElement.style.setProperty('--screen-brightness', brightness.value);
@@ -766,10 +783,13 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
     brightness.value = String(sound.getSettings().brightness);
     volume.oninput = applySettings;
     brightness.oninput = applySettings;
+    mouseSensitivity.oninput = applyMouseSensitivity;
+    applyMouseSensitivity();
     applySettings();
     const createScene = () =>
       new WorldScene({
         displayName: user.displayName,
+        cameraSensitivity: () => Number(mouseSensitivity.value),
         skinId: () => {
           const archive = save.view();
           return archive.activeRaidSkinId ?? archive.equippedSkinId;
@@ -1107,6 +1127,8 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
           .length,
         interacted,
         moved: tutorialMoved,
+        inventoryOpened: raidInventory.isOpen(),
+        attacked: scene.frame().combat.swing > 0,
         nowMs: performance.now(),
       });
       const signature = `${snapshot.visible}:${snapshot.index}:${snapshot.step?.id ?? ''}`;

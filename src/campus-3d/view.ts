@@ -7,7 +7,7 @@ import { DEFAULT_SKIN_ID, SKIN_DEFINITIONS } from '../modules/save/persistent-sa
 import { CampusEnemyView } from './enemy-view';
 import { DISTRICT_SCENE, toMap, toWorld, type CampusSceneConfig } from './scene-config';
 import type { WorldFrame as TrialFrame } from './world-frame';
-import { PlayerCameraRig, screenFacing, screenToGround } from './camera-rig';
+import { costumeDirectionRow, PlayerCameraRig, screenFacing, screenToGround } from './camera-rig';
 import { ChargingStationView } from './charging-station-view';
 import { CampusNightView } from './night-view';
 import { CampusTreeView } from './tree-view';
@@ -875,10 +875,7 @@ export class CampusView implements WorldView {
     const index = animationFrame(action, facing, elapsedMs);
     if (costumeAim !== undefined) {
       const yaw = this.overview ? 0 : this.renderCameraRig.viewYaw;
-      const row = THREE.MathUtils.euclideanModulo(
-        Math.round((Math.PI / 2 - costumeAim + yaw) / (Math.PI / 4)),
-        8,
-      );
+      const row = costumeDirectionRow(costumeAim, yaw);
       texture.offset.set((index % frames) / frames, (7 - row) / 8);
     } else texture.offset.x = index / (frames * 4);
   }

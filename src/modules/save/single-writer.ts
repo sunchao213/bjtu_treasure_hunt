@@ -4,7 +4,7 @@ export async function acquireSaveLock(
 ): Promise<(() => void) | null> {
   if (!navigator.locks) {
     throw new Error(
-      '存档需要安全连接和 Web Locks：请通过 localhost 或 HTTPS，在较新的 Chrome、Edge 或 Safari 中打开；微信内打不开时请改用系统浏览器。',
+      '当前浏览器缺少 Web Locks，无法安全地独占账号存档。请在 Android 微信中点右上角「…」并选择「在浏览器打开」，或复制链接到 Chrome；请使用 HTTPS。',
     );
   }
   return new Promise((resolve, reject) => {

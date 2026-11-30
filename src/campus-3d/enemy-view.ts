@@ -26,6 +26,7 @@ interface EnemyVisual {
   label: THREE.Sprite;
   key: string;
   started: number;
+  bornAt: number;
   x: number;
   y: number;
   healthValue: number;
@@ -182,6 +183,7 @@ export class CampusEnemyView {
       label,
       key: '',
       started: now,
+      bornAt: now,
       x: NaN,
       y: NaN,
       healthValue: Infinity,
@@ -255,6 +257,9 @@ export class CampusEnemyView {
       texture.offset.x = (anim.repeat === -1 ? step % count : Math.min(step, count - 1)) / count;
       const p = toWorld(enemy.position);
       v.root.position.set(p.x, 0.04, p.z);
+      // Brief scale-in cue prevents enemies from popping into view at full size.
+      const spawnProgress = THREE.MathUtils.clamp((now - v.bornAt) / 650, 0, 1);
+      v.root.scale.setScalar(0.25 + spawnProgress * 0.75);
       v.billboard.quaternion.copy(camera.quaternion);
       const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
       if (

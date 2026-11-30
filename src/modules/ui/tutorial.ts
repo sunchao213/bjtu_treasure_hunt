@@ -13,7 +13,8 @@ import type { RaidPhase } from '../../shared/types/game';
  * 也不碰 world-scene（C）/ search-interaction（A）的实现。
  */
 
-export type TutorialStepId = 'move' | 'light' | 'search' | 'value' | 'extract';
+export type TutorialStepId =
+  'move' | 'light' | 'search' | 'value' | 'inventory' | 'combat' | 'extract';
 
 export interface TutorialStep {
   readonly id: TutorialStepId;
@@ -29,32 +30,44 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
   {
     id: 'move',
     title: '先走出去',
-    body: '用 W A S D 或方向键相对镜头移动；移动鼠标转动视角，Esc 打开设置或继续探索，Tab 打开背包。手机左摇杆移动、右摇杆瞄准，空白地图拖动镜头。',
+    body: 'W A S D / 方向键按镜头方向移动。电脑移动鼠标转向，按 Esc 暂停；手机用左侧大摇杆移动，右侧摇杆控制手电瞄准，手指拖动画面可转动镜头。',
     keys: 'WASD / 方向键 · 移动鼠标转向',
   },
   {
     id: 'light',
     title: '用手电把箱子照出来',
-    body: '物资箱只在开着且有电的手电直接照到时才显露，环境微光、灯站和照明棒都不算。',
+    body: '夜间物资箱只有被开启且有电的手电直接照到才会显露。环境微光、充电灯站和照明棒不会替代手电发现物资。L 开关手电，R 换电池，G 放照明棒。',
     keys: 'L 开关手电 · R 换电池 · G 放照明棒',
   },
   {
     id: 'search',
     title: '靠近，长按 E 搜索',
-    body: `照亮箱子后走近站稳，长按 E 直到读条走完：普通箱 2 秒、中级箱 4 秒、高级箱 6 秒；移动、松手或受伤都会中断。`,
+    body: `照亮箱子后靠近并站稳，长按 E（手机点住交互键）直到读条结束：普通箱 2 秒、中级箱 4 秒、高级箱 6 秒。移动、松手或受伤会中断搜索；背包满时先丢弃低价值物品。`,
     keys: '长按 E（手机：交互键）',
   },
   {
     id: 'value',
     title: `凑够 ${threshold} 价值`,
-    body: `只有本局搜到并还带在身上的物资计入价值，从仓库带入的物品不算。背包只有 6 格，满包后可换掉低价值物品，中级箱更容易找到高价值物资。价值看顶部中央；按 Tab 或点左下角背包管理物品，背包打开时探索继续。`,
+    body: `只有本局搜到且仍在身上的物资计入撤离价值，带入物品不计分。目标为 ${threshold}；查看顶部价值条和地图上的南门撤离标记。中级、高级箱更容易找到高价值物资。`,
     keys: `目标 ${threshold} · 背包 ${RAID_RULES.bagCapacity} 格`,
+  },
+  {
+    id: 'inventory',
+    title: '管理背包与快捷道具',
+    body: '按 Tab 或点左下角背包打开物品栏。选中道具后可使用、丢弃或放进快捷栏；快捷栏可点按或按 1–4 使用。打开背包时对局仍会继续，记得留意怪物和剩余时间。',
+    keys: 'Tab / 背包按钮 · 快捷栏 1–4',
+  },
+  {
+    id: 'combat',
+    title: '识别威胁并应对怪物',
+    body: '留意怪物头顶的状态提示和地面攻击范围。用鼠标左键或空格攻击；抱抱怪可长按 Q 安抚，攻击它会触发变异。受伤会打断搜索和撤离，生命归零则本局失败。',
+    keys: '鼠标左键 / 空格攻击 · 长按 Q 安抚',
   },
   {
     id: 'extract',
     title: '回南门撤离',
-    body: `走到南门撤离区内按 E，停留 ${extractSeconds} 秒；中途受伤、离开区域或价值跌破 ${threshold} 都要重新申请。`,
-    keys: 'E / 侧栏「开始撤离」',
+    body: `携带价值达到 ${threshold} 后进入南门撤离区，按 E 或点击开始撤离并停留 ${extractSeconds} 秒。中途受伤、离开区域或价值跌破目标都会中断读条；撤离成功后本局物资才会带回仓库。`,
+    keys: 'E / 屏幕上的「撤离」按钮',
   },
 ];
 
@@ -66,6 +79,8 @@ export interface TutorialTick {
   readonly bagCount: number;
   readonly interacted: string;
   readonly moved: boolean;
+  readonly inventoryOpened?: boolean;
+  readonly attacked?: boolean;
   readonly stepElapsedMs: number;
 }
 
@@ -75,6 +90,8 @@ const STEP_TIMEOUT_MS: Readonly<Record<TutorialStepId, number>> = {
   light: 25_000,
   search: 30_000,
   value: 30_000,
+  inventory: 30_000,
+  combat: 35_000,
   extract: 45_000,
 };
 
@@ -110,7 +127,11 @@ export function advanceStep(step: TutorialStepId, tick: TutorialTick): TutorialA
       return tick.bagCount > 0 || tick.interacted.includes('拾取') || timedOut ? 'value' : null;
     case 'value':
       // 价值达标，或已经跑到撤离点（准备撤离时也会看到差额提示）。
-      return tick.value >= tick.threshold || tick.inExtractionZone || timedOut ? 'extract' : null;
+      return tick.value >= tick.threshold || tick.inExtractionZone || timedOut ? 'inventory' : null;
+    case 'inventory':
+      return tick.inventoryOpened || timedOut ? 'combat' : null;
+    case 'combat':
+      return tick.attacked || timedOut ? 'extract' : null;
     case 'extract':
       return timedOut ? 'done' : null;
   }
@@ -201,6 +222,8 @@ export function createTutorial({ store }: TutorialOptions): TutorialRunner {
         bagCount: tick.bagCount,
         interacted: tick.interacted,
         moved: tick.moved,
+        inventoryOpened: tick.inventoryOpened,
+        attacked: tick.attacked,
         stepElapsedMs: tick.nowMs - stepStartedAt,
       });
       if (advanced === null) return snapshot(tick.phase);

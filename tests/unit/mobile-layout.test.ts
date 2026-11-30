@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   bindMobileLayout,
+  androidChromeIntentUrl,
   fitMobileStage,
   isTouchDevice,
   isPortraitTouch,
@@ -11,6 +12,12 @@ import {
 
 afterEach(() => vi.unstubAllGlobals());
 describe('mobile landscape coordinates', () => {
+  it('builds a Chrome intent for secure Android WebViews while refusing insecure URLs', () => {
+    expect(androidChromeIntentUrl('https://game.example/raid?map=east#night')).toBe(
+      'intent://game.example/raid?map=east#Intent;scheme=https;package=com.android.chrome;end',
+    );
+    expect(androidChromeIntentUrl('http://game.example/')).toBeNull();
+  });
   it('writes a dimensionless CSS scale so the real mobile artboard fits its viewport', () => {
     const styles = new Map<string, string>();
     const events = { addEventListener: vi.fn(), removeEventListener: vi.fn() };
