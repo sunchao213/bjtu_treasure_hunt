@@ -37,6 +37,9 @@ html[data-touch='true'] #app {
   transform-origin: top left;
   transform: scale(var(--mobile-scale));
 }
+html[data-touch='true'][data-rotated='true'] #app {
+  transform: rotate(90deg) scale(var(--mobile-scale));
+}
 html[data-touch='true'] body {
   width: var(--viewport-width);
   height: var(--viewport-height);
@@ -269,6 +272,9 @@ html[data-touch='true'] dialog {
   overflow: hidden;
   transform-origin: top left;
   transform: scale(var(--mobile-scale));
+}
+html[data-touch='true'][data-rotated='true'] dialog {
+  transform: rotate(90deg) scale(var(--mobile-scale));
 }
 html[data-touch='true'] dialog[open] {
   display: grid;

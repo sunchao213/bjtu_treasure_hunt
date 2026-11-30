@@ -58,9 +58,18 @@ export function fitMobileStage(
   width: number,
   height: number,
   insets: SafeAreaInsets = { top: 0, right: 0, bottom: 0, left: 0 },
+  rotated = false,
 ) {
   const availableWidth = Math.max(0, width - insets.left - insets.right);
   const availableHeight = Math.max(0, height - insets.top - insets.bottom);
+  if (rotated) {
+    const scale = Math.min(availableWidth / 720, availableHeight / 1280);
+    return {
+      scale,
+      left: insets.left + (availableWidth + 720 * scale) / 2,
+      top: insets.top + (availableHeight - 1280 * scale) / 2,
+    };
+  }
   const scale = Math.min(availableWidth / 1280, availableHeight / 720);
   return {
     scale,
@@ -102,7 +111,7 @@ export function bindMobileLayout(app: HTMLElement, onChange: () => void): () => 
     root.dataset.rotated = String(size.rotated);
     root.dataset.compact = String(!touch && size.height < 350);
     app.dataset.mobile = String(touch);
-    const fit = fitMobileStage(width, height, insets);
+    const fit = fitMobileStage(width, height, insets, size.rotated);
     const stageWidth = touch ? 1280 : size.width;
     const stageHeight = touch ? 720 : size.height;
     const viewX = touch ? (viewport?.offsetLeft ?? 0) + fit.left : (viewport?.offsetLeft ?? 0);

@@ -11,16 +11,14 @@ import {
 } from './modules/ui/mobile-layout';
 
 const root = document.getElementById('app')!;
-const orientationGate = document.getElementById('orientation-gate')!;
-let pendingRestore: (() => void) | null = null;
 const touchPointer = matchMedia('(pointer: coarse)');
-const syncOrientationGate = (): void => {
+const syncOrientationLayout = (): void => {
   const viewport = window.visualViewport;
   const width = viewport?.width ?? innerWidth;
   const height = viewport?.height ?? innerHeight;
   const touch = isTouchLayout();
   const portrait = isPortraitTouch(width, height, touch);
-  const fit = fitMobileStage(width, height, touch ? readSafeAreaInsets() : undefined);
+  const fit = fitMobileStage(width, height, touch ? readSafeAreaInsets() : undefined, portrait);
   document.documentElement.style.setProperty('--viewport-width', `${width}px`);
   document.documentElement.style.setProperty('--viewport-height', `${height}px`);
   document.documentElement.style.setProperty('--mobile-scale', String(fit.scale));
@@ -34,22 +32,12 @@ const syncOrientationGate = (): void => {
   );
   document.documentElement.dataset.touch = String(touch);
   document.documentElement.dataset.rotated = String(portrait);
-  root.inert = portrait;
-  orientationGate.hidden = !portrait;
-  if (!portrait && pendingRestore) {
-    const restoreWhenLandscape = pendingRestore;
-    pendingRestore = null;
-    restoreWhenLandscape();
-  }
 };
-window.addEventListener('resize', syncOrientationGate);
-window.visualViewport?.addEventListener('resize', syncOrientationGate);
-screen.orientation?.addEventListener('change', syncOrientationGate);
-touchPointer.addEventListener('change', syncOrientationGate);
-syncOrientationGate();
-document.getElementById('orientation-fullscreen')!.addEventListener('click', () => {
-  void requestLandscape();
-});
+window.addEventListener('resize', syncOrientationLayout);
+window.visualViewport?.addEventListener('resize', syncOrientationLayout);
+screen.orientation?.addEventListener('change', syncOrientationLayout);
+touchPointer.addEventListener('change', syncOrientationLayout);
+syncOrientationLayout();
 if (isTouchLayout()) {
   document.addEventListener('pointerdown', () => void requestLandscape(), {
     once: true,
@@ -253,8 +241,7 @@ function restore(): void {
       showLogin(error instanceof Error ? error.message : '无法验证登录状态，请重试。');
     });
 }
-if (root.inert) pendingRestore = restore;
-else restore();
+restore();
 
 if (import.meta.hot)
   import.meta.hot.dispose(() => {
