@@ -58,6 +58,11 @@ export function fitMobileStage(
   };
 }
 
+/** CSS `scale()` takes a unitless number; viewport positions and sizes use pixels. */
+export function mobileLayoutStyleValue(name: string, value: number): string {
+  return name === 'mobile-scale' ? String(value) : `${value}px`;
+}
+
 /** Inverse of the clockwise CSS rotation, shared by both touch joysticks. */
 export function localTouchDelta(x: number, y: number, rotated: boolean) {
   return rotated ? { x: y, y: -x } : { x, y };
@@ -100,7 +105,7 @@ export function bindMobileLayout(app: HTMLElement, onChange: () => void): () => 
       'view-x': viewX,
       'view-y': viewY,
     }))
-      root.style.setProperty(`--${name}`, `${value}px`);
+      root.style.setProperty(`--${name}`, mobileLayoutStyleValue(name, value));
     onChange();
   };
   window.addEventListener('resize', sync);

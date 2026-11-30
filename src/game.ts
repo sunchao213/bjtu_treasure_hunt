@@ -6,6 +6,7 @@ import './raid-hud.css';
 import './style.css';
 import './mobile-layout.css';
 import './archive-browser.css';
+import './campus-quest.css';
 import './friends.css';
 import './leaderboard.css';
 import './explore-loader.css';
@@ -50,6 +51,7 @@ import { mountShell } from './modules/ui/reference-shell';
 import { createExploreLoader } from './modules/ui/explore-loader';
 import { bindGameRules } from './modules/ui/game-rules';
 import { bindConfirmDialog } from './modules/ui/confirm-dialog';
+import { bindCampusQuestPanel } from './modules/ui/campus-quest-panel';
 import { canStartRaid, shouldShowPrepView } from './modules/ui/prep-view';
 import {
   renderChapterLock,
@@ -1380,10 +1382,6 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
       syncLoadoutSelection();
       notify(`${count} 件装备已放回仓库。`);
     });
-    // 当前没有维修服务，有限耐久武器耗尽后可回商店补充。
-    bagRoot.querySelector<HTMLButtonElement>('[data-bp-repair]')?.addEventListener('click', () => {
-      notify('当前不提供武器维修，可前往商店重新购买。');
-    });
     for (const nav of bagRoot.querySelectorAll<HTMLButtonElement>('[data-bp-nav]')) {
       nav.addEventListener('click', () => {
         if (nav.dataset.bpNav === 'bag') return;
@@ -1394,8 +1392,42 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
         document.querySelector<HTMLButtonElement>(`[data-shop-mode="${mode}"]`)?.focus();
       });
     }
-    element('v19-mission-open').onclick = () =>
-      element<HTMLDialogElement>('v19-mission-dialog').showModal();
+    const missionDialog = element<HTMLDialogElement>('v19-mission-dialog');
+    const campusQuestPanel = bindCampusQuestPanel(element('campus-quest-panel'), {
+      confirmation: confirmDialog,
+    });
+    const renderMissionSnapshot = () => {
+      const archive = save.view();
+      renderLobbyMissions(element('lobby-missions'), archive.unlockedChapterIds);
+      renderPrepGoals(
+        element('prep-goals'),
+        activeQuestChapter(archive.unlockedChapterIds)?.id ?? null,
+      );
+      campusQuestPanel.render({ warehouse: archive.warehouse, currency: archive.currency });
+    };
+    const selectMissionPage = (page: 'mainline' | 'campus') => {
+      const mainline = element('mission-mainline');
+      const campus = element('campus-quest-panel');
+      mainline.hidden = page !== 'mainline';
+      campus.hidden = page !== 'campus';
+      for (const tab of missionDialog.querySelectorAll<HTMLButtonElement>('[data-mission-tab]')) {
+        const selected = tab.dataset.missionTab === page;
+        tab.setAttribute('aria-selected', String(selected));
+        tab.tabIndex = selected ? 0 : -1;
+      }
+      if (page === 'campus') renderMissionSnapshot();
+    };
+    for (const tab of missionDialog.querySelectorAll<HTMLButtonElement>('[data-mission-tab]')) {
+      tab.addEventListener('click', () => {
+        const page = tab.dataset.missionTab;
+        if (page === 'mainline' || page === 'campus') selectMissionPage(page);
+      });
+    }
+    element('v19-mission-open').onclick = () => {
+      renderMissionSnapshot();
+      selectMissionPage('mainline');
+      missionDialog.showModal();
+    };
     element('v19-skin-open').onclick = () =>
       element<HTMLDialogElement>('v19-skin-dialog').showModal();
     element('open-ranking').onclick = () => {

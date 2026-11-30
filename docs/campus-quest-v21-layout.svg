@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" role="img" aria-labelledby="title desc">
+  <title id="title">校园委托 V2.1 页面结构稿</title>
+  <desc id="desc">1280×720 大厅画框里的 1120×600 任务档案弹窗结构：页签、NPC 列表、委托筛选、详情、物品需求、奖励和提交入口。</desc>
+  <defs>
+    <linearGradient id="backdrop" x2="0" y2="1"><stop stop-color="#161313"/><stop offset="1" stop-color="#302319"/></linearGradient>
+    <linearGradient id="paper" x2="0" y2="1"><stop stop-color="#f3dfbb"/><stop offset="1" stop-color="#d7b98e"/></linearGradient>
+    <linearGradient id="selected" x2="0" y2="1"><stop stop-color="#f4d39a"/><stop offset="1" stop-color="#dfb274"/></linearGradient>
+    <style>
+      text { font-family: "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; fill: #38271c; }
+      .small { font-size: 13px; fill: #705743; }
+      .label { font-size: 15px; font-weight: 700; }
+      .muted { fill: #846d55; font-size: 12px; }
+      .panel { fill: #ebd4ad; stroke: #8b6541; stroke-width: 2; }
+      .line { stroke: #b18b5b; stroke-width: 1; }
+    </style>
+  </defs>
+  <rect width="1280" height="720" fill="url(#backdrop)"/>
+  <text x="40" y="38" fill="#f1d3a4" font-size="17" font-weight="700">结构稿 · 1280 × 720</text>
+  <text x="40" y="61" fill="#c3a47a" font-size="12">大厅任务入口 → 主线档案 / 校园委托</text>
+
+  <rect x="80" y="60" width="1120" height="600" rx="18" fill="#4a2e1c" opacity=".96" stroke="#9d7047" stroke-width="7"/>
+  <rect x="92" y="72" width="1096" height="576" rx="13" fill="url(#paper)" stroke="#61412b" stroke-width="2"/>
+  <text x="120" y="111" font-size="24" font-weight="800">校园事务档案室</text>
+  <text x="1130" y="108" text-anchor="end" class="small">委托总览 · 8 条开放 / 6 条筹备中</text>
+  <rect x="1140" y="83" width="28" height="28" rx="6" fill="#7a482d"/>
+  <path d="m1148 91 12 12m0-12-12 12" stroke="#f6e4c5" stroke-width="2"/>
+  <line x1="112" y1="126" x2="1168" y2="126" class="line"/>
+
+  <rect x="112" y="139" width="170" height="36" rx="8" fill="#7a5334"/>
+  <text x="197" y="163" text-anchor="middle" fill="#f6e6c8" font-size="15" font-weight="700">主线档案</text>
+  <rect x="292" y="139" width="170" height="36" rx="8" fill="url(#selected)" stroke="#995d31" stroke-width="2"/>
+  <text x="377" y="163" text-anchor="middle" font-size="15" font-weight="800">校园委托</text>
+  <rect x="1000" y="139" width="168" height="36" rx="18" fill="#ead6b3" stroke="#b28b5c"/>
+  <text x="1084" y="162" text-anchor="middle" class="small">进行中 8　·　已归档 0</text>
+
+  <rect x="112" y="190" width="286" height="432" rx="10" fill="#e7d0a8" stroke="#b18b5b"/>
+  <text x="132" y="219" class="label">委托人</text>
+  <text x="376" y="219" text-anchor="end" class="muted">7 位 NPC</text>
+  <line x1="128" y1="232" x2="382" y2="232" class="line"/>
+  <rect x="124" y="239" width="262" height="49" rx="8" fill="url(#selected)" stroke="#a66a35" stroke-width="2"/>
+  <g font-size="11">
+    <circle cx="153" cy="263" r="17" fill="#a77b50"/><text x="153" y="267" text-anchor="middle" fill="#fff1d8" font-size="12" font-weight="700">林</text>
+    <text x="180" y="258" class="label">林知夏</text><text x="180" y="274" class="muted">新闻传播 · 进行中 2 / 已归档 0</text>
+    <circle cx="153" cy="313" r="17" fill="#9f805f"/><text x="153" y="317" text-anchor="middle" fill="#fff1d8" font-size="12" font-weight="700">周</text>
+    <text x="180" y="308" class="label">周予安</text><text x="180" y="324" class="muted">计算机 · 进行中 2 / 已归档 0</text>
+    <circle cx="153" cy="363" r="17" fill="#9f805f"/><text x="153" y="367" text-anchor="middle" fill="#fff1d8" font-size="12" font-weight="700">沈</text>
+    <text x="180" y="358" class="label">沈文清</text><text x="180" y="374" class="muted">校史整理 · 进行中 2 / 已归档 0</text>
+    <circle cx="153" cy="413" r="17" fill="#9f805f"/><text x="153" y="417" text-anchor="middle" fill="#fff1d8" font-size="12" font-weight="700">陈</text>
+    <text x="180" y="408" class="label">陈师傅</text><text x="180" y="424" class="muted">旧仓库 · 进行中 2 / 已归档 0</text>
+    <circle cx="153" cy="463" r="17" fill="#9f805f"/><text x="153" y="467" text-anchor="middle" fill="#fff1d8" font-size="12" font-weight="700">顾</text>
+    <text x="180" y="458" class="label">顾言川</text><text x="180" y="474" class="muted">互助组 · 筹备中 2</text>
+    <circle cx="153" cy="513" r="17" fill="#9f805f"/><text x="153" y="517" text-anchor="middle" fill="#fff1d8" font-size="12" font-weight="700">唐</text>
+    <text x="180" y="508" class="label">唐可欣</text><text x="180" y="524" class="muted">互助组 · 筹备中 2</text>
+    <circle cx="153" cy="563" r="17" fill="#81705b"/><text x="153" y="567" text-anchor="middle" fill="#fff1d8" font-size="12" font-weight="700">S</text>
+    <text x="180" y="558" class="label">S-0</text><text x="180" y="574" class="muted">匿名委托者 · 筹备中 2</text>
+  </g>
+
+  <rect x="412" y="190" width="756" height="432" rx="10" fill="#f0debd" stroke="#b18b5b"/>
+  <text x="438" y="222" font-size="20" font-weight="800">林知夏</text><text x="1144" y="220" text-anchor="end" class="small">信任 Lv.1　·　完成 0 / 2</text>
+  <text x="438" y="247" class="small">委托状态</text>
+  <rect x="515" y="231" width="112" height="32" rx="16" fill="#9a5c30"/><text x="571" y="252" text-anchor="middle" fill="#fff1d8" font-size="13" font-weight="700">进行中 · 2</text>
+  <rect x="636" y="231" width="112" height="32" rx="16" fill="#e5d0ad" stroke="#c0a077"/><text x="692" y="252" text-anchor="middle" class="small">已归档 · 0</text>
+  <line x1="432" y1="276" x2="1148" y2="276" class="line"/>
+
+  <rect x="438" y="291" width="335" height="48" rx="8" fill="url(#selected)" stroke="#a66a35" stroke-width="2"/>
+  <text x="454" y="321" class="label">01　校园纪念物</text><text x="752" y="321" text-anchor="end" class="muted">可提交</text>
+  <rect x="786" y="291" width="356" height="48" rx="8" fill="#ead8b9" stroke="#c0a077"/>
+  <text x="802" y="321" class="label">02　特别的书桌视野</text><text x="1120" y="321" text-anchor="end" class="muted">材料不足</text>
+
+  <text x="438" y="375" font-size="18" font-weight="800">校园纪念物</text>
+  <text x="438" y="401" class="small">最近在整理校园相册，想收集能代表校园生活的小物件。</text>
+  <text x="438" y="435" class="label">所需藏品　·　仓库现货</text>
+  <rect x="438" y="447" width="216" height="62" rx="8" fill="#e4cda6"/><rect x="666" y="447" width="216" height="62" rx="8" fill="#e4cda6"/><rect x="894" y="447" width="248" height="62" rx="8" fill="#e4cda6"/>
+  <rect x="450" y="459" width="38" height="38" rx="6" fill="#c6aa7d"/><text x="499" y="472" class="small">校训徽章</text><text x="499" y="493" class="label">1 / 1</text>
+  <rect x="678" y="459" width="38" height="38" rx="6" fill="#c6aa7d"/><text x="727" y="472" class="small">靠窗座凭证</text><text x="727" y="493" class="label">0 / 1 · 缺 1</text>
+  <rect x="906" y="459" width="38" height="38" rx="6" fill="#c6aa7d"/><text x="955" y="472" class="small">草稿纸</text><text x="955" y="493" class="label">4 / 1</text>
+
+  <text x="438" y="544" class="label">任务奖励</text><text x="438" y="569" class="small">140 交子　+　信任 +1</text>
+  <text x="438" y="600" class="muted">仓库可交 · 至少 3 件 / 2 种；提交后扣除。</text>
+  <rect x="946" y="538" width="196" height="56" rx="9" fill="#9a5c30" opacity=".48"/>
+  <text x="1044" y="572" text-anchor="middle" fill="#f8ead1" font-size="16" font-weight="800">提交委托</text>
+  <text x="1038" y="611" text-anchor="middle" class="muted">材料不足时禁用</text>
+
+  <text x="1098" y="690" text-anchor="end" fill="#ddc098" font-size="12">中央内容约 1120 × 600 · 触屏端改为上下层级</text>
+</svg>

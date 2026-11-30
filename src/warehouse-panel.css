@@ -120,7 +120,9 @@
   padding: 0;
   border: 0;
   background: url('/assets/ui/warehouse/v5/slot.png') 0 0 / 100% 100% no-repeat;
-  image-rendering: pixelated;
+  /* 槽位常被整体缩放到 0.57 之类的非整数倍，pixelated 的最近邻采样会丢掉整行，
+     在渐变上留下一条条横纹（摩尔纹）。这里改回平滑采样，pixelated 只留给图标。 */
+  image-rendering: auto;
   color: #ffe8ad;
   font: inherit;
   cursor: pointer;
@@ -202,7 +204,7 @@
   z-index: 20;
   pointer-events: none;
   background: url('/assets/ui/warehouse/v5/slot.png') 0 0 / 100% 100% no-repeat;
-  image-rendering: pixelated;
+  image-rendering: auto;
   filter: drop-shadow(0 0 8px #000000cc) brightness(1.1);
   opacity: 0.92;
 }

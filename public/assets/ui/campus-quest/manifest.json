@@ -1,0 +1,138 @@
+{
+  "source": "UI素材\\任务\\委托-进行中.png",
+  "canvas": [
+    1672,
+    941
+  ],
+  "coordinateSystem": "source PNG pixels, origin at top-left",
+  "assets": {
+    "book-shell.png": {
+      "crop": [
+        0,
+        0,
+        1672,
+        941
+      ],
+      "note": "Page content cleared; book binding and pixel frame retained on the original 16:9 canvas."
+    },
+    "tab-mainline.png": {
+      "crop": [
+        27,
+        69,
+        279,
+        163
+      ],
+      "polygon": "Mainline page tab, label baked in."
+    },
+    "tab-campus-selected.png": {
+      "crop": [
+        25,
+        158,
+        281,
+        252
+      ],
+      "polygon": "Selected campus tab, label baked in."
+    },
+    "npc-lin-zhixia.png": {
+      "crop": [
+        340,
+        145,
+        432,
+        238
+      ]
+    },
+    "npc-zhou-yuan.png": {
+      "crop": [
+        337,
+        252,
+        433,
+        349
+      ]
+    },
+    "npc-shen-wenqing.png": {
+      "crop": [
+        337,
+        355,
+        433,
+        452
+      ]
+    },
+    "npc-chen-shifu.png": {
+      "crop": [
+        337,
+        456,
+        433,
+        554
+      ]
+    },
+    "npc-gu-yanchuan.png": {
+      "crop": [
+        337,
+        557,
+        433,
+        655
+      ]
+    },
+    "npc-tang-kexin.png": {
+      "crop": [
+        337,
+        659,
+        433,
+        756
+      ]
+    },
+    "npc-s-0.png": {
+      "crop": [
+        337,
+        757,
+        433,
+        855
+      ]
+    },
+    "button-submit.png": {
+      "crop": [
+        1207,
+        796,
+        1490,
+        893
+      ],
+      "polygon": "Submit label baked in."
+    },
+    "postcard-campus.png": {
+      "crop": [
+        1271,
+        22,
+        1509,
+        199
+      ],
+      "polygon": "Decorative campus postcard."
+    },
+    "status-active.png": {
+      "crop": [
+        840,
+        122,
+        967,
+        171
+      ],
+      "note": "State label only; runtime count is separate."
+    },
+    "status-archive.png": {
+      "crop": [
+        1035,
+        122,
+        1186,
+        171
+      ],
+      "note": "State label only; runtime count is separate."
+    },
+    "stamp-complete.png": {
+      "crop": [
+        1371,
+        244,
+        1517,
+        321
+      ],
+      "polygon": "Archived completion stamp."
+    }
+  }
+}

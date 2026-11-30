@@ -74,8 +74,9 @@
    素材 currency-badge-with-jiaozi.png 244×70，凹槽在素材 (80..230, 9..55)，中心 y=32。
    文件名沿用美术定稿原名（不再用短名 currency-badge.png）：同名换图会被浏览器
    heuristic 缓存顶掉，改名让旧缓存失效（2026-11-26 顺手加固，见 server 端 no-cache）。
-   数字右对齐、垂直居中：flex 内容区去掉 6px 下内边后中心正好落在凹槽中心，
-   右端 244-19=225，距凹槽右端 230 留 5px 气口（与 compose 示例数值一致）。
+   数字改为左对齐、紧贴交子圆币（与仓库面板「总价值」的排法一致）：
+   圆币在素材 (22..52)，凹槽内区左缘约 83；数字从 90 起排，落在凹槽内、
+   距圆币约 38px，不再甩到徽章最右端。垂直居中仍靠 6px 下内边对齐凹槽中心。
    必须提层：.bp-wh（844,24 起 790×890）与徽章 (1375,4) 重叠，DOM 顺序又在后面，
    不提层时币的大半和数字都被仓库面板底图盖住，只露顶部 20px（2026-11-26「交子
    只剩半枚、凹槽无数字」的根因，元素遮挡而非素材/缓存）。5 > 面板(auto)，
@@ -92,8 +93,8 @@
   image-rendering: pixelated;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  padding-right: 19px;
+  justify-content: flex-start;
+  padding-left: 90px;
   padding-bottom: 6px;
   font-size: 22px;
   line-height: 1;
@@ -247,19 +248,12 @@
   outline-offset: -3px;
 }
 
-/* 底部两个按钮的热区（图标与文字都在底图里） */
+/* 底部按钮的热区（图标与文字都在底图里）；按钮已在底图上水平居中于面板 */
 .bp-hot-put-all {
-  left: 239px;
+  left: 167px;
   top: 705px;
   width: 285px;
   height: 86px;
-}
-.bp-hot-repair {
-  left: 34px;
-  top: 686px;
-  width: 100px;
-  height: 100px;
-  border-radius: 50%;
 }
 .bp-hot-put-all:disabled {
   filter: grayscale(0.5) brightness(0.7);

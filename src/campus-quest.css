@@ -1,0 +1,503 @@
+.campus-mission-dialog {
+  box-sizing: border-box;
+  width: 1120px;
+  height: 600px;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  color: #3a291c;
+  background: transparent;
+  box-shadow: none;
+}
+.campus-mission-dialog:has(#mission-mainline:not([hidden])) {
+  height: 460px;
+}
+.campus-mission-dialog:has(#mission-mainline:not([hidden])) .campus-mission-frame {
+  height: 460px;
+}
+.campus-mission-dialog::backdrop {
+  background: rgb(8 5 4 / 80%);
+}
+.campus-mission-frame {
+  position: relative;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: 40px 38px minmax(0, 1fr);
+  gap: 8px;
+  width: 1120px;
+  height: 600px;
+  padding: 13px 18px 17px;
+  overflow: hidden;
+  border: 10px solid #5d3823;
+  border-radius: 18px;
+  background:
+    linear-gradient(90deg, rgb(128 83 45 / 9%), transparent 48%, rgb(128 83 45 / 6%)),
+    linear-gradient(90deg, transparent 49.6%, rgb(119 83 51 / 13%) 50%, transparent 50.4%),
+    linear-gradient(180deg, #f0ddb9, #ddc093);
+  box-shadow:
+    inset 0 0 0 2px #a57b4e,
+    inset 0 0 36px rgb(106 68 38 / 18%),
+    0 16px 48px rgb(0 0 0 / 45%);
+}
+.campus-mission-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 30px;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 0 2px 6px;
+  border-bottom: 1px solid #b28b5b;
+}
+.campus-mission-header h2 {
+  margin: 0;
+  color: #3a291c;
+  font:
+    800 22px 'Zpix',
+    'Microsoft YaHei',
+    sans-serif;
+}
+.campus-mission-header > span {
+  color: #775a3d;
+  font-size: 12px;
+}
+.campus-mission-header > button {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid #8d6340;
+  border-radius: 6px;
+  color: #f8e7ca;
+  background: #72472b;
+  font:
+    22px/1 'Microsoft YaHei',
+    sans-serif;
+  cursor: pointer;
+}
+.campus-mission-tabs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.campus-mission-tabs button {
+  min-width: 150px;
+  height: 36px;
+  padding: 0 18px;
+  border: 1px solid #9d7852;
+  border-radius: 8px;
+  color: #5c422d;
+  background: #e6d1ad;
+  font-weight: 700;
+  cursor: pointer;
+}
+.campus-mission-tabs button[aria-selected='true'] {
+  border: 2px solid #9b5d32;
+  color: #38271b;
+  background: linear-gradient(#f5d69d, #dfb779);
+  box-shadow: inset 0 0 0 1px rgb(255 245 221 / 65%);
+}
+.mission-mainline,
+.campus-quest-panel {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.mission-mainline[hidden],
+.campus-quest-panel[hidden] {
+  display: none;
+}
+.mission-mainline {
+  display: grid;
+  grid-template-rows: auto auto auto;
+  align-content: start;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid #b18b5b;
+  border-radius: 10px;
+  background: rgb(239 221 188 / 80%);
+  overflow-y: auto;
+}
+.mission-mainline #lobby-missions {
+  align-content: start;
+  margin: 0;
+  overflow-y: auto;
+}
+.mission-mainline .lobby-mission-strip {
+  min-height: 76px;
+  padding: 12px 16px;
+  border-color: #a88355;
+  border-radius: 8px;
+  color: #392719;
+  background: #f2e2c2;
+}
+.mission-mainline .lobby-mission-strip b {
+  color: #392719;
+  font-size: 17px;
+  line-height: 1.4;
+}
+.mission-mainline .lobby-mission-strip small {
+  color: #60472f;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.mission-mainline .mission-status {
+  border-color: #946c40;
+  border-radius: 5px;
+  color: #4b321d;
+  background: #f8ebd1;
+  font-size: 12px;
+  font-weight: 700;
+}
+.mission-mainline .mission-status.active {
+  border-color: #946c40;
+  color: #4b321d;
+  background: #f8ebd1;
+}
+.mission-mainline .prep-goals {
+  margin: 0;
+  color: #513b27;
+}
+.mission-mainline .prep-goals li {
+  padding: 10px 14px;
+  border-color: #a88355;
+  border-left-width: 4px;
+  border-radius: 7px;
+  color: #3c2a1e;
+  background: #f5e8cf;
+  font-size: 14px;
+}
+.mission-mainline .prep-goals li b {
+  color: #392719;
+  font-size: 15px;
+}
+.mission-mainline .prep-goals span {
+  color: #60472f;
+  font-size: 12px;
+}
+.mission-mainline #tutorial-restart {
+  justify-self: end;
+  width: auto;
+  min-width: 190px;
+  margin-top: 0;
+  padding: 10px 18px;
+  border: 1px solid #8c6139;
+  color: #fff1d7;
+  background: #71482d;
+  font-size: 13px;
+  font-weight: 700;
+}
+.mission-mainline #tutorial-restart:hover {
+  background: #865a38;
+}
+.campus-quest-panel {
+  display: block;
+}
+.campus-quest-layout {
+  display: grid;
+  grid-template-columns: 286px minmax(0, 1fr);
+  gap: 14px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.campus-quest-npcs,
+.campus-quest-detail {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid #b18b5b;
+  border-radius: 10px;
+  background: rgb(238 220 187 / 86%);
+}
+.campus-quest-npcs {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.campus-quest-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 7px 7px;
+  border-bottom: 1px solid #bc9b6e;
+}
+.campus-quest-section-head h3,
+.campus-quest-section-head small {
+  margin: 0;
+}
+.campus-quest-section-head h3 {
+  font-size: 15px;
+}
+.campus-quest-section-head small,
+.campus-quest-npc-info small {
+  color: #7b6043;
+  font-size: 11px;
+}
+.campus-quest-npc {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: #3d2b1e;
+  text-align: left;
+  background: transparent;
+  cursor: pointer;
+}
+.campus-quest-npc:hover,
+.campus-quest-npc.is-selected {
+  border-color: #a16a3a;
+  background: linear-gradient(#f3d79f, #e4bd7f);
+}
+.campus-quest-avatar {
+  display: grid;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 1px solid #a78358;
+  border-radius: 50%;
+  color: #fff1d8;
+  background: #98724c;
+  font-size: 14px;
+  font-weight: 800;
+}
+.campus-quest-npc-info {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.campus-quest-npc-info strong {
+  font-size: 14px;
+}
+.campus-quest-npc-info small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.campus-quest-npc-info .campus-quest-npc-count {
+  color: #85633d;
+  font-size: 10px;
+}
+.campus-quest-detail {
+  display: grid;
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+  gap: 8px;
+  padding: 12px 14px;
+  overflow: hidden;
+}
+.campus-quest-detail-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 4px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #bc9b6e;
+}
+.campus-quest-detail-head h3 {
+  margin: 0;
+  font-size: 20px;
+}
+.campus-quest-detail-head p {
+  grid-column: 1;
+  margin: 0;
+  color: #775a3d;
+  font-size: 11px;
+}
+.campus-quest-filters {
+  display: flex;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  gap: 8px;
+}
+.campus-quest-filter {
+  min-width: 108px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid #c1a177;
+  border-radius: 17px;
+  color: #61482e;
+  background: #e8d3b0;
+  cursor: pointer;
+}
+.campus-quest-filter.is-selected {
+  border-color: #89522f;
+  color: #fff1da;
+  background: #8b542f;
+}
+.campus-quest-overview {
+  margin: 0;
+  color: #856745;
+  font-size: 11px;
+  text-align: right;
+}
+.campus-quest-task-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.campus-quest-task-tab {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  min-height: 42px;
+  padding: 6px 12px;
+  border: 1px solid #c1a177;
+  border-radius: 8px;
+  color: #493521;
+  text-align: left;
+  background: #ead7b7;
+  cursor: pointer;
+}
+.campus-quest-task-tab.is-selected {
+  border: 2px solid #a36634;
+  background: linear-gradient(#f5d69d, #e3bc80);
+}
+.campus-quest-task-tab small {
+  flex: 0 0 auto;
+  color: #866544;
+  font-size: 10px;
+}
+.campus-quest-task-body {
+  display: grid;
+  grid-template-rows: auto auto auto auto auto auto;
+  align-content: start;
+  gap: 7px;
+  min-width: 0;
+  min-height: 0;
+  padding: 2px 4px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.campus-quest-task-body h4,
+.campus-quest-task-body h5,
+.campus-quest-description {
+  margin: 0;
+}
+.campus-quest-task-body h4 {
+  font-size: 18px;
+}
+.campus-quest-description {
+  min-height: 34px;
+  color: #60482e;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.campus-quest-task-body h5 {
+  font-size: 13px;
+}
+.campus-quest-items {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.campus-quest-items li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 58px;
+  padding: 6px 9px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: #e6cfa8;
+}
+.campus-quest-items li.is-missing {
+  border-color: #b96b4d;
+  background: #edd0b4;
+}
+.campus-quest-items img {
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.campus-quest-items li > span {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+.campus-quest-items small {
+  overflow: hidden;
+  color: #755a3a;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.campus-quest-items strong {
+  color: #49311f;
+  font-size: 13px;
+}
+.campus-quest-items .is-missing strong {
+  color: #9b422e;
+}
+.campus-quest-footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 196px;
+  align-items: center;
+  gap: 16px;
+}
+.campus-quest-reward {
+  display: grid;
+  gap: 5px;
+  color: #4d3621;
+  font-size: 13px;
+}
+.campus-quest-reward strong {
+  font-size: 14px;
+}
+.campus-quest-submit {
+  min-height: 52px;
+  border: 2px solid #704225;
+  border-radius: 8px;
+  color: #fff0d4;
+  background: linear-gradient(#a86637, #814b2c);
+  box-shadow: inset 0 0 0 1px rgb(255 225 179 / 45%);
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.campus-quest-submit:disabled {
+  border-color: #b28d64;
+  color: #f5e6cc;
+  background: #bd9871;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+.campus-quest-note,
+.campus-quest-empty {
+  margin: 0;
+  color: #795b3b;
+  font-size: 11px;
+}
+.campus-quest-empty {
+  align-self: center;
+  justify-self: center;
+  padding: 24px;
+}
+.campus-mission-dialog :is(button, [tabindex='0']):focus-visible {
+  outline: 3px solid #57402c;
+  outline-offset: 2px;
+}
+
+html[data-touch='true'] .campus-mission-dialog .campus-mission-frame {
+  position: absolute;
+  top: 60px;
+  left: 80px;
+  margin: 0;
+}

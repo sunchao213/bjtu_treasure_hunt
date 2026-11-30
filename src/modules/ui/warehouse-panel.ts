@@ -599,6 +599,17 @@ function valueOf(itemId: string): number {
   return definition ? (itemValueFor(definition) ?? 0) : 0;
 }
 
+/** 当前仓库格内物品的总价值；已标记带入背包的实例不计入。 */
+export function warehouseTotalValue(
+  items: readonly ItemInstance[],
+  carriedIds: ReadonlySet<string> = new Set(),
+): number {
+  return aggregate(items).reduce(
+    (sum, entry) => sum + (carriedIds.has(entry.instanceId) ? 0 : valueOf(entry.itemId)),
+    0,
+  );
+}
+
 /** 全仓库条目按 state.order 排好；已带入背包的实例不占格子（原位空出来）；order 里没有的新实例接在末尾 */
 function orderedEntries(state: PanelState, carried: ReadonlySet<string>): Entry[] {
   const all = aggregate(state.items);
@@ -735,9 +746,7 @@ function paint(panel: HTMLElement): void {
 
   const total = panel.querySelector<HTMLElement>('[data-wh-value]');
   if (total) {
-    // 总价值按全部持有物品算：带入背包的仍是自己的东西，数值不随带入波动
-    const value = aggregate(state.items).reduce((sum, entry) => sum + valueOf(entry.itemId), 0);
-    total.textContent = String(value);
+    total.textContent = String(warehouseTotalValue(state.items, carried));
   }
 
   for (const button of panel.querySelectorAll<HTMLElement>('[data-wh-filter]')) {

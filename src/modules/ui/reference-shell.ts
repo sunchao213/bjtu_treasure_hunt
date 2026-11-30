@@ -68,10 +68,24 @@ export function prepViewMarkup(): string {
               <p class="v19-sr-only" id="lobby-prepare-title">行前准备</p>
             </div>
 
-            <dialog id="v19-mission-dialog" class="v19-dialog" aria-labelledby="v19-mission-title">
-              <header><h2 id="v19-mission-title">本局任务</h2><button type="button" data-v19-close>关闭</button></header>
-              <div id="lobby-missions"></div><ol id="prep-goals" class="prep-goals" aria-label="本局目标"></ol>
-              <button id="tutorial-restart" class="secondary" type="button">重看新手引导</button>
+            <dialog id="v19-mission-dialog" class="v19-dialog campus-mission-dialog" aria-labelledby="v19-mission-title">
+              <div class="campus-mission-frame">
+                <header class="campus-mission-header">
+                  <h2 id="v19-mission-title">校园事务档案室</h2>
+                  <span>委托总览 · 8 条开放 / 6 条筹备中</span>
+                  <button type="button" data-v19-close aria-label="关闭任务档案">×</button>
+                </header>
+                <div class="campus-mission-tabs" role="tablist" aria-label="任务档案分类">
+                  <button id="mission-tab-mainline" type="button" role="tab" aria-selected="true" aria-controls="mission-mainline" data-mission-tab="mainline">主线档案</button>
+                  <button id="mission-tab-campus" type="button" role="tab" aria-selected="false" aria-controls="campus-quest-panel" data-mission-tab="campus">校园委托</button>
+                </div>
+                <section id="mission-mainline" class="mission-mainline" role="tabpanel" aria-labelledby="mission-tab-mainline">
+                  <div id="lobby-missions"></div>
+                  <ol id="prep-goals" class="prep-goals" aria-label="本局目标"></ol>
+                  <button id="tutorial-restart" class="secondary" type="button">重看新手引导</button>
+                </section>
+                <section id="campus-quest-panel" class="campus-quest-panel" role="tabpanel" aria-labelledby="mission-tab-campus" hidden></section>
+              </div>
             </dialog>
             <dialog id="v19-skin-dialog" class="v19-dialog" aria-labelledby="v19-skin-title">
               <header><h2 id="v19-skin-title">时装</h2><button type="button" data-v19-close>关闭</button></header>
@@ -95,7 +109,6 @@ export function prepViewMarkup(): string {
                   <span class="bp-load"><b data-bp-load>0</b><i>/ ${BAG_CAPACITY}</i></span>
                   <div class="bp-bag-grid" data-bp-bag-grid role="group" aria-label="随身背包"></div>
                   <button class="bp-hot bp-hot-put-all" data-bp-put-all type="button" aria-label="一键放入仓库"></button>
-                  <button class="bp-hot bp-hot-repair" data-bp-repair type="button" aria-label="维修全部"></button>
                 </div>
                 <div id="warehouse-panel" class="bp-wh">${warehousePanelMarkup()}</div>
               </div>

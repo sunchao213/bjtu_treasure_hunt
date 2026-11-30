@@ -5,6 +5,7 @@ import {
   isPortraitTouch,
   landscapeSize,
   localTouchDelta,
+  mobileLayoutStyleValue,
 } from '../../src/modules/ui/mobile-layout';
 
 describe('mobile landscape coordinates', () => {
@@ -34,6 +35,10 @@ describe('mobile landscape coordinates', () => {
     expect(fitMobileStage(844, 390)).toMatchObject({ scale: 390 / 720, top: 0 });
     expect(fitMobileStage(844, 390).left).toBeCloseTo(75.33, 2);
     expect(fitMobileStage(1280, 720)).toEqual({ scale: 1, left: 0, top: 0 });
+  });
+  it('keeps the transform scale unitless while viewport coordinates retain pixel units', () => {
+    expect(mobileLayoutStyleValue('mobile-scale', 390 / 720)).toBe(String(390 / 720));
+    expect(mobileLayoutStyleValue('view-x', 75.33)).toBe('75.33px');
   });
   it('keeps the stage inside display cutouts and safe-area insets', () => {
     const fit = fitMobileStage(844, 390, { top: 12, right: 24, bottom: 24, left: 44 });
