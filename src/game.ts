@@ -1034,6 +1034,32 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
     inventoryToggleButton.addEventListener('touchend', activateInventoryFromTouch, {
       passive: false,
     });
+    const activatePortraitInventoryFromDocument = (event: Event) => {
+      if (document.documentElement.dataset.rotated !== 'true') return;
+      const pointerType = 'pointerType' in event ? String((event as PointerEvent).pointerType) : '';
+      if (!isTouchActivationEvent(event.type, pointerType)) return;
+      const touch = 'changedTouches' in event ? (event as TouchEvent).changedTouches[0] : undefined;
+      const point = touch
+        ? { x: touch.clientX, y: touch.clientY }
+        : { x: (event as PointerEvent).clientX, y: (event as PointerEvent).clientY };
+      const rect = inventoryToggleButton.getBoundingClientRect();
+      if (
+        point.x < rect.left ||
+        point.x > rect.right ||
+        point.y < rect.top ||
+        point.y > rect.bottom
+      )
+        return;
+      activateInventoryFromTouch(event);
+    };
+    document.addEventListener('pointerup', activatePortraitInventoryFromDocument, {
+      capture: true,
+      passive: false,
+    });
+    document.addEventListener('touchend', activatePortraitInventoryFromDocument, {
+      capture: true,
+      passive: false,
+    });
     element('open-raid-settings').onclick = () => {
       if (raidSettings.open || !['active', 'extracting'].includes(activeController.getView().phase))
         return;

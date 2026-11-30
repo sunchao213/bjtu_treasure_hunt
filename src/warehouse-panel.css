@@ -127,6 +127,11 @@
   font: inherit;
   cursor: pointer;
   overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 /* 稀有度底色：只染图标区，名称栏保持木色（贴图里已烘好分界线） */
 .wh-slot[data-rarity='common'],

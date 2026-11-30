@@ -250,6 +250,12 @@ function mountDrag(panel: HTMLElement, root: HTMLElement, options: WarehousePane
   const beginDrag = (event: PointerEvent, slot: HTMLElement, source: 'warehouse' | 'bag'): void => {
     const fromId = source === 'warehouse' ? slot.dataset.item : slot.dataset.bpInstance;
     if (event.button !== 0 || !fromId) return;
+    if (event.pointerType === 'touch') event.preventDefault();
+    try {
+      slot.setPointerCapture(event.pointerId);
+    } catch {
+      // Older embedded WebViews may not implement pointer capture.
+    }
     dragState = {
       pointerId: event.pointerId,
       fromId,
@@ -313,6 +319,8 @@ function mountDrag(panel: HTMLElement, root: HTMLElement, options: WarehousePane
     suppressClick = true;
     drag.hover?.removeAttribute('data-drop');
     drag.slot.removeAttribute('data-dragging');
+    if (drag.slot.hasPointerCapture?.(event.pointerId))
+      drag.slot.releasePointerCapture?.(event.pointerId);
     drag.ghost?.remove();
     const target = dropTargetAt(event.clientX, event.clientY, drag);
     const cross = options.crossDrag;
@@ -334,9 +342,12 @@ function mountDrag(panel: HTMLElement, root: HTMLElement, options: WarehousePane
   });
 
   window.addEventListener('pointercancel', () => {
-    dragState?.hover?.removeAttribute('data-drop');
-    dragState?.slot.removeAttribute('data-dragging');
-    dragState?.ghost?.remove();
+    const drag = dragState;
+    drag?.hover?.removeAttribute('data-drop');
+    drag?.slot.removeAttribute('data-dragging');
+    if (drag?.slot.hasPointerCapture?.(drag.pointerId))
+      drag.slot.releasePointerCapture?.(drag.pointerId);
+    drag?.ghost?.remove();
     dragState = null;
   });
 }
