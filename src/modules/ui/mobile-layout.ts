@@ -18,6 +18,11 @@ export const isTouchLayout = (): boolean =>
     navigator.userAgent,
     navigator.platform,
   );
+
+/** Touch end events that should activate a button in embedded mobile WebViews. */
+export function isTouchActivationEvent(eventType: string, pointerType = ''): boolean {
+  return eventType === 'touchend' || (eventType === 'pointerup' && pointerType === 'touch');
+}
 export const isPortraitTouch = (width: number, height: number, touch: boolean): boolean =>
   touch && height > width;
 

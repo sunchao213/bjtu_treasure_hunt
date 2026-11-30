@@ -3,6 +3,7 @@ import {
   bindMobileLayout,
   androidChromeIntentUrl,
   fitMobileStage,
+  isTouchActivationEvent,
   isTouchDevice,
   isPortraitTouch,
   landscapeSize,
@@ -12,6 +13,12 @@ import {
 
 afterEach(() => vi.unstubAllGlobals());
 describe('mobile landscape coordinates', () => {
+  it('recognizes WebView touch releases without treating mouse events as taps', () => {
+    expect(isTouchActivationEvent('pointerup', 'touch')).toBe(true);
+    expect(isTouchActivationEvent('touchend')).toBe(true);
+    expect(isTouchActivationEvent('pointerup', 'mouse')).toBe(false);
+    expect(isTouchActivationEvent('click')).toBe(false);
+  });
   it('builds a Chrome intent for secure Android WebViews while refusing insecure URLs', () => {
     expect(androidChromeIntentUrl('https://game.example/raid?map=east#night')).toBe(
       'intent://game.example/raid?map=east#Intent;scheme=https;package=com.android.chrome;end',

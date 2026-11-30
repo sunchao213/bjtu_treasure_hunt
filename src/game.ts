@@ -18,7 +18,12 @@ import './map-select.css';
 import { bindMapSelect } from './modules/ui/map-select';
 import { canSelectMap, type PlayMapId } from './config/map-access';
 import './immersive.css';
-import { bindMobileLayout, isTouchLayout, requestLandscape } from './modules/ui/mobile-layout';
+import {
+  bindMobileLayout,
+  isTouchActivationEvent,
+  isTouchLayout,
+  requestLandscape,
+} from './modules/ui/mobile-layout';
 import { GameFullscreen } from './modules/ui/game-fullscreen';
 import { createGame } from './app/create-game';
 import {
@@ -1001,7 +1006,34 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
       if (!raidInventory.isOpen()) scene.captureMouse();
       render();
     };
-    element('toggle-inventory').onclick = toggleInventory;
+    // Some Android WeChat WebViews do not synthesize click after a transformed
+    // landscape touch target is released. Keep click for desktop, and bridge
+    // touchend/pointerup for the rotated portrait fallback. The short guard
+    // prevents a WebView that emits both events from toggling twice.
+    let lastTouchInventoryToggle = 0;
+    const inventoryToggleButton = element<HTMLButtonElement>('toggle-inventory');
+    inventoryToggleButton.onclick = () => {
+      if (performance.now() - lastTouchInventoryToggle < 500) {
+        lastTouchInventoryToggle = 0;
+        return;
+      }
+      toggleInventory();
+    };
+    const activateInventoryFromTouch = (event: Event) => {
+      const pointerType = 'pointerType' in event ? String((event as PointerEvent).pointerType) : '';
+      if (!isTouchActivationEvent(event.type, pointerType)) return;
+      const now = performance.now();
+      if (now - lastTouchInventoryToggle < 350) return;
+      lastTouchInventoryToggle = now;
+      event.preventDefault();
+      toggleInventory();
+    };
+    inventoryToggleButton.addEventListener('pointerup', activateInventoryFromTouch, {
+      passive: false,
+    });
+    inventoryToggleButton.addEventListener('touchend', activateInventoryFromTouch, {
+      passive: false,
+    });
     element('open-raid-settings').onclick = () => {
       if (raidSettings.open || !['active', 'extracting'].includes(activeController.getView().phase))
         return;

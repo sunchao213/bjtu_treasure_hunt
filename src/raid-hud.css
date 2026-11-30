@@ -73,6 +73,12 @@ html:not([data-touch='true']) #app:not([data-phase='preparing']) #game-canvas {
   border: 0;
   background: transparent;
   filter: drop-shadow(0 4px 4px #000b);
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  pointer-events: auto;
 }
 .backpack-button img {
   width: 100%;
