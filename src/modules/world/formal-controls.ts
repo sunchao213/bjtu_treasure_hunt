@@ -10,6 +10,12 @@ export function scaledPointerDelta(dx: number, dy: number, sensitivity = 1): [nu
   return [Math.max(-120, Math.min(120, dx)) * factor, Math.max(-120, Math.min(120, dy)) * factor];
 }
 
+/** Desktop mouse look: slow horizontal turning and never tilt down toward the ground. */
+export function mouseLookDelta(dx: number, dy: number, sensitivity = 1): [number, number] {
+  const factor = Number.isFinite(sensitivity) ? Math.min(2, Math.max(0.25, sensitivity)) : 1;
+  return [Math.max(-60, Math.min(60, dx)) * factor * 0.5, Math.max(-60, Math.min(0, dy)) * factor];
+}
+
 /** Production Tab/Esc remain owned by the shell. This adapter owns world input only. */
 export class FormalControls {
   private readonly abort = new AbortController();
@@ -142,7 +148,7 @@ export class FormalControls {
             this.firstLockedMove = false;
             return;
           }
-          view.orbitCamera(...this.scaledDelta(event.movementX, event.movementY));
+          view.orbitCamera(...this.mouseDelta(event.movementX, event.movementY));
         } else if (this.drag && this.drag.id === event.pointerId) {
           const delta = localTouchDelta(
             event.clientX - this.drag.x,
@@ -157,7 +163,7 @@ export class FormalControls {
             const dx = event.clientX - this.mouse.x;
             const dy = event.clientY - this.mouse.y;
             if (Number.isFinite(dx) && Number.isFinite(dy))
-              view.orbitCamera(...this.scaledDelta(dx, dy));
+              view.orbitCamera(...this.mouseDelta(dx, dy));
           }
           this.mouse = { x: event.clientX, y: event.clientY };
         }
@@ -187,6 +193,9 @@ export class FormalControls {
   }
   private scaledDelta(dx: number, dy: number): [number, number] {
     return scaledPointerDelta(dx, dy, this.sensitivity());
+  }
+  private mouseDelta(dx: number, dy: number): [number, number] {
+    return mouseLookDelta(dx, dy, this.sensitivity());
   }
   private formFocused() {
     return !!document.activeElement?.closest('input,textarea,select,[contenteditable="true"]');
