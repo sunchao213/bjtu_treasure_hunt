@@ -76,9 +76,11 @@ describe('formal game controls', () => {
     expect(scaledPointerDelta(900, -800, 1)).toEqual([120, -120]);
     expect(scaledPointerDelta(20, 10, Number.NaN)).toEqual([20, 10]);
   });
-  it('slows desktop turning and ignores downward mouse movement', () => {
-    expect(mouseLookDelta(100, 20)).toEqual([30, 0]);
+  it('slows desktop turning, allows vertical look both ways and honors sensitivity', () => {
+    expect(mouseLookDelta(100, 20)).toEqual([30, 20]);
+    expect(mouseLookDelta(0, -20, 1.5)).toEqual([0, -30]);
     expect(mouseLookDelta(-200, -100, 2)).toEqual([-60, -120]);
+    expect(mouseLookDelta(0, 100)).toEqual([0, 60]);
   });
 
   it('suppresses browser context menus over the game canvas', () => {
@@ -149,14 +151,14 @@ describe('formal game controls', () => {
       t.send(t.canvas, 'pointermove', { pointerType: 'mouse', clientX: x, clientY: y });
     move(100, 100);
     move(120, 110);
-    expect(t.view.orbitCamera).toHaveBeenLastCalledWith(10, 0);
+    expect(t.view.orbitCamera).toHaveBeenLastCalledWith(10, 10);
     t.setEnabled(false);
     move(400, 500);
     t.setEnabled(true);
     move(700, 600);
     expect(t.view.orbitCamera).toHaveBeenCalledOnce();
     move(710, 605);
-    expect(t.view.orbitCamera).toHaveBeenLastCalledWith(5, 0);
+    expect(t.view.orbitCamera).toHaveBeenLastCalledWith(5, 5);
     t.send(t.canvas, 'pointerleave', {});
     move(30, 40);
     expect(t.view.orbitCamera).toHaveBeenCalledTimes(2);
@@ -178,10 +180,10 @@ describe('formal game controls', () => {
     });
     t.send(t.canvas, 'pointermove', { pointerType: 'mouse', clientX: 100, clientY: 100 });
     t.send(t.canvas, 'pointermove', { pointerId: 1, clientX: 120, clientY: 110 });
-    expect(t.view.orbitCamera).toHaveBeenLastCalledWith(10, 0);
+    expect(t.view.orbitCamera).toHaveBeenLastCalledWith(10, 10);
     t.send(t.document, 'pointerup', { pointerId: 1 });
     t.send(t.canvas, 'pointermove', { pointerId: 1, clientX: 140, clientY: 120 });
-    expect(t.view.orbitCamera).toHaveBeenLastCalledWith(10, 0);
+    expect(t.view.orbitCamera).toHaveBeenLastCalledWith(10, 10);
     expect(t.view.orbitCamera).toHaveBeenCalledTimes(2);
     t.controls.dispose();
   });

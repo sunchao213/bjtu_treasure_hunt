@@ -210,10 +210,10 @@ html[data-touch='true'] #app .tutorial-actions .text-button {
   font-size: 10px;
 }
 html[data-touch='true'] #app .touch-controls {
-  --stick-size: clamp(104px, calc(var(--game-height) * 0.29), 144px);
+  --stick-size: var(--touch-stick-size, 132px);
   display: flex;
-  inset: auto 10px 10px;
-  gap: 14px;
+  inset: auto var(--touch-control-edge, 10px) var(--touch-control-edge, 10px);
+  gap: var(--touch-control-gap, 14px);
 }
 html[data-touch='true'] #app .touch-stick {
   width: var(--stick-size);
@@ -222,23 +222,24 @@ html[data-touch='true'] #app .touch-stick {
   flex-shrink: 0;
 }
 html[data-touch='true'] #app .stick-knob {
-  top: calc(50% - 22px);
-  left: calc(50% - 22px);
-  width: 44px;
-  height: 44px;
+  top: 50%;
+  left: 50%;
+  width: var(--touch-stick-knob-size, 44px);
+  height: var(--touch-stick-knob-size, 44px);
+  transform: translate(-50%, -50%) translate(var(--stick-x, 0px), var(--stick-y, 0px));
 }
 html[data-touch='true'] #app .stick-arrows {
-  font-size: 16px;
+  font-size: var(--touch-arrow-font, 16px);
   line-height: calc((var(--stick-size) - 10px) / 3);
 }
 html[data-touch='true'] #app .touch-actions {
-  grid-template-columns: repeat(3, 88px);
-  gap: 8px;
+  grid-template-columns: repeat(3, var(--touch-action-width, 88px));
+  gap: var(--touch-action-gap, 8px);
 }
 html[data-touch='true'] #app .touch-actions button {
-  min-width: 88px;
-  min-height: 76px;
-  height: 76px;
+  min-width: var(--touch-action-width, 88px);
+  min-height: var(--touch-action-height, 76px);
+  height: var(--touch-action-height, 76px);
   padding: 5px 4px;
   border: 2px solid #c8ead8;
   border-radius: 12px;
@@ -247,7 +248,7 @@ html[data-touch='true'] #app .touch-actions button {
   box-shadow:
     0 4px 0 #081b18,
     0 0 12px #0009;
-  font-size: 15px;
+  font-size: var(--touch-action-font, 15px);
   font-weight: 800;
   line-height: 1.2;
   text-shadow: 0 1px 2px #061410;
@@ -378,19 +379,23 @@ html[data-touch='true'] #app .raid-value {
   font-size: 11px;
 }
 html[data-touch='true'] #app .backpack-button {
-  left: 12px;
-  top: 52px;
+  left: var(--touch-backpack-left, 18px);
+  top: var(--touch-backpack-top, 58px);
   bottom: auto;
-  width: 46px;
-  height: 46px;
+  width: var(--touch-backpack-size, 64px);
+  height: var(--touch-backpack-size, 64px);
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 html[data-touch='true'] #app .backpack-button kbd,
 html[data-touch='true'] #open-raid-settings kbd {
   display: none;
 }
 html[data-touch='true'] #app .raid-inventory {
-  left: 12px;
-  top: 104px;
+  left: var(--touch-backpack-left, 18px);
+  top: var(--touch-inventory-top, 136px);
   bottom: auto;
   width: 360px;
   max-height: calc(100% - 72px);
@@ -456,7 +461,7 @@ html[data-touch='true'] #app[data-bag-open='true'] .tutorial-card {
 /* Stop Android WebView's callout/selection overlay from replacing the game while holding E. */
 html[data-touch='true']
   #app
-  :is(.touch-controls, .touch-controls *, #game-canvas, #game-canvas canvas) {
+  :is(.touch-controls, .touch-controls *, #game-canvas, #game-canvas canvas, .map-panel) {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;

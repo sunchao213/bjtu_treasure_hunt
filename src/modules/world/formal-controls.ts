@@ -10,10 +10,10 @@ export function scaledPointerDelta(dx: number, dy: number, sensitivity = 1): [nu
   return [Math.max(-120, Math.min(120, dx)) * factor, Math.max(-120, Math.min(120, dy)) * factor];
 }
 
-/** Desktop mouse look: slow horizontal turning and never tilt down toward the ground. */
+/** Desktop mouse look: controlled horizontal and vertical camera turning. */
 export function mouseLookDelta(dx: number, dy: number, sensitivity = 1): [number, number] {
   const factor = Number.isFinite(sensitivity) ? Math.min(2, Math.max(0.25, sensitivity)) : 1;
-  return [Math.max(-60, Math.min(60, dx)) * factor * 0.5, Math.max(-60, Math.min(0, dy)) * factor];
+  return [Math.max(-60, Math.min(60, dx)) * factor * 0.5, Math.max(-60, Math.min(60, dy)) * factor];
 }
 
 /** Production Tab/Esc remain owned by the shell. This adapter owns world input only. */

@@ -657,7 +657,7 @@ async function verifyImmersiveLayout(page, width, height, mobile = false) {
 }
 
 async function verifyImmersiveFlow() {
-  const page = await newPage('immersive');
+  const page = await newPage('immersive', { currency: 1000 });
   await command('Browser.setPermission', {
     permission: { name: 'keyboard-lock' },
     setting: 'granted',
@@ -685,6 +685,7 @@ async function verifyImmersiveFlow() {
     'document.fullscreenElement === document.documentElement && testKeyboardLocked',
   );
   await until(page, 'document.pointerLockElement === testScene.view.renderer.domElement');
+  await until(page, '!testScene.services.controller.isPaused()');
   await screenshot(page, 'immersive-fullscreen-entry');
   assert.equal(
     await evaluate(page, 'testScene.view.cameraInfo().includes("俯角 18° · 缩放 5.0")'),
@@ -698,6 +699,19 @@ async function verifyImmersiveFlow() {
     await evaluate(page, 'testScene.view.cameraRig.yaw'),
     yaw,
     'start captures continuous mouse look without a canvas click',
+  );
+  const pitch = await evaluate(page, 'testScene.view.cameraRig.pitch');
+  for (const y of [460, 480, 500])
+    await command('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 590, y }, page.id);
+  await delay(150);
+  const lookingDown = await evaluate(page, 'testScene.view.cameraRig.pitch');
+  assert(lookingDown > pitch, 'mouse movement turns the camera down');
+  for (const y of [480, 460, 440])
+    await command('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 590, y }, page.id);
+  await delay(150);
+  assert(
+    (await evaluate(page, 'testScene.view.cameraRig.pitch')) < lookingDown,
+    'mouse movement turns the camera back up',
   );
   // Story events arrive during gameplay without a fresh user gesture.
   for (const method of ['mouse', 'Enter', ' ']) {

@@ -61,7 +61,7 @@ export class CampusView implements WorldView {
   private readonly portalRay = new THREE.Raycaster();
   private readonly occlusionGroups = new Map<
     string,
-    { meshes: THREE.Mesh[]; materials: THREE.Material[] }
+    { meshes: THREE.Mesh[]; materials: THREE.Material[]; blocked: boolean; nextCheckAt: number }
   >();
   private readonly replacedMaterials = new Set<THREE.Material>();
   private readonly viewDirection = new THREE.Vector3();
@@ -328,7 +328,7 @@ export class CampusView implements WorldView {
           }
           let group = this.occlusionGroups.get(key);
           if (!group) {
-            group = { meshes: [], materials: [] };
+            group = { meshes: [], materials: [], blocked: false, nextCheckAt: 0 };
             this.occlusionGroups.set(key, group);
           }
           const copyMaterial = (material: THREE.Material) => {
@@ -737,18 +737,25 @@ export class CampusView implements WorldView {
     // A high portal can hide the sprite at a fixed camera angle. Fade only the
     // obstructing architecture; its depth and collision remain physically meaningful.
     for (const group of this.occlusionGroups.values()) {
-      const blocked = [0.6, 1.25, 1.7].some((height) => {
-        this.portalProbe.set(0, height, 0);
-        this.player.localToWorld(this.portalProbe);
-        this.portalProbe.addScaledVector(this.viewDirection, this.detailedCampus ? -160 : -40);
-        this.portalRay.set(this.portalProbe, this.viewDirection);
-        this.portalRay.far = this.detailedCampus ? 159.9 : 39.9;
-        return this.portalRay.intersectObjects(group.meshes, false).length > 0;
-      });
+      if (elapsedMs >= group.nextCheckAt) {
+        group.nextCheckAt = elapsedMs + 100;
+        group.blocked = false;
+        for (const height of [0.6, 1.25, 1.7]) {
+          this.portalProbe.set(0, height, 0);
+          this.player.localToWorld(this.portalProbe);
+          this.portalProbe.addScaledVector(this.viewDirection, this.detailedCampus ? -160 : -40);
+          this.portalRay.set(this.portalProbe, this.viewDirection);
+          this.portalRay.far = this.detailedCampus ? 159.9 : 39.9;
+          if (this.portalRay.intersectObjects(group.meshes, false).length > 0) {
+            group.blocked = true;
+            break;
+          }
+        }
+      }
       for (const material of group.materials) {
         material.opacity = THREE.MathUtils.lerp(
           material.opacity,
-          blocked ? 0.24 : 1,
+          group.blocked ? 0.24 : 1,
           1 - Math.exp(-Math.min(deltaMs, 100) / 100),
         );
         // Fully opaque architecture must write depth. Leaving all glass/roof/wall

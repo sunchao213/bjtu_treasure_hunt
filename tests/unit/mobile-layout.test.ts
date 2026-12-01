@@ -49,6 +49,13 @@ describe('mobile landscape coordinates', () => {
     const dispose = bindMobileLayout(app, vi.fn());
     expect(root.dataset).toMatchObject({ touch: 'true' });
     expect(styles.get('--mobile-scale')).toBe(String(390 / 720));
+    expect(
+      Number.parseFloat(styles.get('--touch-action-width')!) * Number(styles.get('--mobile-scale')),
+    ).toBeCloseTo(88);
+    expect(
+      Number.parseFloat(styles.get('--touch-backpack-size')!) *
+        Number(styles.get('--mobile-scale')),
+    ).toBeCloseTo(64);
     expect(styles.get('--game-width')).toBe('1280px');
     const scale = Number(styles.get('--mobile-scale'));
     expect(1280 * scale + parseFloat(styles.get('--view-x')!)).toBeLessThanOrEqual(844);

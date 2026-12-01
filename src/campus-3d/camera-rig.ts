@@ -76,7 +76,8 @@ export class PlayerCameraRig {
   }
 
   update(camera: PerspectiveCamera, position: Vector3, deltaMs: number): void {
-    const lookT = 1 - Math.exp(-MathUtils.clamp(deltaMs, 0, 100) / 45);
+    // Keep a short smoothing tail so pointer input feels immediate without snapping.
+    const lookT = 1 - Math.exp(-MathUtils.clamp(deltaMs, 0, 100) / 28);
     // Interpolate the shortest angular arc across ±PI, independent of event rate.
     const yawDelta = Math.atan2(
       Math.sin(this.yaw - this.viewYaw),

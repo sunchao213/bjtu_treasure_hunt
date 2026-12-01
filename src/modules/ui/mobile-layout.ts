@@ -117,6 +117,23 @@ export function bindMobileLayout(app: HTMLElement, onChange: () => void): () => 
     root.dataset.compact = String(!touch && size.height < 350);
     app.dataset.mobile = String(touch);
     const fit = fitMobileStage(width, height, insets, size.rotated);
+    const touchScale = touch ? 1 / fit.scale : 1;
+    for (const [name, value] of Object.entries({
+      'touch-stick-size': 132 * touchScale,
+      'touch-stick-knob-size': 44 * touchScale,
+      'touch-action-width': 88 * touchScale,
+      'touch-action-height': 76 * touchScale,
+      'touch-action-gap': 8 * touchScale,
+      'touch-action-font': 15 * touchScale,
+      'touch-arrow-font': 16 * touchScale,
+      'touch-control-gap': 14 * touchScale,
+      'touch-control-edge': 10 * touchScale,
+      'touch-backpack-size': 64 * touchScale,
+      'touch-backpack-left': 18 * touchScale,
+      'touch-backpack-top': 58 * touchScale,
+      'touch-inventory-top': 136 * touchScale,
+    }))
+      root.style.setProperty(`--${name}`, `${value}px`);
     const stageWidth = touch ? 1280 : size.width;
     const stageHeight = touch ? 720 : size.height;
     const viewX = touch ? (viewport?.offsetLeft ?? 0) + fit.left : (viewport?.offsetLeft ?? 0);

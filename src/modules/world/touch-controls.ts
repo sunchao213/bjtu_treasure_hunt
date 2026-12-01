@@ -22,6 +22,27 @@ export class TouchControls {
     this.stick = stick;
     const options = { signal: this.cleanup.signal };
     root.addEventListener('contextmenu', (event) => event.preventDefault(), options);
+    const gameApp = root.ownerDocument.getElementById('app');
+    gameApp?.addEventListener(
+      'contextmenu',
+      (event) => {
+        if (this.enabled) event.preventDefault();
+      },
+      options,
+    );
+    gameApp?.addEventListener(
+      'selectstart',
+      (event) => {
+        if (
+          this.enabled &&
+          !(event.target instanceof HTMLInputElement) &&
+          !(event.target instanceof HTMLTextAreaElement) &&
+          !(event.target instanceof HTMLSelectElement)
+        )
+          event.preventDefault();
+      },
+      options,
+    );
     stick.addEventListener(
       'pointerdown',
       (event) => {
