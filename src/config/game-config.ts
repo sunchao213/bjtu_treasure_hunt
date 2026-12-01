@@ -6,6 +6,9 @@ export const WAREHOUSE_CAPACITY = 100;
 /** 随身背包上限：6 格（2 行 × 3 列），对应界面左侧「道具背包」 */
 export const BAG_CAPACITY = 6;
 
+/** 每局探索的固定入场费。 */
+export const RAID_ENTRY_FEE = 100;
+
 export const RAID_RULES: RaidRules = {
   threshold: 200,
   durationMs: 600_000,

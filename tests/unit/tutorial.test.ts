@@ -259,6 +259,7 @@ describe('F04 新手引导 · 页面入口', () => {
       expect(markup).toContain(`id="${id}"`);
     }
     expect(markup).toContain('跳过引导');
+    expect(markup).toContain('按 F1 / Esc 跳过');
   });
 
   it('准备页保留重看入口', () => {

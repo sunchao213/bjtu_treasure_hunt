@@ -259,7 +259,7 @@ export function tutorialMarkup(): string {
             <h3 id="tutorial-title"></h3>
             <p id="tutorial-body"></p>
             <p id="tutorial-keys" class="tutorial-keys"></p>
-            <div class="tutorial-actions"><button id="tutorial-skip" class="text-button" type="button">跳过引导</button></div>
+            <div class="tutorial-actions"><span class="tutorial-shortcut">按 F1 / Esc 跳过</span><button id="tutorial-skip" class="text-button" type="button">跳过引导</button></div>
           </aside>`;
 }
 

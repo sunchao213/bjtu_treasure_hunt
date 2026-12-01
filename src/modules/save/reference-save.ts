@@ -210,6 +210,7 @@ export class ReferenceSave implements SavePort {
     raidId: string,
     loadoutIds: readonly string[],
     reservedSlots = 0,
+    entryFee = 0,
   ): Promise<readonly ItemInstance[]> {
     if (
       this.data.activeRaid ||
@@ -220,6 +221,8 @@ export class ReferenceSave implements SavePort {
     ) {
       throw new Error('Cannot begin raid');
     }
+    if (!Number.isSafeInteger(entryFee) || entryFee < 0) throw new Error('Invalid entry fee');
+    if (this.data.currency < entryFee) throw new Error('INSUFFICIENT_FUNDS');
     const loadout = loadoutIds.map((id) => {
       const item = this.data.warehouse.find((entry) => entry.instanceId === id);
       if (!item) {
@@ -243,6 +246,7 @@ export class ReferenceSave implements SavePort {
     )
       throw new Error('Loadout exceeds capacity');
     const next = this.view();
+    next.currency -= entryFee;
     next.warehouse = next.warehouse.filter((item) => !loadoutIds.includes(item.instanceId));
     next.activeRaid = { raidId };
     this.commit(next); // Set in-memory state only AFTER storage confirms the complete object write.

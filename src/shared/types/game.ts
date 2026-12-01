@@ -176,6 +176,7 @@ export interface SavePort {
     raidId: string,
     loadoutIds: readonly string[],
     reservedSlots?: number,
+    entryFee?: number,
   ): Promise<readonly ItemInstance[]>;
   finalizeRaid(result: RaidResult): Promise<void>;
   unlockChapter(chapterId: string): Promise<void>;

@@ -33,6 +33,7 @@ import {
   ITEM_DEFINITIONS,
   itemValueFor,
   RAID_RULES,
+  RAID_ENTRY_FEE,
   UTILITY_EFFECTS,
 } from './config/game-config';
 import { COMBAT_RULES } from './config/combat-config';
@@ -559,6 +560,7 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
         activeMap().hasStory
           ? (activeQuestChapter(save.view().unlockedChapterIds)?.id ?? null)
           : null,
+      RAID_ENTRY_FEE,
     );
     const migrate = element<HTMLButtonElement>('account-import-legacy');
     migrate.hidden = localStorage.getItem(FORMAL_SAVE_KEY) === null;
@@ -1113,6 +1115,16 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
         }
         // Native dialog cancellation owns Esc; never open a second surface on the same event.
         if (document.querySelector('dialog[open]') || roomOpen) return;
+        if (
+          !tutorial.isDone() &&
+          tutorial.currentStep() !== null &&
+          (event.key === 'Escape' || event.code === 'F1')
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          if (!event.repeat) element('tutorial-skip').click();
+          return;
+        }
         if (assigningHotbarItem && raidInventory.isOpen()) {
           const digit = /^(Digit|Numpad)[1-4]$/.test(event.code ?? '')
             ? event.code.slice(-1)
@@ -2594,13 +2606,20 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
       render();
       scene.captureMouse();
       void fullscreen.enter();
-      const result = await starting.catch(() => ({ ok: false as const }));
+      const result = await starting.catch(() => ({
+        ok: false as const,
+        error: 'SAVE_FAILED' as const,
+      }));
       explorationStarting = false;
       if (!result.ok) {
         // 开局失败：立刻收回遮罩并释放鼠标，不能让玩家停在加载页上。
         exploreLoader.cancel();
         scene.releaseMouse();
-        notify('开局未成功：请检查网络和云存档状态后重试，当前装备仍保留。');
+        notify(
+          result.error === 'INSUFFICIENT_FUNDS'
+            ? '交子不足，开局需要 100 交子；当前装备仍保留。'
+            : '开局未成功：请检查网络和云存档状态后重试，当前装备仍保留。',
+        );
         render();
         return false;
       }

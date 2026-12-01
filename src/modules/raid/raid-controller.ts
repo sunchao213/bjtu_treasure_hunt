@@ -58,6 +58,7 @@ export class RaidController implements RaidControllerPort {
     private readonly clock: () => number = Date.now,
     private readonly newId: () => string = () => crypto.randomUUID(),
     private readonly questChapterId: () => string | null = () => QUEST_CHAPTER_ID,
+    private readonly entryFee = 0,
   ) {
     this.rules = structuredClone(rules);
     this.definitions = structuredClone(definitions);
@@ -84,7 +85,12 @@ export class RaidController implements RaidControllerPort {
     this.saveError = false;
     const raidId = this.newId();
     try {
-      const loadout = await this.save.beginRaid(raidId, loadoutIds, starterWeaponId ? 1 : 0);
+      const loadout = await this.save.beginRaid(
+        raidId,
+        loadoutIds,
+        starterWeaponId ? 1 : 0,
+        this.entryFee,
+      );
       const starterWeapon = starterWeaponId
         ? [
             {
@@ -115,9 +121,15 @@ export class RaidController implements RaidControllerPort {
       this.endedAtMs = null;
       this.phase = 'active';
       return { ok: true, value: undefined };
-    } catch {
+    } catch (error) {
       this.saveError = true;
-      return { ok: false, error: 'SAVE_FAILED' };
+      return {
+        ok: false,
+        error:
+          error instanceof Error && error.message === 'INSUFFICIENT_FUNDS'
+            ? 'INSUFFICIENT_FUNDS'
+            : 'SAVE_FAILED',
+      };
     } finally {
       this.isBusy = false;
     }

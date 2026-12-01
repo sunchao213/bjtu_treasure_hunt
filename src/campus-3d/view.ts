@@ -34,6 +34,8 @@ import { UtilityItemEffectsView } from './utility-item-effects-view';
 import { HelmetShieldEffectView } from './helmet-shield-effect-view';
 import type { StoryTrigger } from '../modules/world/story-triggers';
 import type { RoomCameraSnapshot } from '../modules/network/network-protocol';
+import { campusRenderProfile } from './render-profile';
+import { isTouchLayout } from '../modules/ui/mobile-layout';
 
 declare const __GAME_ASSET_VERSION__: string;
 
@@ -45,10 +47,7 @@ export interface WorldView {
 }
 
 export class CampusView implements WorldView {
-  readonly renderer = new THREE.WebGLRenderer({
-    antialias: true,
-    powerPreference: 'high-performance',
-  });
+  readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly chargingStationView = new ChargingStationView(this.scene);
   private readonly camera = new THREE.OrthographicCamera(-16, 16, 11, -11, 0.1, 120);
@@ -218,15 +217,20 @@ export class CampusView implements WorldView {
     night = false,
     private readonly config: CampusSceneConfig = DISTRICT_SCENE,
   ) {
+    const profile = campusRenderProfile(isTouchLayout(), devicePixelRatio);
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: profile.antialias,
+      powerPreference: profile.powerPreference,
+    });
     this.treeLandmarkProbes = (config.markers ?? []).map((marker) => {
       const p = toWorld(marker);
       return new THREE.Vector3(p.x, 1.1, p.z);
     });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.setPixelRatio(profile.pixelRatio);
+    this.renderer.shadowMap.enabled = profile.shadows;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     // Only static architecture casts shadows; reuse its map during player movement.
-    this.renderer.shadowMap.autoUpdate = night;
+    this.renderer.shadowMap.autoUpdate = night && profile.shadows;
     this.renderer.shadowMap.needsUpdate = true;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.setClearColor(0xdde6d5);
