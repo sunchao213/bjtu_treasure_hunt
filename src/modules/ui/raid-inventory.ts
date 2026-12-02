@@ -16,7 +16,7 @@ export function raidInventoryMarkup(): string {
         <span id="bag-count" class="slot-count bag-slots"></span><div id="bag-grid" class="item-grid bag-grid" role="group" aria-label="背包 6 格"></div>
         <span id="tools-count" class="slot-count tools-slots"></span><div id="tools-grid" class="item-grid tools-grid" role="group" aria-label="道具 6 格"></div>
       </div></div>
-      <div class="inventory-details"><p id="inventory-help">点击物品查看 · 探索继续进行</p><ul id="inventory" class="inventory"></ul></div>
+      <div class="inventory-details"><p id="inventory-help">点击物品查看<span class="inventory-drag-help"> · 拖到快捷格放入 / 拖出背包丢弃</span></p><ul id="inventory" class="inventory"></ul></div>
     </section>`;
 }
 
@@ -96,6 +96,7 @@ export function bindRaidInventory() {
             button.type = 'button';
             button.className = `item-slot rarity-${def.rarity}${part ? ' slot-continuation' : ''}`;
             button.dataset.itemId = item.instanceId;
+            button.draggable = false;
             button.setAttribute(
               'aria-label',
               `${def.name}${size > 1 ? ` · 占 ${size} 格` : ''} · ${section === 'tools' ? '带入物，不计分' : `${itemValueFor(def) ?? '待定'} 价值`}`,

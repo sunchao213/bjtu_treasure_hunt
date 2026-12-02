@@ -1,3 +1,4 @@
+import { controlHint, controlSettings, type ControlAction } from '../input/control-settings';
 import { RAID_RULES } from '../../config/game-config';
 import { iconSvg } from './icons';
 
@@ -46,9 +47,19 @@ export function bindGameRules(onOpen: () => void, onClose: () => void): HTMLDial
   if (!dialog) {
     throw new Error('Missing game rules dialog');
   }
+  const textNodes: Array<{ node: Node; original: string }> = [];
+  const walker = document.createTreeWalker(dialog, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode())
+    textNodes.push({ node: walker.currentNode, original: walker.currentNode.textContent ?? '' });
   const open = () => {
     if (dialog.open) {
       return;
+    }
+    for (const { node, original } of textNodes) {
+      node.textContent =
+        node.parentElement?.tagName === 'KBD' && /^[1-4]$/.test(original)
+          ? controlSettings.label(original as ControlAction)
+          : controlHint(original);
     }
     onOpen();
     const resume = document.getElementById('rules-continue');

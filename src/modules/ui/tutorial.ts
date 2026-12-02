@@ -1,3 +1,4 @@
+import { controlHint } from '../input/control-settings';
 import { RAID_RULES } from '../../config/game-config';
 import type { RaidPhase } from '../../shared/types/game';
 
@@ -248,9 +249,9 @@ export function renderTutorial(snapshot: TutorialSnapshot, root: ParentNode = do
   const index = root.querySelector<HTMLElement>('#tutorial-index');
   if (index) index.textContent = `${snapshot.index} / ${snapshot.total}`;
   const title = root.querySelector<HTMLElement>('#tutorial-title');
-  if (title) title.textContent = snapshot.step.title;
+  if (title) title.textContent = controlHint(snapshot.step.title);
   const body = root.querySelector<HTMLElement>('#tutorial-body');
-  if (body) body.textContent = snapshot.step.body;
+  if (body) body.textContent = controlHint(snapshot.step.body);
   const keys = root.querySelector<HTMLElement>('#tutorial-keys');
-  if (keys) keys.textContent = snapshot.step.keys;
+  if (keys) keys.textContent = controlHint(snapshot.step.keys);
 }

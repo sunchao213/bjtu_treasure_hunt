@@ -1,6 +1,7 @@
 import { activeMap } from '../../config/play-map';
 import type { Point } from '../../shared/types/game';
 import type { StoryTrigger } from './story-triggers';
+import type { MapRoute } from './map-navigation';
 
 export const EXPLORED_CELL_SIZE = 16;
 
@@ -23,6 +24,7 @@ export interface CampusOverviewOptions {
   viewRadius?: number;
   teammates?: readonly { readonly position: Point; readonly name: string }[];
   storyMarkers?: readonly StoryTrigger[];
+  navigation?: MapRoute;
 }
 
 export function createExploredMap(): ExploredMap {
@@ -55,7 +57,7 @@ export function revealExploredArea(explored: ExploredMap, center: Point, radius 
   }
 }
 
-function isExplored(explored: ExploredMap, worldX: number, worldY: number): boolean {
+export function isExplored(explored: ExploredMap, worldX: number, worldY: number): boolean {
   const { columns, rows } = exploredGrid();
   const column = Math.floor(worldX / EXPLORED_CELL_SIZE);
   const row = Math.floor(worldY / EXPLORED_CELL_SIZE);
@@ -63,6 +65,43 @@ function isExplored(explored: ExploredMap, worldX: number, worldY: number): bool
     return false;
   }
   return explored[row * columns + column] === 1;
+}
+
+/** One projection for rendering and pointer picking, including radar crop and letterboxing. */
+export function overviewTransform(
+  canvas: { width: number; height: number },
+  player: Point,
+  options: CampusOverviewOptions = {},
+  map = activeMap(),
+): { scale: number; offsetX: number; offsetY: number } {
+  const radius = Math.max(96, options.viewRadius ?? 320);
+  const follow = options.followPlayer === true;
+  const width = follow ? radius * 2 : map.width;
+  const height = follow ? radius * 2 : map.height;
+  const scale = Math.min(canvas.width / width, canvas.height / height);
+  const centerX = follow ? Math.max(radius, Math.min(map.width - radius, player.x)) : map.width / 2;
+  const centerY = follow
+    ? Math.max(radius, Math.min(map.height - radius, player.y))
+    : map.height / 2;
+  return {
+    scale,
+    offsetX: canvas.width / 2 - centerX * scale,
+    offsetY: canvas.height / 2 - centerY * scale,
+  };
+}
+
+export function overviewPoint(
+  canvas: { width: number; height: number },
+  point: Point,
+  player: Point,
+  options: CampusOverviewOptions = {},
+): Point | null {
+  const { scale, offsetX, offsetY } = overviewTransform(canvas, player, options);
+  const world = { x: (point.x - offsetX) / scale, y: (point.y - offsetY) / scale };
+  const map = activeMap();
+  return world.x >= 0 && world.y >= 0 && world.x <= map.width && world.y <= map.height
+    ? world
+    : null;
 }
 
 export function drawCampusOverview(
@@ -77,24 +116,9 @@ export function drawCampusOverview(
 
   const map = exploredGrid();
   const followPlayer = options.followPlayer === true;
-  const viewRadius = Math.max(96, options.viewRadius ?? 320);
-  const scale = followPlayer
-    ? Math.min(canvas.width, canvas.height) / (viewRadius * 2)
-    : Math.min(canvas.width / map.width, canvas.height / map.height);
-  const width = followPlayer ? viewRadius * 2 : map.width;
-  const height = followPlayer ? viewRadius * 2 : map.height;
-  const viewCenterX = followPlayer
-    ? Math.max(viewRadius, Math.min(map.width - viewRadius, player.x))
-    : map.width / 2;
-  const viewCenterY = followPlayer
-    ? Math.max(viewRadius, Math.min(map.height - viewRadius, player.y))
-    : map.height / 2;
-  const offsetX = followPlayer
-    ? (canvas.width - width * scale) / 2 - (viewCenterX - viewRadius) * scale
-    : (canvas.width - width * scale) / 2;
-  const offsetY = followPlayer
-    ? (canvas.height - height * scale) / 2 - (viewCenterY - viewRadius) * scale
-    : (canvas.height - height * scale) / 2;
+  const { scale, offsetX, offsetY } = overviewTransform(canvas, player, options);
+  const width = map.width;
+  const height = map.height;
   const x = (worldX: number) => offsetX + worldX * scale;
   const y = (worldY: number) => offsetY + worldY * scale;
 
@@ -124,6 +148,58 @@ export function drawCampusOverview(
         Math.ceil(EXPLORED_CELL_SIZE * scale) + 1,
       );
     }
+  }
+
+  const route = options.navigation;
+  if (route?.target) {
+    if (route.points.length > 1) {
+      ctx.beginPath();
+      route.points.forEach((p, i) => (i ? ctx.lineTo(x(p.x), y(p.y)) : ctx.moveTo(x(p.x), y(p.y))));
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#081b24';
+      ctx.lineWidth = followPlayer ? 5 : 6;
+      ctx.stroke();
+      ctx.strokeStyle = '#75eaff';
+      ctx.lineWidth = followPlayer ? 2.5 : 3;
+      ctx.setLineDash([7, 5]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    const px = x(route.target.x),
+      py = y(route.target.y);
+    const dx = px - canvas.width / 2,
+      dy = py - canvas.height / 2;
+    const length = Math.hypot(dx, dy);
+    const radius = Math.min(canvas.width, canvas.height) / 2 - 16;
+    const factor = followPlayer && length > radius ? radius / length : 1;
+    const mx = followPlayer
+      ? canvas.width / 2 + dx * factor
+      : Math.max(12, Math.min(canvas.width - 12, px));
+    const my = followPlayer
+      ? canvas.height / 2 + dy * factor
+      : Math.max(12, Math.min(canvas.height - 12, py));
+    ctx.save();
+    ctx.translate(mx, my);
+    const offscreen = px !== mx || py !== my;
+    if (offscreen) ctx.rotate(Math.atan2(py - my, px - mx) + Math.PI / 2);
+    ctx.beginPath();
+    ctx.moveTo(0, -9);
+    ctx.lineTo(7, offscreen ? 7 : 0);
+    ctx.lineTo(0, offscreen ? 3 : 9);
+    ctx.lineTo(-7, offscreen ? 7 : 0);
+    ctx.closePath();
+    ctx.fillStyle =
+      route.status === 'unreachable'
+        ? '#ff8b83'
+        : route.status === 'arrived'
+          ? '#8cdeb2'
+          : '#75eaff';
+    ctx.strokeStyle = '#081b24';
+    ctx.lineWidth = 2;
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
   }
 
   for (const gate of activeMap().gates) {

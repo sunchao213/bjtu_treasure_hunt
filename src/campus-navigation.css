@@ -1,0 +1,123 @@
+/* The radar surface places a pin; its separate label opens the overview. */
+#stage #app .campus-overview {
+  pointer-events: auto;
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+#stage #app .campus-map-expand {
+  position: absolute;
+  right: 16%;
+  bottom: 6px;
+  left: 16%;
+  width: 68%;
+  min-height: 30px;
+  padding: 3px 6px;
+  border: 1px solid #a8bcb478;
+  border-radius: 999px;
+  background: #101c26e6;
+  color: #f4f1df;
+  font-size: 11px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+#stage .campus-map-expand:focus-visible,
+#stage .campus-map-dialog button:focus-visible {
+  outline: 2px solid #75eaff;
+  outline-offset: 2px;
+}
+/* The preparation preview keeps its centred artboard; both views fit without scrolling. */
+#stage #campus-map-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  height: min(696px, calc(100cqh - 24px));
+}
+/* Modal keeps existing pause / focus handling; the left half stays visible. */
+html.raid-immersive #stage #campus-map-dialog[open] {
+  position: fixed;
+  inset: 16px 16px 16px auto;
+  display: flex;
+  flex-direction: column;
+  width: calc(50% - 24px);
+  height: calc(100% - 32px);
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  transform: none;
+  border: 1px solid #a1c5c078;
+  border-radius: 12px;
+  background: #14212cc7;
+  box-shadow: 0 12px 36px #0005;
+  overflow: hidden;
+}
+#stage #campus-map-dialog::backdrop {
+  background: transparent;
+}
+#stage #campus-map-dialog .campus-map-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow: hidden;
+}
+#stage #campus-map-dialog canvas {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  cursor: crosshair;
+  touch-action: manipulation;
+  opacity: 0.82;
+}
+#stage #campus-map-dialog header {
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  background: #172b3899;
+}
+#stage #campus-map-dialog h2 {
+  font-size: 15px;
+}
+#stage #campus-map-dialog p {
+  flex: 0 0 auto;
+  color: #d9e5e2;
+}
+#stage #campus-map-dialog .map-navigation-toolbar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  border-top: 1px solid #a1c5c03b;
+  color: #94edff;
+  font-size: 12px;
+}
+#stage #campus-map-dialog .map-navigation-toolbar button {
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 32px;
+  height: auto;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+#stage #campus-map-dialog button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+@media (pointer: coarse) {
+  html.raid-immersive #stage #campus-map-dialog[open] {
+    inset: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right))
+      max(6px, env(safe-area-inset-bottom)) auto;
+    width: calc(50% - 12px);
+    height: auto;
+  }
+  #stage #campus-map-dialog header,
+  #stage #campus-map-dialog .map-navigation-toolbar {
+    padding: 4px 8px;
+  }
+  #stage #campus-map-dialog h2 {
+    font-size: 12px;
+  }
+  #stage #campus-map-dialog p {
+    padding: 4px 8px;
+    font-size: 10px;
+  }
+}

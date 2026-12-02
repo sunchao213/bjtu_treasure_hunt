@@ -1,0 +1,106 @@
+/* The same controls panel moves between the lobby and paused raid dialog. */
+html[data-touch='true'] .desktop-control-settings {
+  display: none;
+}
+.desktop-control-settings {
+  margin-top: 16px;
+  border-top: 1px solid #6d4d24;
+  padding-top: 14px;
+}
+.desktop-control-settings .sensitivity-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.desktop-control-settings output {
+  color: #e8c477;
+  font-variant-numeric: tabular-nums;
+}
+.keybinding-details {
+  margin-top: 16px;
+}
+.keybinding-details summary {
+  cursor: pointer;
+  color: #e8c477;
+  padding: 8px 0;
+}
+.control-help {
+  color: #c5b59a;
+  font-size: 12px;
+  line-height: 1.65;
+}
+.keybinding-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+}
+.keybinding-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+}
+#app .keybinding-row button {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 56px;
+  max-width: 100px;
+  min-height: 30px;
+  padding: 5px 8px;
+  margin: 0;
+  border: 1px solid #816339;
+  border-radius: 2px;
+  background: #241611;
+  color: #ffe4a0;
+  font-size: 12px;
+}
+#app .keybinding-row button[aria-pressed='true'] {
+  outline: 2px solid #e8c477;
+  background: #49321a;
+}
+.control-settings-actions {
+  display: flex;
+  gap: 10px;
+}
+#app .control-settings-actions button {
+  width: auto;
+  min-width: 0;
+  margin-top: 4px;
+  font-size: 12px;
+}
+#app .desktop-control-settings [hidden] {
+  display: none;
+}
+html:not([data-touch='true']) #app .lobby-settings-slot:has(.desktop-control-settings) {
+  grid-template-columns: minmax(220px, 0.65fr) minmax(0, 1.35fr);
+}
+#app .lobby-settings-slot .keybinding-details[open] .keybinding-grid {
+  max-height: 205px;
+  overflow-y: auto;
+  padding: 3px;
+}
+#app .raid-settings .keybinding-grid {
+  grid-template-columns: 1fr;
+}
+html:not([data-touch='true']) #app .raid-settings .rules-content:has(.desktop-control-settings) {
+  max-height: min(450px, 65cqh);
+}
+
+html:not([data-touch='true']) #app .lobby-settings-slot .settings:has(.desktop-control-settings) {
+  padding: 14px 18px;
+}
+html:not([data-touch='true']) #app .lobby-settings-slot .desktop-control-settings {
+  margin-top: 8px;
+  padding-top: 8px;
+}
+html:not([data-touch='true']) #app .lobby-settings-slot .keybinding-details {
+  margin-top: 8px;
+}
+html:not([data-touch='true']) #app .lobby-settings-slot .control-help {
+  margin: 6px 0;
+}
+html:not([data-touch='true']) #app .lobby-settings-slot .keybinding-details[open] .keybinding-grid {
+  max-height: 140px;
+}

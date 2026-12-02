@@ -1,4 +1,8 @@
+import { controlSettings, controlHint } from './modules/input/control-settings';
+import { bindControlSettingsPanel } from './modules/ui/control-settings-panel';
+import './control-settings.css';
 import { bindRaidInventory } from './modules/ui/raid-inventory';
+import { bindInventoryDrag } from './modules/ui/inventory-drag';
 import { bindRaidHotbar } from './modules/ui/raid-hotbar';
 import { isHotbarItem } from './modules/inventory/raid-hotbar';
 import { RAID_INVENTORY_CAPACITIES } from './modules/inventory/inventory-sections';
@@ -17,6 +21,7 @@ import './map-select.css';
 import { bindMapSelect } from './modules/ui/map-select';
 import { canSelectMap, type PlayMapId } from './config/map-access';
 import './immersive.css';
+import './campus-navigation.css';
 import { bindMobileLayout, isTouchLayout, requestLandscape } from './modules/ui/mobile-layout';
 import { GameFullscreen } from './modules/ui/game-fullscreen';
 import { createGame } from './app/create-game';
@@ -320,6 +325,7 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
   settings.className = 'side-card settings';
   settings.innerHTML =
     '<h2>设置</h2><label>游戏音量 <input id="sound-volume" type="range" min="0" max="1" step="0.05" value="0.8"></label><label>界面亮度 <input id="screen-brightness" type="range" min="0.65" max="1.2" step="0.05" value="1"></label>';
+  const disposeControlSettings = bindControlSettingsPanel(settings);
   document.querySelector('#lobby-settings-slot')?.append(settings);
   const account = document.createElement('section');
   account.className = 'side-card settings';
@@ -351,13 +357,14 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
   const notify = (message: string) => {
     // 提示改成浮动 toast：弹出后 3.2 秒自动消失，不再常驻大厅底部
     const notice = element('notice');
-    notice.textContent = message;
+    notice.textContent = controlHint(message);
     notice.hidden = false;
     window.clearTimeout(noticeTimer);
     noticeTimer = window.setTimeout(() => {
       notice.hidden = true;
     }, 3200);
-    if (['active', 'extracting'].includes(app.dataset.phase ?? '')) showMapToast(message);
+    if (['active', 'extracting'].includes(app.dataset.phase ?? ''))
+      showMapToast(controlHint(message));
   };
   const profileStatus = element('profile-status');
   const profileHistory = element<HTMLOListElement>('profile-history');
@@ -819,7 +826,7 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
             String(Math.max(0, Math.min(1, progress))),
           );
           if (prompt) {
-            element('key-prompt-key').textContent = prompt.key;
+            element('key-prompt-key').textContent = controlHint(prompt.key);
             element('key-prompt-label').textContent = prompt.label;
           }
           syncStatusEffects(activeController.getView());
@@ -933,10 +940,11 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
     let mapOpen = false;
     let storyOpen = false;
     const raidSettings = element<HTMLDialogElement>('raid-settings');
+    const inputLifetime = new AbortController();
     const raidInventory = bindRaidInventory();
+    let draggedInventoryItem: ItemInstance | null = null;
     let assigningHotbarItem: string | null = null;
-    const finishHotbarAssignment = (index: number) => {
-      const instanceId = assigningHotbarItem;
+    const finishHotbarAssignment = (index: number, instanceId = assigningHotbarItem) => {
       if (!instanceId || !raidInventory.isOpen()) return;
       const item = activeInventory
         .getCarriedItems()
@@ -960,11 +968,54 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
       render();
       scene.captureMouse();
     });
+    const canManageInventory = () =>
+      raidInventory.isOpen() &&
+      ['active', 'extracting'].includes(activeController.getView().phase) &&
+      !activeController.isPaused() &&
+      !document.querySelector('dialog[open]') &&
+      !roomOpen;
+    const discardInventoryItem = async (instanceId: string) => {
+      if (!canManageInventory()) return;
+      const item = activeInventory
+        .getCarriedItems()
+        .find((entry) => entry.instanceId === instanceId);
+      if (!item) return;
+      if (
+        ITEM_DEFINITIONS[item.itemId]?.kind === 'quest' &&
+        !(await confirmDialog.ask({
+          title: '丢弃任务物品？',
+          message: '丢弃后本局可能无法完成当前章节任务。',
+          confirmText: '丢弃',
+          tone: 'danger',
+        }))
+      )
+        return;
+      // Closing the confirmation resumes the controller through the usual UI render.
+      render();
+      if (
+        canManageInventory() &&
+        activeInventory.getCarriedItems().some((entry) => entry.instanceId === instanceId)
+      )
+        scene.drop(instanceId);
+    };
+    const inventoryDrag = bindInventoryDrag({
+      signal: inputLifetime.signal,
+      canInteract: canManageInventory,
+      getItem: (id) => activeInventory.getCarriedItems().find((item) => item.instanceId === id),
+      onAssign: (index, id) => finishHotbarAssignment(index, id),
+      onDiscard: (id) => {
+        void discardInventoryItem(id);
+      },
+      onDraggingChange: (item) => {
+        draggedInventoryItem = item;
+        if (item) assigningHotbarItem = null;
+        render();
+      },
+    });
     let exitToLobby = false;
     let displayedValue = 0;
     let valueFlashTimer: number | undefined;
     let explorationStarting = false;
-    const inputLifetime = new AbortController();
     const toggleInventory = () => {
       const phase = activeController.getView().phase;
       if (
@@ -1012,11 +1063,19 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
           !['active', 'extracting'].includes(activeController.getView().phase)
         )
           return;
-        const mapShortcut = event.code === 'KeyM' || event.key.toLowerCase() === 'm';
+        const mapShortcut = controlSettings.matches('map', event);
+        const inventoryShortcut = controlSettings.matches('inventory', event);
+        const settingsShortcut = controlSettings.matches('settings', event);
+        if (event.ctrlKey || event.altKey || event.metaKey) return;
         const target = event.target as HTMLElement | null;
         if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+        if (settingsShortcut && raidSettings.open) {
+          event.preventDefault();
+          event.stopPropagation();
+          if (!event.repeat) resumeRaid();
+          return;
+        }
         if (mapShortcut) {
-          if (event.ctrlKey || event.altKey || event.metaKey) return;
           // Allow M to close its own dialog while other modal surfaces retain input.
           if (roomOpen || document.querySelector('dialog[open]:not(#campus-map-dialog)')) return;
           event.preventDefault();
@@ -1026,7 +1085,7 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
           else element('open-campus-map').click();
           return;
         }
-        if (event.repeat && (event.key === 'Tab' || event.key === 'Escape')) {
+        if (event.repeat && (inventoryShortcut || settingsShortcut || event.key === 'Escape')) {
           event.preventDefault();
           event.stopPropagation();
           return;
@@ -1034,12 +1093,10 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
         // Native dialog cancellation owns Esc; never open a second surface on the same event.
         if (document.querySelector('dialog[open]') || roomOpen) return;
         if (assigningHotbarItem && raidInventory.isOpen()) {
-          const digit = /^(Digit|Numpad)[1-4]$/.test(event.code ?? '')
-            ? event.code.slice(-1)
-            : /^[1-4]$/.test(event.key)
-              ? event.key
-              : null;
-          if (digit && !event.ctrlKey && !event.altKey && !event.metaKey) {
+          const digit = (['1', '2', '3', '4'] as const).find((action) =>
+            controlSettings.matches(action, event),
+          );
+          if (digit) {
             event.preventDefault();
             event.stopPropagation();
             if (!event.repeat) finishHotbarAssignment(Number(digit) - 1);
@@ -1053,11 +1110,11 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
             return;
           }
         }
-        if (event.key !== 'Tab' && event.key !== 'Escape') return;
+        if (!inventoryShortcut && !settingsShortcut && event.key !== 'Escape') return;
         event.preventDefault();
         event.stopPropagation();
         if (event.repeat) return;
-        if (event.key === 'Tab') toggleInventory();
+        if (inventoryShortcut) toggleInventory();
         else if (raidInventory.isOpen()) {
           scene.clearInteractions();
           raidInventory.setOpen(false);
@@ -1066,6 +1123,29 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
       },
       { capture: true, signal: inputLifetime.signal },
     );
+    const renderControlHints = () => {
+      tutorialSignature = '';
+      syncTutorial(activeController.getView());
+      element('toggle-inventory').querySelector('kbd')!.textContent =
+        controlSettings.label('inventory');
+      element('open-raid-settings').querySelector('kbd')!.textContent =
+        controlSettings.label('settings');
+      element('toggle-inventory').setAttribute(
+        'aria-label',
+        '背包 · ' + controlSettings.label('inventory'),
+      );
+      const mapButton = element('open-campus-map');
+      mapButton.setAttribute('aria-label', '放大校园地图（' + controlSettings.label('map') + '）');
+      mapButton.setAttribute('aria-keyshortcuts', controlSettings.label('map'));
+      mapButton.textContent = '放大 · ' + controlSettings.label('map');
+      element('campus-map-note').textContent =
+        '仅亮区可标点 · 蓝色虚线：路线 · 蓝色菱形：目标\n金色：玩家／剧情 · 绿色：撤离点 · 查看时暂停 · ' +
+        controlSettings.label('map') +
+        ' / Esc 关闭\n校园夜景底图用于游戏导航，不能用于现实导航。';
+      render();
+    };
+    const releaseControlHints = controlSettings.subscribe(renderControlHints);
+    queueMicrotask(renderControlHints);
     const releaseInventoryRender = events.on('InventoryChanged', () => queueMicrotask(render));
     let pendingEnding: { raidId: string; chapterId: string } | null = null;
     let roomOpen = false;
@@ -1498,6 +1578,7 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
       activeController.pause();
       scene.clearInteractions();
       campusMap.showModal();
+      scene.refreshMaps();
       render();
     };
     element('close-campus-map').onclick = () => campusMap.close();
@@ -1654,7 +1735,8 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
         : '海淀主校区 · 校园图';
       element('campus-map-expanded').setAttribute(
         'aria-label',
-        (eastCampus ? '东校区' : '海淀主校区') + '地图，绿色圆点为撤离点，金色圆点为玩家当前位置',
+        (eastCampus ? '东校区' : '海淀主校区') +
+          '地图，点击标点，蓝色虚线为导航路线，金色圆点为玩家当前位置',
       );
       element('game-load-status').textContent =
         sceneError || (sceneReady ? '校园已就绪' : '正在加载校园与角色资源…');
@@ -1817,7 +1899,7 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
             ? '条件已达成，去南侧撤离点停留 5 秒。'
             : '条件已达成，进入撤离区停留 5 秒。'
           : `还差 ${view.threshold - view.value} 价值 · 带入物不计分`;
-      element('interaction-label').textContent = interacted;
+      element('interaction-label').textContent = controlHint(interacted);
       element<HTMLProgressElement>('interaction-progress').value =
         view.phase === 'extracting' ? view.extractionProgress : searchProgress;
       element('prep-view').hidden = !shouldShowPrepView(view.phase);
@@ -1921,6 +2003,7 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
         button.textContent = assigning ? '取消放入 · Esc' : '放入快捷栏';
         button.setAttribute('aria-pressed', String(assigning));
       }
+      inventoryDrag.sync();
       scene.syncHotbar();
       const selectedSlot = scene.hotbar.selected();
       const selectedItemId = selectedSlot.itemId;
@@ -1930,10 +2013,12 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
         scene.hotbar,
         ['active', 'extracting'].includes(activeController.getView().phase),
         activeController.isPaused() ||
-          (raidInventory.isOpen() && !assigningHotbarItem) ||
+          (raidInventory.isOpen() && !assigningHotbarItem && !draggedInventoryItem) ||
           !!document.querySelector('dialog[open]') ||
           roomOpen,
-        carried.find((item) => item.instanceId === assigningHotbarItem) ?? null,
+        draggedInventoryItem && isHotbarItem(draggedInventoryItem.itemId)
+          ? draggedInventoryItem
+          : (carried.find((item) => item.instanceId === assigningHotbarItem) ?? null),
         combatWeaponId,
         combatWeaponId
           ? scene.combat.getWeaponUsesRemaining(
@@ -2246,18 +2331,8 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
         drop.className = 'mini';
         drop.textContent = '丢弃';
         drop.setAttribute('aria-label', `丢弃${definition.name}`);
-        drop.onclick = async () => {
-          if (
-            definition.kind !== 'quest' ||
-            (await confirmDialog.ask({
-              title: '丢弃任务物品？',
-              message: '丢弃后本局可能无法完成当前章节任务。',
-              confirmText: '丢弃',
-              tone: 'danger',
-            }))
-          ) {
-            scene.drop(item.instanceId);
-          }
+        drop.onclick = () => {
+          void discardInventoryItem(item.instanceId);
         };
         li.append(drop);
         list.append(li);
@@ -2762,6 +2837,8 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
       if (disposed) return;
       disposed = true;
       inputLifetime.abort();
+      disposeControlSettings();
+      releaseControlHints();
       releaseInventoryRender();
       window.clearTimeout(valueFlashTimer);
       save.close();
