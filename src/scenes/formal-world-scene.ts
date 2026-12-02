@@ -1,4 +1,6 @@
+import { controlHint } from '../modules/input/control-settings';
 import { CampusView } from '../campus-3d/view';
+import { UNITS_PER_METRE } from '../campus-3d/map';
 import { DISTRICT_SCENE } from '../campus-3d/scene-config';
 import { FormalWorld, type FormalWorldServices } from '../modules/world/formal-world';
 import { FormalControls } from '../modules/world/formal-controls';
@@ -8,7 +10,10 @@ import {
   createExploredMap,
   drawCampusOverview,
   revealExploredArea,
+  overviewPoint,
+  isExplored,
 } from '../modules/world/campus-overview';
+import { MapNavigation } from '../modules/world/map-navigation';
 import { activeMap } from '../config/play-map';
 import formal from '../config/formal-campus.json';
 import district from '../../assets-source/campus-3d/district/layout.json';
@@ -31,6 +36,7 @@ export class FormalWorldScene extends FormalWorld {
   private contextLost = false;
   private disposed = false;
   private explored = createExploredMap();
+  private navigation?: MapNavigation;
   private mapRaid: string | null = null;
   private overviewImage?: HTMLCanvasElement;
   private cameraControls?: HTMLElement;
@@ -146,6 +152,7 @@ export class FormalWorldScene extends FormalWorld {
       this.observer = new ResizeObserver(() => this.resize());
       this.observer.observe(parent);
       this.overviewImage = this.makeOverview();
+      this.bindMapNavigation();
       let previous = performance.now(),
         mapAt = 0;
       const loop = (now: number) => {
@@ -269,6 +276,66 @@ export class FormalWorldScene extends FormalWorld {
     }
     return image;
   }
+  private bindMapNavigation(): void {
+    const options = { signal: this.lifetime.signal };
+    for (const id of ['campus-overview', 'campus-map-expanded']) {
+      const canvas = document.getElementById(id) as HTMLCanvasElement | null;
+      canvas?.addEventListener(
+        'click',
+        (event) => {
+          const raid = this.services.controller.getView();
+          if (!['active', 'extracting'].includes(raid.phase) || this.services.spectating?.())
+            return;
+          const box = canvas.getBoundingClientRect();
+          if (!box.width || !box.height) return;
+          const point = overviewPoint(
+            canvas,
+            {
+              x: ((event.clientX - box.left) * canvas.width) / box.width,
+              y: ((event.clientY - box.top) * canvas.height) / box.height,
+            },
+            this.position,
+            { followPlayer: id === 'campus-overview' && !!raid.raidId },
+          );
+          if (!point) return;
+          // A click can arrive before the first map frame of a new raid.
+          if (this.mapRaid !== raid.raidId) this.drawMaps();
+          const canMark = (p: { x: number; y: number }) => isExplored(this.explored, p.x, p.y);
+          if (!canMark(point)) {
+            this.services.notify('请先探索该区域，只能在地图亮区标点。');
+            return;
+          }
+          this.navigation ??= new MapNavigation(activeMap());
+          const previous = this.navigation.snapshot();
+          const route = this.navigation.setTarget(this.position, point, canMark);
+          if (route === previous) {
+            this.services.notify('附近可通行处尚未探索，请在地图亮区重新标点。');
+            return;
+          }
+          this.services.notify(
+            route.status === 'unreachable'
+              ? '该标点暂时无法到达，请重新选择位置。'
+              : route.adjusted
+                ? '标点已移到附近可通行处，沿蓝色路线前往。'
+                : '已标点，沿蓝色路线前往。',
+          );
+          this.drawMaps();
+        },
+        options,
+      );
+    }
+    document.getElementById('clear-map-waypoint')?.addEventListener(
+      'click',
+      () => {
+        this.navigation?.clear();
+        this.drawMaps();
+      },
+      options,
+    );
+  }
+  refreshMaps(): void {
+    this.drawMaps();
+  }
   private drawMaps(): void {
     if (!this.overviewImage) return;
     const raidId = this.services.controller.getView().raidId;
@@ -277,12 +344,29 @@ export class FormalWorldScene extends FormalWorld {
         !raidId || !['active', 'extracting'].includes(this.services.controller.getView().phase);
       const objective = this.storyObjective();
       this.objective.querySelector('strong')!.textContent = objective.title;
-      this.objective.querySelector('small')!.textContent = objective.hint;
+      this.objective.querySelector('small')!.textContent = controlHint(objective.hint);
     }
     if (raidId !== this.mapRaid) {
       clearExploredMap(this.explored);
       this.mapRaid = raidId;
+      this.navigation?.clear();
     }
+    const inRaid = ['active', 'extracting'].includes(this.services.controller.getView().phase);
+    if (!inRaid) this.navigation?.clear();
+    const navigation = this.navigation?.update(this.position, performance.now());
+    const status = document.getElementById('map-navigation-status');
+    if (status)
+      status.textContent = !inRaid
+        ? '进入探索后，可在地图亮区标点'
+        : !navigation?.target
+          ? '点击大小地图亮区标点'
+          : navigation.status === 'unreachable'
+            ? '此处无法到达，请重新标点'
+            : navigation.status === 'arrived'
+              ? '已到达标点'
+              : `沿蓝色路线前往 · ${Math.ceil(navigation.distance / UNITS_PER_METRE)} 米`;
+    const clear = document.getElementById('clear-map-waypoint') as HTMLButtonElement | null;
+    if (clear) clear.disabled = !navigation?.target;
     revealExploredArea(this.explored, this.position);
     const mask = raidId ? this.explored : new Uint8Array(this.explored.length).fill(1);
     const teammates = [...this.teammates.values()].map((p) => ({
@@ -291,12 +375,24 @@ export class FormalWorldScene extends FormalWorld {
     }));
     for (const id of ['campus-overview', 'campus-map-expanded']) {
       const canvas = document.getElementById(id) as HTMLCanvasElement | null;
-      if (canvas)
+      if (canvas) {
+        if (id === 'campus-map-expanded') {
+          if (!document.querySelector<HTMLDialogElement>('#campus-map-dialog')?.open) continue;
+          const ratio = Math.min(devicePixelRatio || 1, 2);
+          const width = Math.max(1, Math.round(canvas.clientWidth * ratio));
+          const height = Math.max(1, Math.round(canvas.clientHeight * ratio));
+          if (canvas.width !== width || canvas.height !== height) {
+            canvas.width = width;
+            canvas.height = height;
+          }
+        }
         drawCampusOverview(canvas, this.position, this.overviewImage, mask, {
           followPlayer: id === 'campus-overview' && !!raidId,
           teammates,
           storyMarkers: this.storyMarkers(),
+          navigation,
         });
+      }
     }
   }
   destroy(): void {

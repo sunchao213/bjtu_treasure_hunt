@@ -1,3 +1,4 @@
+import { controlSettings, eventCode, type ControlSettings } from '../input/control-settings';
 import type { CampusView } from '../../campus-3d/view';
 import type { Point } from '../../shared/types/game';
 import type { TouchControls } from './touch-controls';
@@ -18,59 +19,47 @@ export class FormalControls {
   private captureRequested = false;
   private captureDenied = false;
   private captureGeneration = 0;
+  private readonly unsubscribeSettings: () => void;
   constructor(
     private readonly view: CampusView,
     private readonly touch: TouchControls,
     private readonly enabled: () => boolean,
     private readonly unlocked: () => void,
     private readonly inventoryOpen: () => boolean = () => false,
+    private readonly preferences: ControlSettings = controlSettings,
   ) {
+    this.unsubscribeSettings = preferences.subscribe(() => this.clear());
     const canvas = view.renderer.domElement;
     const options = { signal: this.abort.signal };
     document.addEventListener(
       'keydown',
       (event) => {
         if (!this.enabled() || this.formFocused()) return;
-        const key = event.key.toLowerCase();
-        const digit = /^(Digit|Numpad)[1-4]$/.test(event.code ?? '')
-          ? event.code.slice(-1)
-          : /^[1-4]$/.test(key)
-            ? key
-            : null;
-        if (digit && !this.inventoryOpen() && !event.ctrlKey && !event.altKey && !event.metaKey) {
+        if (event.ctrlKey || event.altKey || event.metaKey) return;
+        const key = this.preferences.action(eventCode(event));
+        if (!key || ['inventory', 'map', 'settings'].includes(key)) return;
+        if (this.inventoryOpen() && !['w', 'a', 's', 'd'].includes(key)) return;
+        if (/^[1-4]$/.test(key)) {
           event.preventDefault();
-          if (!event.repeat) this.pressed.add(digit);
+          if (!event.repeat) this.pressed.add(key);
           return;
         }
-        if (this.inventoryOpen() && !['w', 'a', 's', 'd'].includes(key)) return;
-        if (
-          ![
-            'w',
-            'a',
-            's',
-            'd',
-            'arrowup',
-            'arrowdown',
-            'arrowleft',
-            'arrowright',
-            'e',
-            'q',
-            ' ',
-            'l',
-            'r',
-            'g',
-          ].includes(key)
-        )
-          return;
         event.preventDefault();
         this.keys.add(key);
-        if (!event.repeat && ['e', 'q', ' ', 'l', 'r', 'g'].includes(key)) this.pressed.add(key);
+        if (
+          !event.repeat &&
+          !['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)
+        )
+          this.pressed.add(key);
       },
       options,
     );
     document.addEventListener(
       'keyup',
-      (event) => this.keys.delete(event.key.toLowerCase()),
+      (event) => {
+        const action = this.preferences.action(eventCode(event));
+        if (action) this.keys.delete(action);
+      },
       options,
     );
     document.addEventListener(
@@ -112,10 +101,11 @@ export class FormalControls {
             document.pointerLockElement === canvas ||
             !canvas.requestPointerLock ||
             this.captureDenied;
-          if (event.button === 0 && ready && !this.formFocused()) {
+          const action = this.preferences.action('Mouse' + (event.button ?? 0));
+          if (action && ready && !this.formFocused()) {
             event.preventDefault();
-            this.keys.add('mouse-primary');
-            this.pressed.add('mouse-primary');
+            this.keys.add(action);
+            this.pressed.add(action);
           }
           this.captureMouse();
         }
@@ -134,7 +124,10 @@ export class FormalControls {
             this.firstLockedMove = false;
             return;
           }
-          view.orbitCamera(event.movementX, event.movementY);
+          view.orbitCamera(
+            event.movementX * this.preferences.sensitivity,
+            event.movementY * this.preferences.sensitivity,
+          );
         } else if (this.drag && this.drag.id === event.pointerId) {
           const delta = localTouchDelta(
             event.clientX - this.drag.x,
@@ -148,15 +141,37 @@ export class FormalControls {
           if (this.mouse) {
             const dx = event.clientX - this.mouse.x;
             const dy = event.clientY - this.mouse.y;
-            if (Number.isFinite(dx) && Number.isFinite(dy)) view.orbitCamera(dx, dy);
+            if (Number.isFinite(dx) && Number.isFinite(dy))
+              view.orbitCamera(
+                dx * this.preferences.sensitivity,
+                dy * this.preferences.sensitivity,
+              );
           }
           this.mouse = { x: event.clientX, y: event.clientY };
         }
       },
       options,
     );
-    const stop = () => {
-      this.keys.delete('mouse-primary');
+    canvas.addEventListener(
+      'contextmenu',
+      (event) => {
+        if (this.worldInputEnabled()) event.preventDefault();
+      },
+      options,
+    );
+    const stop = (event: Event) => {
+      const button = (event as PointerEvent).button;
+      const action = this.preferences.action('Mouse' + (button ?? 0));
+      if (event.type !== 'pointerup') {
+        for (const key of [...this.keys]) {
+          if (
+            this.preferences.snapshot.bindings[
+              key as keyof typeof this.preferences.snapshot.bindings
+            ]?.startsWith('Mouse')
+          )
+            this.keys.delete(key);
+        }
+      } else if (action) this.keys.delete(action);
       this.drag = undefined;
     };
     canvas.addEventListener('pointerup', stop, options);
@@ -284,6 +299,7 @@ export class FormalControls {
     }
   }
   dispose(): void {
+    this.unsubscribeSettings();
     this.clear();
     this.abort.abort();
   }

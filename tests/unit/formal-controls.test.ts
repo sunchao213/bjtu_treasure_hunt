@@ -1,10 +1,11 @@
+import { ControlSettings } from '../../src/modules/input/control-settings';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FormalControls } from '../../src/modules/world/formal-controls';
 import type { CampusView } from '../../src/campus-3d/view';
 import type { TouchControls } from '../../src/modules/world/touch-controls';
 
 afterEach(() => vi.unstubAllGlobals());
-function setup() {
+function setup(preferences = new ControlSettings({ getItem: () => null, setItem: () => {} })) {
   const document = Object.assign(new EventTarget(), {
     activeElement: null as null | { closest: () => object | null },
     documentElement: { dataset: { rotated: 'false' } },
@@ -46,6 +47,7 @@ function setup() {
     () => enabled,
     unlocked,
     () => inventoryOpen,
+    preferences,
   );
   const send = (target: EventTarget, type: string, data: Record<string, unknown>) =>
     target.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), data));
@@ -67,6 +69,51 @@ function setup() {
   };
 }
 describe('formal game controls', () => {
+  it('uses rebound movement, actions and hotbar keys immediately and clears held inputs', () => {
+    const preferences = new ControlSettings({ getItem: () => null, setItem: () => {} });
+    const t = setup(preferences);
+    t.send(t.document, 'keydown', { key: 'w' });
+    expect(t.read().move.x).toBe(1);
+    preferences.bind('w', 'KeyI');
+    expect(Math.abs(t.read().move.x)).toBe(0);
+    t.send(t.document, 'keydown', { key: 'w', code: 'KeyW' });
+    expect(Math.abs(t.read().move.x)).toBe(0);
+    t.send(t.document, 'keydown', { key: 'i', code: 'KeyI' });
+    expect(t.read().move.x).toBe(1);
+    t.send(t.document, 'keyup', { key: 'i', code: 'KeyI' });
+    preferences.bind('e', 'KeyF');
+    preferences.bind('1', 'KeyZ');
+    t.send(t.document, 'keydown', { key: 'f', code: 'KeyF' });
+    expect(t.read().interact).toBe(true);
+    t.send(t.document, 'keyup', { key: 'f', code: 'KeyF' });
+    t.send(t.document, 'keydown', { key: 'z', code: 'KeyZ' });
+    expect(t.read().quickSlot).toBe(0);
+    t.send(t.document, 'keydown', { key: '1', code: 'Digit1' });
+    expect(t.read().quickSlot).toBeUndefined();
+    t.controls.dispose();
+  });
+  it('scales captured and fallback mouse look, and supports rebound mouse attack', () => {
+    const preferences = new ControlSettings({ getItem: () => null, setItem: () => {} });
+    const t = setup(preferences);
+    preferences.setSensitivity(2);
+    t.send(t.canvas, 'pointermove', { pointerType: 'mouse', clientX: 100, clientY: 100 });
+    t.send(t.canvas, 'pointermove', { pointerType: 'mouse', clientX: 120, clientY: 105 });
+    expect(t.view.orbitCamera).toHaveBeenLastCalledWith(40, 10);
+    t.controls.captureMouse();
+    t.send(t.canvas, 'pointermove', { movementX: 10, movementY: 5 });
+    t.send(t.canvas, 'pointermove', { movementX: 10, movementY: 5 });
+    expect(t.view.orbitCamera).toHaveBeenLastCalledWith(20, 10);
+    preferences.bind('mouse-primary', 'Mouse2');
+    t.controls.captureMouse();
+    t.send(t.canvas, 'pointerdown', { pointerType: 'mouse', button: 0 });
+    expect(t.read().attack).toBe(false);
+    t.send(t.canvas, 'pointerdown', { pointerType: 'mouse', button: 2 });
+    expect(t.read()).toMatchObject({ attack: true, usePressed: true });
+    t.send(t.document, 'pointerup', { button: 2 });
+    expect(t.read().attack).toBe(false);
+    t.controls.dispose();
+  });
+
   it('allows WASD with the backpack open while keeping camera and gameplay actions blocked', () => {
     const t = setup();
     t.controls.captureMouse();

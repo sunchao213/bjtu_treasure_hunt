@@ -62,9 +62,12 @@ const chestsOnly = process.argv.includes('--chests-only');
 const roomsOnly = process.argv.includes('--rooms-only');
 const lobbySkinOnly = process.argv.includes('--lobby-skin-only');
 const immersiveOnly = process.argv.includes('--immersive-only');
+const controlsOnly = process.argv.includes('--controls-only');
+const mapNavigationOnly = process.argv.includes('--map-navigation-only');
 const steleOnly = process.argv.includes('--stele-only');
 const healingOnly = process.argv.includes('--healing-only');
 const hotbarOnly = process.argv.includes('--hotbar-only');
+const inventoryDragOnly = process.argv.includes('--inventory-drag-only');
 const durabilityOnly = process.argv.includes('--durability-only');
 const utilityEffectsOnly = process.argv.includes('--utility-effects-only');
 const detectorOnly = process.argv.includes('--detector-only');
@@ -621,14 +624,20 @@ async function verifyImmersiveLayout(page, width, height, mobile = false) {
   );
   assert.equal(layout.bars, 0, 'old top bar removed');
   assert.equal(layout.scroll, false, 'no document scrolling');
+  // Touch intentionally fits a centred 1280×720 artboard (fitMobileStage).
+  // Desktop raids fill the viewport. Assert each existing policy explicitly.
+  const fit = mobile ? Math.min(layout.width / 1280, layout.height / 720) : 1;
+  const expectedWidth = mobile ? 1280 * fit : layout.width;
+  const expectedHeight = mobile ? 720 * fit : layout.height;
   assert(
-    Math.abs(layout.canvas.x) < 1 && Math.abs(layout.canvas.y) < 1,
-    `canvas starts at viewport origin: ${JSON.stringify(layout)}`,
+    Math.abs(layout.canvas.x - (layout.width - expectedWidth) / 2) < 1 &&
+      Math.abs(layout.canvas.y - (layout.height - expectedHeight) / 2) < 1,
+    `canvas follows the desktop or touch origin policy: ${JSON.stringify(layout)}`,
   );
   assert(
-    Math.abs(layout.canvas.width - layout.width) < 1 &&
-      Math.abs(layout.canvas.height - layout.height) < 1,
-    `canvas fills viewport: ${JSON.stringify(layout)}`,
+    Math.abs(layout.canvas.width - expectedWidth) < 1 &&
+      Math.abs(layout.canvas.height - expectedHeight) < 1,
+    `canvas follows the desktop or touch size policy: ${JSON.stringify(layout)}`,
   );
   for (const box of layout.boxes) {
     assert(
@@ -654,6 +663,251 @@ async function verifyImmersiveLayout(page, width, height, mobile = false) {
       );
     }
   await screenshot(page, `immersive-${mobile ? 'touch' : 'desktop'}-${width}x${height}`);
+}
+
+async function verifyControlsFlow() {
+  const page = await newPage('controls');
+  await click(page, '[data-lobby-tab="settings"]');
+  await click(page, '.keybinding-details summary');
+  const binding = (action) => '[data-control-action="' + action + '"]';
+  const rebind = async (action, key, code, virtualKey) => {
+    await click(page, binding(action));
+    await press(page, key, code, virtualKey);
+  };
+  const setSensitivity = async (value) => {
+    await evaluate(
+      page,
+      `(() => { const slider = document.querySelector('#mouse-sensitivity'); slider.value = ${value}; slider.dispatchEvent(new Event('input', {bubbles:true})); })()`,
+    );
+  };
+  const checkLayout = async (name) => {
+    const result = await evaluate(
+      page,
+      `(() => {
+      const rect = document.querySelector('#raid-settings[open]')?.getBoundingClientRect();
+      return { scroll:document.documentElement.scrollWidth > innerWidth || document.documentElement.scrollHeight > innerHeight,
+        dialog:rect ? {x:rect.x,y:rect.y,right:rect.right,bottom:rect.bottom} : null,
+        width:innerWidth,height:innerHeight };
+    })()`,
+    );
+    assert.equal(result.scroll, false, 'controls do not cause page scrolling');
+    if (result.dialog)
+      assert(
+        result.dialog.x >= -1 &&
+          result.dialog.y >= -1 &&
+          result.dialog.right <= result.width + 1 &&
+          result.dialog.bottom <= result.height + 1,
+        JSON.stringify(result),
+      );
+    await screenshot(page, name);
+  };
+  await setSensitivity(1.75);
+  await rebind('e', 'w', 'KeyW', 87);
+  assert.match(
+    await evaluate(page, 'document.querySelector("#control-settings-status").textContent'),
+    /冲突/,
+  );
+  await press(page, 'Escape', 'Escape', 27);
+  assert.equal(
+    await evaluate(page, `document.querySelector('[data-control-action="e"]').textContent`),
+    'E',
+  );
+  await click(page, binding('mouse-primary'));
+  const mouseBindingPoint = await evaluate(
+    page,
+    `(() => { const r=document.querySelector('[data-control-action="mouse-primary"]').getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2}; })()`,
+  );
+  for (const type of ['mousePressed', 'mouseReleased'])
+    await command(
+      'Input.dispatchMouseEvent',
+      { type, ...mouseBindingPoint, button: 'right', clickCount: 1 },
+      page.id,
+    );
+  assert.equal(
+    await evaluate(
+      page,
+      `document.querySelector('[data-control-action="mouse-primary"]').textContent`,
+    ),
+    '鼠标右键',
+  );
+  await rebind('w', 'i', 'KeyI', 73);
+  await rebind('e', 'f', 'KeyF', 70);
+  await rebind('inventory', 'b', 'KeyB', 66);
+  await rebind('map', 'n', 'KeyN', 78);
+  await rebind('settings', 'p', 'KeyP', 80);
+  await rebind('1', 'z', 'KeyZ', 90);
+  for (const [width, height] of [
+    [1280, 720],
+    [1440, 900],
+    [1024, 576],
+  ]) {
+    await command(
+      'Emulation.setDeviceMetricsOverride',
+      { width, height, deviceScaleFactor: 1, mobile: false },
+      page.id,
+    );
+    await checkLayout('controls-lobby-' + width + 'x' + height);
+  }
+  const previousDocument = await evaluate(page, 'performance.timeOrigin');
+  await command('Page.reload', {}, page.id);
+  await until(page, 'performance.timeOrigin !== ' + previousDocument);
+  await until(
+    page,
+    'document.querySelector("#game-load-status")?.dataset.state === "ready" && !!document.querySelector("#mouse-sensitivity")',
+  );
+  if (await evaluate(page, 'document.querySelector("#prologue-skip")?.checkVisibility()'))
+    await click(page, '#prologue-skip');
+  assert.equal(await evaluate(page, 'document.querySelector("#mouse-sensitivity").value'), '1.75');
+  assert.equal(
+    await evaluate(page, `document.querySelector('[data-control-action="e"]').textContent`),
+    'F',
+  );
+  await consent(page);
+  await click(page, '#start');
+  await until(page, 'document.querySelector("#app").dataset.phase === "active"');
+  await attachScene(page);
+  await until(
+    page,
+    'document.querySelector(".explore-loader").hidden && !testScene.services.controller.isPaused()',
+  );
+  await command(
+    'Input.dispatchKeyEvent',
+    { type: 'keyDown', key: 'i', code: 'KeyI', windowsVirtualKeyCode: 73 },
+    page.id,
+  );
+  assert(
+    await evaluate(page, 'testScene.controls.keys.has("w")'),
+    'rebound forward key reaches world input',
+  );
+  await command(
+    'Input.dispatchKeyEvent',
+    { type: 'keyUp', key: 'i', code: 'KeyI', windowsVirtualKeyCode: 73 },
+    page.id,
+  );
+  await command(
+    'Input.dispatchKeyEvent',
+    { type: 'keyDown', key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87 },
+    page.id,
+  );
+  assert.equal(
+    await evaluate(page, 'testScene.controls.keys.has("w")'),
+    false,
+    'old forward key is inactive',
+  );
+  await command(
+    'Input.dispatchKeyEvent',
+    { type: 'keyUp', key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87 },
+    page.id,
+  );
+  await press(page, '3', 'Digit3', 51);
+  await until(
+    page,
+    `document.querySelector('[data-hotbar-slot="2"]').getAttribute('aria-pressed') === 'true'`,
+  );
+  await press(page, 'z', 'KeyZ', 90);
+  await until(
+    page,
+    `document.querySelector('[data-hotbar-slot="0"]').getAttribute('aria-pressed') === 'true'`,
+  );
+  await press(page, 'b', 'KeyB', 66);
+  await until(page, '!document.querySelector("#inventory-panel").hidden');
+  await press(page, 'b', 'KeyB', 66);
+  await until(page, 'document.querySelector("#inventory-panel").hidden');
+  await press(page, 'n', 'KeyN', 78);
+  await until(page, 'document.querySelector("#campus-map-dialog").open');
+  await press(page, 'n', 'KeyN', 78);
+  await until(page, '!document.querySelector("#campus-map-dialog").open');
+  assert.equal(
+    await evaluate(page, 'document.querySelector("#toggle-inventory kbd").textContent'),
+    'B',
+  );
+  assert.equal(
+    await evaluate(page, 'document.querySelector("[data-hotbar-slot] kbd").textContent'),
+    'Z',
+  );
+  await press(page, 'p', 'KeyP', 80);
+  await until(page, 'document.querySelector("#raid-settings").open');
+  assert.equal(await evaluate(page, 'testScene.services.controller.isPaused()'), true);
+  assert.equal(
+    await evaluate(page, 'document.querySelector("#raid-settings-slot #mouse-sensitivity").value'),
+    '1.75',
+  );
+  if (!(await evaluate(page, 'document.querySelector("#raid-settings .keybinding-details").open')))
+    await click(page, '#raid-settings .keybinding-details summary');
+  await until(page, 'document.querySelector("#raid-settings .keybinding-details").open');
+  // Editing in a paused raid cannot leak through to movement or shortcut handlers.
+  await rebind('l', 'h', 'KeyH', 72);
+  assert.equal(await evaluate(page, 'testScene.controls.keys.size'), 0);
+  await setSensitivity(2.5);
+  for (const [width, height] of [
+    [1280, 720],
+    [1440, 900],
+    [1024, 576],
+  ]) {
+    await command(
+      'Emulation.setDeviceMetricsOverride',
+      { width, height, deviceScaleFactor: 1, mobile: false },
+      page.id,
+    );
+    await checkLayout('controls-raid-' + width + 'x' + height);
+  }
+  await click(page, '#resume-raid');
+  await until(page, '!document.querySelector("#raid-settings").open');
+  // Observe the real camera adapter after trusted browser mouse events.
+  await evaluate(
+    page,
+    `(() => { const orbit=testScene.view.orbitCamera.bind(testScene.view); globalThis.controlMouseDeltas=[]; testScene.view.orbitCamera=(x,y)=>{controlMouseDeltas.push([x,y]);orbit(x,y);}; })()`,
+  );
+  for (const x of [400, 420, 440, 460])
+    await command('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y: 300 }, page.id);
+  await until(page, 'controlMouseDeltas.length > 1');
+  assert.equal(
+    await evaluate(page, 'controlMouseDeltas.at(-1)[0]'),
+    50,
+    '2.5x sensitivity scales a 20px mouse move',
+  );
+  const flashlight = await evaluate(page, 'testScene.lighting.enabled');
+  await press(page, 'h', 'KeyH', 72);
+  await until(page, 'testScene.lighting.enabled !== ' + flashlight);
+  await press(page, 'p', 'KeyP', 80);
+  await until(page, 'document.querySelector("#raid-settings").open');
+  // Same custom settings key closes the pause dialog, while Esc remains a fallback.
+  await press(page, 'p', 'KeyP', 80);
+  await until(page, '!document.querySelector("#raid-settings").open');
+  await press(page, 'Escape', 'Escape', 27);
+  await until(page, 'document.querySelector("#raid-settings").open');
+  await click(page, '#reset-controls');
+  assert.equal(await evaluate(page, 'document.querySelector("#mouse-sensitivity").value'), '1');
+  assert.equal(
+    await evaluate(page, `document.querySelector('[data-control-action="inventory"]').textContent`),
+    'Tab',
+  );
+  await abandon(page);
+  await click(page, '[data-lobby-tab="settings"]');
+  assert.equal(
+    await evaluate(page, 'document.querySelector("#lobby-settings-slot #mouse-sensitivity").value'),
+    '1',
+  );
+  pass(
+    'Desktop lobby/raid sensitivity, binding conflicts and cancellation, persisted keys, real movement/menu/camera input, restore defaults and three viewport layouts',
+  );
+  const mobile = await newPage('ctouch', { mobile: true });
+  await click(mobile, '[data-lobby-tab="settings"]');
+  assert.equal(
+    await evaluate(mobile, 'document.querySelector(".desktop-control-settings").checkVisibility()'),
+    false,
+  );
+  await click(mobile, '[data-lobby-panel="settings"] [data-lobby-tab="prepare"]');
+  await consent(mobile);
+  await click(mobile, '#start');
+  await until(mobile, 'document.querySelector("#app").dataset.phase === "active"');
+  await attachScene(mobile);
+  await until(
+    mobile,
+    'document.querySelector(".explore-loader").hidden && !testScene.services.controller.isPaused()',
+  );
+  await verifyImmersiveLayout(mobile, 844, 390, true);
+  pass('Touch controls stay unchanged and desktop preferences stay hidden on touch layouts');
 }
 
 async function verifyImmersiveFlow() {
@@ -683,6 +937,10 @@ async function verifyImmersiveFlow() {
   await until(
     page,
     'document.fullscreenElement === document.documentElement && testKeyboardLocked',
+  );
+  await until(
+    page,
+    'document.querySelector(".explore-loader").hidden && !testScene.services.controller.isPaused()',
   );
   await until(page, 'document.pointerLockElement === testScene.view.renderer.domElement');
   await screenshot(page, 'immersive-fullscreen-entry');
@@ -859,6 +1117,10 @@ async function verifyImmersiveFlow() {
   await click(denied, '#start');
   await until(denied, 'document.querySelector("#app").dataset.phase === "active"');
   await attachScene(denied);
+  await until(
+    denied,
+    'document.querySelector(".explore-loader").hidden && !testScene.services.controller.isPaused()',
+  );
   const before = await evaluate(denied, 'testScene.view.cameraRig.yaw');
   for (const x of [600, 620, 640])
     await command('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y: 450 }, denied.id);
@@ -875,6 +1137,10 @@ async function verifyImmersiveFlow() {
   await click(mobile, '#start');
   await until(mobile, 'document.querySelector("#app").dataset.phase === "active"');
   await attachScene(mobile);
+  await until(
+    mobile,
+    'document.querySelector(".explore-loader").hidden && !testScene.services.controller.isPaused()',
+  );
   for (const [width, height] of [
     [844, 390],
     [390, 844],
@@ -1194,6 +1460,7 @@ async function verifyHotbarRebindingFlow() {
     await consent(page);
     await click(page, '#start');
     await until(page, 'document.querySelector("#app").dataset.phase === "active"');
+    await until(page, 'document.querySelector(".explore-loader").hidden');
     await click(page, '#tutorial-skip');
     await attachScene(page);
     await evaluate(
@@ -1301,6 +1568,197 @@ async function verifyHotbarRebindingFlow() {
     pass(
       (mobile ? 'Touch' : 'Desktop') +
         ' full six-slot inventory: replace shortcuts with fifth/sixth tools, cancel with Esc, assign exact duplicate instances, and empty only the used slot',
+    );
+    await command('Target.disposeBrowserContext', { browserContextId: page.browserContextId });
+  }
+}
+
+// Use real browser pointer input: synthetic DOM events cannot verify capture or hit testing.
+async function verifyInventoryDragFlow() {
+  const pointOf = async (page, selector) =>
+    evaluate(
+      page,
+      `(() => {
+    const node = document.querySelector(${JSON.stringify(selector)});
+    node.scrollIntoView({block:'nearest', inline:'nearest', behavior:'instant'});
+    const r = node.getBoundingClientRect();
+    return {x:r.x+r.width/2, y:r.y+r.height/2};
+  })()`,
+    );
+  const drag = async (page, id, target, beforeRelease) => {
+    const from = await pointOf(page, '.item-slot[data-item-id="' + id + '"]');
+    await command('Input.dispatchMouseEvent', { type: 'mouseMoved', ...from }, page.id);
+    await command(
+      'Input.dispatchMouseEvent',
+      { type: 'mousePressed', ...from, button: 'left', buttons: 1, clickCount: 1 },
+      page.id,
+    );
+    await command(
+      'Input.dispatchMouseEvent',
+      { type: 'mouseMoved', x: from.x + 9, y: from.y, button: 'left', buttons: 1 },
+      page.id,
+    );
+    await until(page, '!!document.querySelector(".inventory-drag-preview")');
+    const to = typeof target === 'string' ? await pointOf(page, target) : target;
+    for (let step = 1; step <= 8; step++)
+      await command(
+        'Input.dispatchMouseEvent',
+        {
+          type: 'mouseMoved',
+          x: from.x + ((to.x - from.x) * step) / 8,
+          y: from.y + ((to.y - from.y) * step) / 8,
+          button: 'left',
+          buttons: 1,
+        },
+        page.id,
+      );
+    if (beforeRelease) await beforeRelease();
+    await command(
+      'Input.dispatchMouseEvent',
+      { type: 'mouseReleased', ...to, button: 'left', buttons: 0, clickCount: 1 },
+      page.id,
+    );
+    await until(page, '!document.querySelector(".inventory-drag-preview")');
+  };
+  for (const [width, height] of [
+    [1280, 720],
+    [1440, 900],
+    [1024, 576],
+  ]) {
+    const page = await newPage('drag' + width);
+    await consent(page);
+    await click(page, '#start');
+    await until(page, 'document.querySelector("#app").dataset.phase === "active"');
+    await until(page, 'document.querySelector(".explore-loader").hidden');
+    await click(page, '#tutorial-skip');
+    await attachScene(page);
+    await command(
+      'Emulation.setDeviceMetricsOverride',
+      { width, height, deviceScaleFactor: 1, mobile: false },
+      page.id,
+    );
+    await evaluate(
+      page,
+      `(() => {
+      testScene.combat.enemies=[]; testScene.combat.updateSpawns=()=>[];
+      const {inventory, controller}=testScene.services;
+      const raidId=controller.getView().raidId;
+      const tool=(itemId,instanceId)=>({itemId,instanceId,origin:{kind:'carry-in'}});
+      const items=[tool('bandage','drag-bandage-a'),tool('bandage','drag-bandage-b'),tool('morning-coffee','drag-coffee'),tool('portable-medkit','drag-medkit'),tool('roller-skates','drag-skates')];
+      inventory.begin(raidId,items,{primary:tool('training-bat','drag-bat')});
+      for (const [itemId,instanceId] of [['torn-notebook','drag-quest'],['school-badge','drag-badge']]) {
+        const result=inventory.addLoot({itemId,instanceId,origin:{kind:'raid-loot',obtainedInRaidId:raidId}});
+        if (!result.ok) throw Error('cannot seed drag loot: '+itemId);
+      }
+      globalThis.dragBefore=JSON.stringify(inventory.getCarriedItems());
+    })()`,
+    );
+    await until(page, 'document.querySelector("#story-dialog").open');
+    await click(page, '#story-skip');
+    await click(page, '#toggle-inventory');
+    await until(page, '!!document.querySelector(".item-slot[data-item-id=drag-coffee]")');
+    const sameInventory = async () =>
+      assert.equal(
+        await evaluate(page, 'JSON.stringify(testScene.services.inventory.getCarriedItems())'),
+        await evaluate(page, 'dragBefore'),
+      );
+    const outside = { x: width * 0.78, y: height * 0.45 };
+    await drag(page, 'drag-coffee', '[data-hotbar-slot="1"]', async () => {
+      assert.equal(
+        await evaluate(
+          page,
+          'document.querySelectorAll("[data-hotbar-slot]")[1].dataset.dropTarget',
+        ),
+        'true',
+      );
+      await screenshot(page, 'inventory-drag-target-' + width);
+    });
+    await until(page, 'testScene.hotbar.slots()[1].instanceId === "drag-coffee"');
+    await sameInventory();
+    assert.equal(await evaluate(page, 'testScene.hotbar.selectedIndex'), 0);
+    await drag(page, 'drag-bandage-b', '[data-hotbar-slot="3"]');
+    await until(page, 'testScene.hotbar.slots()[3].instanceId === "drag-bandage-b"');
+    await drag(page, 'drag-bandage-a', '[data-hotbar-slot="2"]');
+    await until(page, 'testScene.hotbar.slots()[2].instanceId === "drag-bandage-a"');
+    await sameInventory();
+    // Staying inside the panel, invalid items on shortcuts, and Esc all cancel safely.
+    await drag(page, 'drag-coffee', '#bag-grid .empty-slot');
+    await drag(page, 'drag-quest', '[data-hotbar-slot="1"]');
+    await drag(page, 'drag-coffee', outside, async () => {
+      assert.equal(
+        await evaluate(page, 'document.querySelector(".inventory-drag-preview").dataset.action'),
+        'discard',
+      );
+      await screenshot(page, 'inventory-drag-discard-' + width);
+      await press(page, 'Escape', 'Escape', 27);
+    });
+    await sameInventory();
+    assert.equal(await evaluate(page, 'document.querySelector("#inventory-panel").hidden'), false);
+    assert.equal(await evaluate(page, '!!document.pointerLockElement'), false);
+    // Quest cancellation and confirmation use the same in-game dialog as clicking discard.
+    await drag(page, 'drag-quest', outside);
+    await until(page, 'document.querySelector("#confirm-dialog").open');
+    assert.equal(await evaluate(page, 'document.activeElement.id'), 'confirm-cancel');
+    await screenshot(page, 'inventory-drag-quest-confirm-' + width);
+    await click(page, '#confirm-cancel');
+    await sameInventory();
+    await drag(page, 'drag-quest', outside);
+    await until(page, 'document.querySelector("#confirm-dialog").open');
+    await click(page, '#confirm-ok');
+    await until(
+      page,
+      '!testScene.services.inventory.getCarriedItems().some(i=>i.instanceId==="drag-quest")',
+    );
+    assert.equal(await evaluate(page, 'testScene.ground.has("drag-quest")'), true);
+    // Exact duplicate instance drops, while the other binding stays intact.
+    await drag(page, 'drag-bandage-b', outside);
+    await until(page, 'testScene.hotbar.slots()[3].instanceId === null');
+    assert.equal(await evaluate(page, 'testScene.hotbar.slots()[2].instanceId'), 'drag-bandage-a');
+    assert.equal(await evaluate(page, 'testScene.ground.has("drag-bandage-b")'), true);
+    // The original click-to-discard remains available.
+    await click(page, '#inventory [data-instance-id="drag-badge"] button[aria-label^="丢弃"]');
+    await until(
+      page,
+      '!testScene.services.inventory.getCarriedItems().some(i=>i.instanceId==="drag-badge")',
+    );
+    assert.equal(await evaluate(page, 'testScene.ground.has("drag-badge")'), true);
+    // Disappearing instances and window blur abort an in-progress gesture.
+    await drag(page, 'drag-medkit', outside, async () => {
+      await evaluate(page, 'testScene.services.inventory.remove("drag-medkit")');
+    });
+    assert.equal(await evaluate(page, 'testScene.ground.has("drag-medkit")'), false);
+    await drag(page, 'drag-skates', outside, async () => {
+      await evaluate(page, 'window.dispatchEvent(new Event("blur"))');
+    });
+    assert.equal(
+      await evaluate(
+        page,
+        'testScene.services.inventory.getCarriedItems().some(i=>i.instanceId==="drag-skates")',
+      ),
+      true,
+    );
+    assert.equal(await evaluate(page, 'testScene.services.controller.getView().health'), 100);
+    const layout = await evaluate(
+      page,
+      `(() => {
+      const root=document.documentElement;
+      const fits=selector=>{const b=document.querySelector(selector).getBoundingClientRect();return b.left>=-1&&b.top>=-1&&b.right<=innerWidth+1&&b.bottom<=innerHeight+1;};
+      return {scroll:[root.scrollWidth,root.scrollHeight],client:[root.clientWidth,root.clientHeight],bag:fits('#inventory-panel'),hotbar:fits('#raid-hotbar'),ghost:!!document.querySelector('.inventory-drag-preview'),highlight:!!document.querySelector('[data-drop-target]')};
+    })()`,
+    );
+    assert.deepEqual(layout.scroll, layout.client);
+    assert(
+      layout.bag && layout.hotbar && !layout.ghost && !layout.highlight,
+      JSON.stringify(layout),
+    );
+    await screenshot(page, 'inventory-drag-complete-' + width);
+    assert.equal(page.errors.length, 0);
+    pass(
+      'Mouse inventory drag ' +
+        width +
+        'x' +
+        height +
+        ': assign exact instances, replace/swap shortcuts, cancel invalid/internal/Esc/blur/removal gestures, quest confirmation, drag and click discard, zero page scroll',
     );
     await command('Target.disposeBrowserContext', { browserContextId: page.browserContextId });
   }
@@ -3392,6 +3850,260 @@ async function verifySteleFlow() {
     'Solid photo-referenced Minghu model, front/side/back fixed orientation, overview and original investigation',
   );
 }
+async function verifyMapNavigationFlow() {
+  for (const variant of ['desktop', 'mobile', 'east']) {
+    const mobile = variant === 'mobile',
+      east = variant === 'east';
+    const map = east
+      ? JSON.parse(await readFile('src/config/formal-east-campus.json', 'utf8'))
+      : geometry;
+    const page = await newPage(`map${variant}`, {
+      mobile,
+      touchLandscape: mobile,
+      chapters: east ? ['siyuan-code', 'siyuan-key', 'soothe-monster'] : [],
+    });
+    if (east) {
+      await click(page, '#v19-map-open');
+      await click(page, '[data-play-map=east-campus]');
+      await until(page, 'document.querySelector("#game-load-status").dataset.state === "ready"');
+      await click(page, '[data-map-close]');
+    }
+    if (variant === 'desktop') {
+      await click(page, '#v19-map-open');
+      await click(page, '[data-map-preview]');
+      await until(page, 'document.querySelector("#campus-map-dialog").open');
+      const preview = await evaluate(
+        page,
+        `(() => {
+        const d=document.querySelector('#campus-map-dialog').getBoundingClientRect(),c=document.querySelector('#campus-map-expanded').getBoundingClientRect(),b=document.querySelector('#clear-map-waypoint').getBoundingClientRect();
+        return {cx:c.x,cy:c.y,cr:c.right,cb:c.bottom,dx:d.x,dy:d.y,dr:d.right,db:d.bottom,buttonBottom:b.bottom,status:document.querySelector('#map-navigation-status').textContent};
+      })()`,
+      );
+      assert(
+        preview.cx >= preview.dx &&
+          preview.cy >= preview.dy &&
+          preview.cr <= preview.dr &&
+          preview.cb <= preview.db &&
+          preview.buttonBottom <= preview.db,
+        JSON.stringify(preview),
+      );
+      assert(preview.status.includes('进入探索后'));
+      await screenshot(page, 'map-navigation-preparation-preview');
+      await click(page, '#close-campus-map');
+    }
+    await consent(page);
+    await click(page, '#start');
+    await until(
+      page,
+      'document.querySelector("#app").dataset.phase === "active" && document.querySelector(".explore-loader").hidden',
+    );
+    if (await evaluate(page, 'document.querySelector("#tutorial-skip").checkVisibility()'))
+      await click(page, '#tutorial-skip');
+    await attachScene(page);
+    await evaluate(
+      page,
+      'testScene.combat.enemies=[]; testScene.combat.updateSpawns=()=>[]; testScene.releaseMouse()',
+    );
+    await until(page, '!document.pointerLockElement');
+    const select = async (id, target) => {
+      const point = await evaluate(
+        page,
+        `(() => {
+        const c=document.getElementById(${JSON.stringify(id)}), b=c.getBoundingClientRect();
+        const compact=${id === 'campus-overview'}, p=testScene.position;
+        const scale=compact?Math.min(c.width,c.height)/640:Math.min(c.width/${map.width},c.height/${map.height});
+        const cx=compact?Math.max(320,Math.min(${map.width}-320,p.x)):${map.width}/2;
+        const cy=compact?Math.max(320,Math.min(${map.height}-320,p.y)):${map.height}/2;
+        return {x:b.x+(c.width/2+(${target.x}-cx)*scale)*b.width/c.width,y:b.y+(c.height/2+(${target.y}-cy)*scale)*b.height/c.height};
+      })()`,
+      );
+      if (mobile) {
+        await command(
+          'Input.dispatchTouchEvent',
+          { type: 'touchStart', touchPoints: [{ ...point, id: 1 }] },
+          page.id,
+        );
+        await command('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }, page.id);
+      } else {
+        await command(
+          'Input.dispatchMouseEvent',
+          { type: 'mousePressed', ...point, button: 'left', clickCount: 1 },
+          page.id,
+        );
+        await command(
+          'Input.dispatchMouseEvent',
+          { type: 'mouseReleased', ...point, button: 'left', clickCount: 1 },
+          page.id,
+        );
+      }
+    };
+    await select('campus-overview', { x: map.spawn.x + 96, y: map.spawn.y - 96 });
+    await until(page, 'document.querySelector("#notice").textContent.includes("请先探索")');
+    assert.equal(
+      await evaluate(page, 'testScene.navigation?.snapshot().target ?? null'),
+      null,
+      'fogged radar clicks do not create a pin',
+    );
+    await select('campus-overview', { x: map.spawn.x + 30, y: map.spawn.y - 30 });
+    await until(page, '!!testScene.navigation?.snapshot().target');
+    assert.equal(
+      await evaluate(page, 'document.querySelector("#campus-map-dialog").open'),
+      false,
+      'small-map surface places a pin without opening the panel',
+    );
+    const compactPin = await evaluate(page, 'testScene.navigation.snapshot().target');
+    await click(page, '#open-campus-map');
+    await until(
+      page,
+      'document.querySelector("#campus-map-dialog").open && !document.pointerLockElement',
+    );
+    assert.equal(await evaluate(page, 'testScene.services.controller.isPaused()'), true);
+    assert.deepEqual(
+      await evaluate(page, 'testScene.navigation.snapshot().target'),
+      compactPin,
+      'opening the overview preserves the radar pin',
+    );
+    const target = east ? { x: 2100, y: 3000 } : geometry.stone;
+    await select('campus-map-expanded', target);
+    assert.deepEqual(
+      await evaluate(page, 'testScene.navigation.snapshot().target'),
+      compactPin,
+      'fogged full-map and visible story-marker clicks preserve the old pin',
+    );
+    // Reveal by visiting the real destination, then return; no fog data is mutated by the test.
+    await evaluate(page, `testScene.position=${JSON.stringify(target)}; testScene.refreshMaps()`);
+    await delay(200);
+    await evaluate(
+      page,
+      `testScene.position=${JSON.stringify(map.spawn)}; testScene.refreshMaps()`,
+    );
+    await delay(200);
+    await select('campus-map-expanded', target);
+    await until(page, 'testScene.navigation.snapshot().status === "guiding"');
+    const route = await evaluate(
+      page,
+      '({...testScene.navigation.snapshot(),clear:testScene.navigation.snapshot().points.every((p,i,a)=>!i||testScene.navigation.clearSegment(a[i-1],p))})',
+    );
+    assert(route.clear, 'all actual route segments avoid production collision geometry');
+    const pickTolerance = () =>
+      evaluate(
+        page,
+        `(() => { const b=document.querySelector('#campus-map-expanded').getBoundingClientRect(); return 2/Math.min(b.width/${map.width},b.height/${map.height}); })()`,
+      );
+    assert(
+      Math.hypot(route.target.x - target.x, route.target.y - target.y) <= (await pickTolerance()),
+      'click lands within two screen pixels of the displayed full-map coordinate: ' +
+        JSON.stringify({ route, target }),
+    );
+    const layouts = mobile
+      ? [[844, 390]]
+      : east
+        ? [[1280, 720]]
+        : [
+            [1280, 720],
+            [1440, 900],
+            [1024, 576],
+          ];
+    for (const [width, height] of layouts) {
+      await command(
+        'Emulation.setDeviceMetricsOverride',
+        { width, height, deviceScaleFactor: width === 1440 ? 2 : 1, mobile },
+        page.id,
+      );
+      await delay(180);
+      const layout = await evaluate(
+        page,
+        `(() => {
+        const d=document.querySelector('#campus-map-dialog'),b=d.getBoundingClientRect(),c=document.querySelector('#campus-map-expanded'),r=c.getBoundingClientRect();
+        const style=getComputedStyle(d),root=document.documentElement;
+        return {x:b.x,y:b.y,right:b.right,bottom:b.bottom,width:b.width,height:b.height,cWidth:r.width,cHeight:r.height,opacity:Number(getComputedStyle(c).opacity),background:style.backgroundColor,scroll:[root.scrollWidth,root.scrollHeight],client:[root.clientWidth,root.clientHeight]};
+      })()`,
+      );
+      assert(
+        layout.x >= width / 2 - 1 &&
+          layout.right <= width &&
+          layout.bottom <= height &&
+          layout.y >= 0,
+        JSON.stringify(layout),
+      );
+      assert(
+        layout.width <= width / 2 && layout.cWidth > 100 && layout.cHeight > 100,
+        JSON.stringify(layout),
+      );
+      assert(layout.opacity > 0.5 && layout.opacity < 1, JSON.stringify(layout));
+      assert.deepEqual(layout.scroll, layout.client);
+      // Repeat actual pointer picking after resize and at DPR 2.
+      await select('campus-map-expanded', target);
+      const picked = await evaluate(page, 'testScene.navigation.snapshot().target');
+      assert(Math.hypot(picked.x - target.x, picked.y - target.y) <= (await pickTolerance()));
+      await screenshot(page, `map-navigation-${variant}-${width}`);
+    }
+    await click(page, '#clear-map-waypoint');
+    assert.equal(await evaluate(page, 'testScene.navigation.snapshot().status'), 'idle');
+    await select('campus-map-expanded', target);
+    await click(page, '#close-campus-map');
+    await until(
+      page,
+      '!document.querySelector("#campus-map-dialog").open && !testScene.services.controller.isPaused()',
+    );
+    await until(
+      page,
+      `(() => {
+      const c=document.querySelector('#campus-overview'),p=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+      for(let i=0;i<p.length;i+=4)if(p[i]===117&&p[i+1]===234&&p[i+2]===255)return true;
+      return false;
+    })()`,
+    );
+    await screenshot(page, `map-navigation-${variant}-radar`);
+    if (!mobile) {
+      const beforeMove = await evaluate(page, '({...testScene.position})');
+      await move(page, 500);
+      await until(
+        page,
+        `Math.hypot(testScene.position.x-${beforeMove.x},testScene.position.y-${beforeMove.y})>24`,
+      );
+      await until(
+        page,
+        `Math.hypot(testScene.navigation.snapshot().points[0].x-${beforeMove.x},testScene.navigation.snapshot().points[0].y-${beforeMove.y})>24`,
+      );
+
+      assert.equal(
+        await evaluate(page, 'document.pointerLockElement===testScene.view.renderer.domElement'),
+        true,
+      );
+      await press(page, 'm', 'KeyM', 77);
+      await until(page, 'document.querySelector("#campus-map-dialog").open');
+      await press(page, 'Escape', 'Escape', 27);
+      await until(
+        page,
+        '!document.querySelector("#campus-map-dialog").open && !testScene.services.controller.isPaused()',
+      );
+    }
+    await evaluate(
+      page,
+      `testScene.position=${JSON.stringify(target)}; testScene.clearInteractions()`,
+    );
+    await until(page, 'testScene.navigation.snapshot().status === "arrived"');
+    await abandon(page);
+    await until(page, 'testScene.navigation.snapshot().status === "idle"');
+    await consent(page);
+    await click(page, '#start');
+    await until(
+      page,
+      'document.querySelector("#app").dataset.phase === "active" && document.querySelector(".explore-loader").hidden',
+    );
+    assert.equal(
+      await evaluate(page, 'testScene.navigation.snapshot().target'),
+      null,
+      'a new raid clears the old pin',
+    );
+    pass(
+      `${variant} map navigation: radar and full-map pointer picking, collision-safe route, right-half translucent panel, DPR/resize, clear, arrival, modal input, explored-only pins and raid reset`,
+    );
+    await command('Target.disposeBrowserContext', { browserContextId: page.browserContextId });
+  }
+}
+
 const marker = `(() => {
   const canvas = document.querySelector('#campus-overview');
   const pixels = canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
@@ -4077,6 +4789,9 @@ try {
     await verifyChestTiersFlow();
   } else if (durabilityOnly) {
     await verifyWeaponDurabilityFlow();
+  } else if (inventoryDragOnly) {
+    await verifyInventoryDragFlow();
+    await verifyHotbarRebindingFlow();
   } else if (hotbarOnly) {
     await verifyHotbarFlow();
     await verifyHotbarRebindingFlow();
@@ -4089,6 +4804,10 @@ try {
     await verifyHealingFlow();
   } else if (steleOnly) {
     await verifySteleFlow();
+  } else if (mapNavigationOnly) {
+    await verifyMapNavigationFlow();
+  } else if (controlsOnly) {
+    await verifyControlsFlow();
   } else if (immersiveOnly) {
     await verifyImmersiveFlow();
   } else {

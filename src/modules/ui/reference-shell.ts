@@ -270,10 +270,10 @@ export function mountShell(root: HTMLElement): void {
             <span id="key-prompt-label" class="key-prompt-label">搜索</span>
           </div>
           ${raidInventoryMarkup()}${raidHotbarMarkup()}${resultCard}
-          <button id="open-campus-map" class="campus-map-button" aria-haspopup="dialog" aria-controls="campus-map-dialog" aria-keyshortcuts="M" aria-label="放大校园地图（M）">
-        <canvas id="campus-overview" class="campus-overview" width="180" height="180" aria-hidden="true"></canvas>
-            <span>校园图 · M / 点击放大</span>
-          </button>
+          <div class="campus-map-button" aria-label="校园小地图">
+            <canvas id="campus-overview" class="campus-overview" width="180" height="180" role="img" aria-label="点击小地图亮区标点并规划路线"></canvas>
+            <button id="open-campus-map" class="campus-map-expand" aria-haspopup="dialog" aria-controls="campus-map-dialog" aria-keyshortcuts="M" aria-label="放大校园地图（M）">放大 · M</button>
+          </div>
           <div id="touch-controls" class="touch-controls" aria-label="触屏操作">
             <div class="touch-stick" role="group" aria-label="移动摇杆"><span class="stick-arrows" aria-hidden="true">↑<br>← &rarr;<br>↓</span><span class="stick-knob"></span></div>
             <div class="touch-aim touch-stick" role="group" aria-label="手电瞄准摇杆"><span class="aim-label">瞄准</span><span class="stick-knob"></span></div>
@@ -294,8 +294,9 @@ export function mountShell(root: HTMLElement): void {
     </main></div><div id="rotate-phone" class="rotate-phone" hidden><strong>请将手机横过来</strong><p>横屏后继续探索；当前对局已暂停。</p></div>${gameRulesMarkup()}
       <dialog id="campus-map-dialog" class="campus-map-dialog" aria-labelledby="campus-map-title" aria-describedby="campus-map-note">
         <header><h2 id="campus-map-title">海淀主校区 · 校园图</h2><button id="close-campus-map" aria-label="关闭校园图">${iconSvg('close', { size: 20 })}</button></header>
-        <div class="campus-map-scroll" tabindex="0" aria-label="校园图，可滚动查看各区域"><canvas id="campus-map-expanded" width="700" height="998" role="img" aria-label="海淀主校区地图，绿色圆点为撤离点，金色圆点为玩家当前位置"></canvas></div>
-        <p id="campus-map-note">金色圆点：当前位置 · 金色菱形：当前剧情线索 · 绿色：已调查／撤离点 · 查看时暂停 · M / Esc 关闭<br>校园夜景底图用于游戏导航，不能用于现实导航。</p>
+        <div class="campus-map-scroll" aria-label="点击校园图标点"><canvas id="campus-map-expanded" width="900" height="900" role="img" aria-label="校园地图，点击标点，蓝色虚线为导航路线"></canvas></div>
+        <div class="map-navigation-toolbar"><output id="map-navigation-status" aria-live="polite">点击大小地图亮区标点</output><button id="clear-map-waypoint" type="button" disabled>清除标点</button></div>
+        <p id="campus-map-note">仅亮区可标点 · 蓝色虚线：路线 · 蓝色菱形：目标<br>金色：玩家／剧情 · 绿色：撤离点 · 查看时暂停 · M / Esc 关闭<br>校园夜景底图用于游戏导航，不能用于现实导航。</p>
       </dialog>
       <dialog id="raid-settings" class="rules-dialog raid-settings" aria-labelledby="raid-settings-title">
         <header class="rules-header"><h1 id="raid-settings-title">探索已暂停</h1><button id="resume-raid" class="secondary" type="button">继续游戏 · Esc</button></header>

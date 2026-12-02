@@ -517,3 +517,58 @@ html[data-touch='true'] .status-badge {
     box-shadow: inset 0 0 24px rgba(255, 64, 88, 0.35);
   }
 }
+
+/* The drag preview uses viewport coordinates outside the scaled stage. */
+html[data-inventory-dragging='true'],
+html[data-inventory-dragging='true'] * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+html:not([data-touch='true']) .item-slot[data-item-id] {
+  cursor: grab;
+  user-select: none;
+}
+.item-slot[data-drag-source='true'] {
+  opacity: 0.45;
+}
+.hotbar-slot[data-drop-target='true'] {
+  outline: 2px solid #b8f5dc;
+  outline-offset: 3px;
+  background: #275343;
+}
+.inventory-drag-preview {
+  position: fixed;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 204px;
+  padding: 8px;
+  border: 1px solid #f4d58b;
+  border-radius: 6px;
+  background: #10223df5;
+  color: #fff3d3;
+  font-size: 12px;
+  line-height: 18px;
+  box-shadow: 0 4px 16px #0008;
+  pointer-events: none;
+}
+.inventory-drag-preview img,
+.inventory-drag-preview svg {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+}
+.inventory-drag-preview[data-action='discard'] {
+  border-color: #ff9e91;
+  color: #ffcdc5;
+}
+.inventory-drag-preview[data-action='assign'] {
+  border-color: #b8f5dc;
+  color: #d0ffea;
+}
+
+html[data-touch='true'] .inventory-drag-help {
+  display: none;
+}
