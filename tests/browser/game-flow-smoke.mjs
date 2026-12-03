@@ -1674,6 +1674,11 @@ async function verifyInventoryDragFlow() {
   })()`,
     );
   const drag = async (page, id, target, beforeRelease) => {
+    // Dialog close restores the controller asynchronously; wait before the next gesture.
+    await until(
+      page,
+      '!testScene.services.controller.isPaused() && !document.querySelector("dialog[open]")',
+    );
     const from = await pointOf(page, '.item-slot[data-item-id="' + id + '"]');
     await command('Input.dispatchMouseEvent', { type: 'mouseMoved', ...from }, page.id);
     await command(
