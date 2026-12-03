@@ -21,6 +21,28 @@ export class TouchControls {
     if (!stick) throw new Error('Missing touch stick');
     this.stick = stick;
     const options = { signal: this.cleanup.signal };
+    root.addEventListener('contextmenu', (event) => event.preventDefault(), options);
+    const gameApp = root.ownerDocument.getElementById('app');
+    gameApp?.addEventListener(
+      'contextmenu',
+      (event) => {
+        if (this.enabled) event.preventDefault();
+      },
+      options,
+    );
+    gameApp?.addEventListener(
+      'selectstart',
+      (event) => {
+        if (
+          this.enabled &&
+          !(event.target instanceof HTMLInputElement) &&
+          !(event.target instanceof HTMLTextAreaElement) &&
+          !(event.target instanceof HTMLSelectElement)
+        )
+          event.preventDefault();
+      },
+      options,
+    );
     stick.addEventListener(
       'pointerdown',
       (event) => {
@@ -82,7 +104,7 @@ export class TouchControls {
           document.documentElement.dataset.rotated === 'true',
         );
         const length = Math.hypot(x, y);
-        this.aim = length > 5 ? { x: x / length, y: y / length } : null;
+        this.aim = length > 3 ? { x: x / length, y: y / length } : null;
         if (this.aim) this.aimDirection = this.aim;
         aimStick.style.setProperty('--stick-x', `${this.aim ? this.aim.x * 24 : 0}px`);
         aimStick.style.setProperty('--stick-y', `${this.aim ? this.aim.y * 24 : 0}px`);
@@ -186,7 +208,7 @@ export class TouchControls {
     );
     const length = Math.hypot(dx, dy);
     this.movement =
-      length < 0.15
+      length < 0.08
         ? { x: 0, y: 0 }
         : {
             x: dx / Math.max(1, length),

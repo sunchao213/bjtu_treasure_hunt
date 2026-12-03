@@ -104,8 +104,9 @@ export class CloudSave implements SavePort {
     raidId: string,
     ids: readonly string[],
     reservedSlots = 0,
+    entryFee = 0,
   ): Promise<readonly ItemInstance[]> {
-    return this.update((next) => next.beginRaid(raidId, ids, reservedSlots));
+    return this.update((next) => next.beginRaid(raidId, ids, reservedSlots, entryFee));
   }
   finalizeRaid(result: RaidResult): Promise<void> {
     return this.update((next) => next.finalizeRaid(result));

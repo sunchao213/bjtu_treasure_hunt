@@ -8,7 +8,8 @@ afterEach(() => {
 describe('single-writer save lock', () => {
   it('fails closed when Web Locks is unavailable', async () => {
     vi.stubGlobal('navigator', {});
-    await expect(acquireSaveLock()).rejects.toThrow('localhost 或 HTTPS');
+    await expect(acquireSaveLock()).rejects.toThrow('Android 微信');
+    await expect(acquireSaveLock()).rejects.toThrow('Web Locks');
   });
 
   it('reports a competing tab and releases an acquired lock', async () => {

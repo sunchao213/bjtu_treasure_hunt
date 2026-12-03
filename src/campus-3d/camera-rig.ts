@@ -22,6 +22,11 @@ export function screenFacing(facing: Facing, yaw: number): Facing {
   return facingFromDirection(screenToGround(direction, -yaw));
 }
 
+/** Eight-way costume rows are clockwise from the camera-facing direction. */
+export function costumeDirectionRow(aim: number, yaw: number): number {
+  return MathUtils.euclideanModulo(Math.round((Math.PI / 2 - yaw - aim) / (Math.PI / 4)), 8);
+}
+
 /** A close third-person orbit; geometry never overrides the selected distance. */
 export class PlayerCameraRig {
   yaw = ORBIT_DEFAULTS.yaw;
@@ -71,7 +76,8 @@ export class PlayerCameraRig {
   }
 
   update(camera: PerspectiveCamera, position: Vector3, deltaMs: number): void {
-    const lookT = 1 - Math.exp(-MathUtils.clamp(deltaMs, 0, 100) / 45);
+    // Keep a short smoothing tail so pointer input feels immediate without snapping.
+    const lookT = 1 - Math.exp(-MathUtils.clamp(deltaMs, 0, 100) / 28);
     // Interpolate the shortest angular arc across ±PI, independent of event rate.
     const yawDelta = Math.atan2(
       Math.sin(this.yaw - this.viewYaw),

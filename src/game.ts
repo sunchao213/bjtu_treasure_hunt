@@ -23,7 +23,12 @@ import { bindMapSelect } from './modules/ui/map-select';
 import { canSelectMap, type PlayMapId } from './config/map-access';
 import './immersive.css';
 import './campus-navigation.css';
-import { bindMobileLayout, isTouchLayout, requestLandscape } from './modules/ui/mobile-layout';
+import {
+  bindMobileLayout,
+  isTouchActivationEvent,
+  isTouchLayout,
+  requestLandscape,
+} from './modules/ui/mobile-layout';
 import { GameFullscreen } from './modules/ui/game-fullscreen';
 import { createGame } from './app/create-game';
 import {
@@ -33,6 +38,7 @@ import {
   ITEM_DEFINITIONS,
   itemValueFor,
   RAID_RULES,
+  RAID_ENTRY_FEE,
   UTILITY_EFFECTS,
 } from './config/game-config';
 import { COMBAT_RULES } from './config/combat-config';
@@ -561,6 +567,7 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
         activeMap().hasStory
           ? (activeQuestChapter(save.view().unlockedChapterIds)?.id ?? null)
           : null,
+      RAID_ENTRY_FEE,
     );
     const migrate = element<HTMLButtonElement>('account-import-legacy');
     migrate.hidden = localStorage.getItem(FORMAL_SAVE_KEY) === null;
@@ -1032,7 +1039,60 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
       if (!raidInventory.isOpen()) scene.captureMouse();
       render();
     };
-    element('toggle-inventory').onclick = toggleInventory;
+    // Some Android WeChat WebViews do not synthesize click after a transformed
+    // landscape touch target is released. Keep click for desktop, and bridge
+    // touchend/pointerup for the rotated portrait fallback. The short guard
+    // prevents a WebView that emits both events from toggling twice.
+    let lastTouchInventoryToggle = 0;
+    const inventoryToggleButton = element<HTMLButtonElement>('toggle-inventory');
+    inventoryToggleButton.onclick = () => {
+      if (performance.now() - lastTouchInventoryToggle < 500) {
+        lastTouchInventoryToggle = 0;
+        return;
+      }
+      toggleInventory();
+    };
+    const activateInventoryFromTouch = (event: Event) => {
+      const pointerType = 'pointerType' in event ? String((event as PointerEvent).pointerType) : '';
+      if (!isTouchActivationEvent(event.type, pointerType)) return;
+      const now = performance.now();
+      if (now - lastTouchInventoryToggle < 350) return;
+      lastTouchInventoryToggle = now;
+      event.preventDefault();
+      toggleInventory();
+    };
+    inventoryToggleButton.addEventListener('pointerup', activateInventoryFromTouch, {
+      passive: false,
+    });
+    inventoryToggleButton.addEventListener('touchend', activateInventoryFromTouch, {
+      passive: false,
+    });
+    const activatePortraitInventoryFromDocument = (event: Event) => {
+      if (document.documentElement.dataset.rotated !== 'true') return;
+      const pointerType = 'pointerType' in event ? String((event as PointerEvent).pointerType) : '';
+      if (!isTouchActivationEvent(event.type, pointerType)) return;
+      const touch = 'changedTouches' in event ? (event as TouchEvent).changedTouches[0] : undefined;
+      const point = touch
+        ? { x: touch.clientX, y: touch.clientY }
+        : { x: (event as PointerEvent).clientX, y: (event as PointerEvent).clientY };
+      const rect = inventoryToggleButton.getBoundingClientRect();
+      if (
+        point.x < rect.left ||
+        point.x > rect.right ||
+        point.y < rect.top ||
+        point.y > rect.bottom
+      )
+        return;
+      activateInventoryFromTouch(event);
+    };
+    document.addEventListener('pointerup', activatePortraitInventoryFromDocument, {
+      capture: true,
+      passive: false,
+    });
+    document.addEventListener('touchend', activatePortraitInventoryFromDocument, {
+      capture: true,
+      passive: false,
+    });
     element('open-raid-settings').onclick = () => {
       if (raidSettings.open || !['active', 'extracting'].includes(activeController.getView().phase))
         return;
@@ -1094,6 +1154,16 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
         }
         // Native dialog cancellation owns Esc; never open a second surface on the same event.
         if (document.querySelector('dialog[open]') || roomOpen) return;
+        if (
+          !tutorial.isDone() &&
+          tutorial.currentStep() !== null &&
+          (event.key === 'Escape' || event.code === 'F1')
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          if (!event.repeat) element('tutorial-skip').click();
+          return;
+        }
         if (assigningHotbarItem && raidInventory.isOpen()) {
           const digit = (['1', '2', '3', '4'] as const).find((action) =>
             controlSettings.matches(action, event),
@@ -1187,6 +1257,8 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
           .length,
         interacted,
         moved: tutorialMoved,
+        inventoryOpened: raidInventory.isOpen(),
+        attacked: scene.frame().combat.swing > 0,
         nowMs: performance.now(),
       });
       const signature = `${snapshot.visible}:${snapshot.index}:${snapshot.step?.id ?? ''}`;
@@ -2589,13 +2661,20 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
       render();
       scene.captureMouse();
       void fullscreen.enter();
-      const result = await starting.catch(() => ({ ok: false as const }));
+      const result = await starting.catch(() => ({
+        ok: false as const,
+        error: 'SAVE_FAILED' as const,
+      }));
       explorationStarting = false;
       if (!result.ok) {
         // 开局失败：立刻收回遮罩并释放鼠标，不能让玩家停在加载页上。
         exploreLoader.cancel();
         scene.releaseMouse();
-        notify('开局未成功：请检查网络和云存档状态后重试，当前装备仍保留。');
+        notify(
+          result.error === 'INSUFFICIENT_FUNDS'
+            ? '交子不足，开局需要 100 交子；当前装备仍保留。'
+            : '开局未成功：请检查网络和云存档状态后重试，当前装备仍保留。',
+        );
         render();
         return false;
       }

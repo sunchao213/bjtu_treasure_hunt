@@ -666,7 +666,12 @@ async function verifyImmersiveLayout(page, width, height, mobile = false) {
 }
 
 async function verifyControlsFlow() {
-  const page = await newPage('controls');
+  const page = await newPage('controls', { currency: 1000 });
+  await command('Browser.setPermission', {
+    permission: { name: 'keyboard-lock' },
+    setting: 'granted',
+    browserContextId: page.browserContextId,
+  });
   await click(page, '[data-lobby-tab="settings"]');
   await click(page, '.keybinding-details summary');
   const binding = (action) => '[data-control-action="' + action + '"]';
@@ -770,6 +775,9 @@ async function verifyControlsFlow() {
     page,
     'document.querySelector(".explore-loader").hidden && !testScene.services.controller.isPaused()',
   );
+  // Main now gives Escape to the tutorial first; finish it before checking pause shortcuts.
+  if (await evaluate(page, 'document.querySelector("#tutorial-skip")?.checkVisibility()'))
+    await press(page, 'F1', 'F1', 112);
   await command(
     'Input.dispatchKeyEvent',
     { type: 'keyDown', key: 'i', code: 'KeyI', windowsVirtualKeyCode: 73 },
@@ -863,8 +871,8 @@ async function verifyControlsFlow() {
   await until(page, 'controlMouseDeltas.length > 1');
   assert.equal(
     await evaluate(page, 'controlMouseDeltas.at(-1)[0]'),
-    50,
-    '2.5x sensitivity scales a 20px mouse move',
+    25,
+    '2.5x sensitivity scales the main branch horizontal mouse look gain',
   );
   const flashlight = await evaluate(page, 'testScene.lighting.enabled');
   await press(page, 'h', 'KeyH', 72);
@@ -874,6 +882,8 @@ async function verifyControlsFlow() {
   // Same custom settings key closes the pause dialog, while Esc remains a fallback.
   await press(page, 'p', 'KeyP', 80);
   await until(page, '!document.querySelector("#raid-settings").open');
+  // Wait for the asynchronous close handler to return the shared settings panel.
+  await until(page, '!!document.querySelector("#lobby-settings-slot #mouse-sensitivity")');
   await press(page, 'Escape', 'Escape', 27);
   await until(page, 'document.querySelector("#raid-settings").open');
   await click(page, '#reset-controls');
@@ -891,7 +901,7 @@ async function verifyControlsFlow() {
   pass(
     'Desktop lobby/raid sensitivity, binding conflicts and cancellation, persisted keys, real movement/menu/camera input, restore defaults and three viewport layouts',
   );
-  const mobile = await newPage('ctouch', { mobile: true });
+  const mobile = await newPage('ctouch', { mobile: true, currency: 1000 });
   await click(mobile, '[data-lobby-tab="settings"]');
   assert.equal(
     await evaluate(mobile, 'document.querySelector(".desktop-control-settings").checkVisibility()'),
@@ -911,7 +921,7 @@ async function verifyControlsFlow() {
 }
 
 async function verifyImmersiveFlow() {
-  const page = await newPage('immersive');
+  const page = await newPage('immersive', { currency: 1000 });
   await command('Browser.setPermission', {
     permission: { name: 'keyboard-lock' },
     setting: 'granted',
@@ -943,6 +953,7 @@ async function verifyImmersiveFlow() {
     'document.querySelector(".explore-loader").hidden && !testScene.services.controller.isPaused()',
   );
   await until(page, 'document.pointerLockElement === testScene.view.renderer.domElement');
+  await until(page, '!testScene.services.controller.isPaused()');
   await screenshot(page, 'immersive-fullscreen-entry');
   assert.equal(
     await evaluate(page, 'testScene.view.cameraInfo().includes("俯角 18° · 缩放 5.0")'),
@@ -956,6 +967,19 @@ async function verifyImmersiveFlow() {
     await evaluate(page, 'testScene.view.cameraRig.yaw'),
     yaw,
     'start captures continuous mouse look without a canvas click',
+  );
+  const pitch = await evaluate(page, 'testScene.view.cameraRig.pitch');
+  for (const y of [460, 480, 500])
+    await command('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 590, y }, page.id);
+  await delay(150);
+  const lookingDown = await evaluate(page, 'testScene.view.cameraRig.pitch');
+  assert(lookingDown > pitch, 'mouse movement turns the camera down');
+  for (const y of [480, 460, 440])
+    await command('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 590, y }, page.id);
+  await delay(150);
+  assert(
+    (await evaluate(page, 'testScene.view.cameraRig.pitch')) < lookingDown,
+    'mouse movement turns the camera back up',
   );
   // Story events arrive during gameplay without a fresh user gesture.
   for (const method of ['mouse', 'Enter', ' ']) {
@@ -3858,6 +3882,7 @@ async function verifyMapNavigationFlow() {
       ? JSON.parse(await readFile('src/config/formal-east-campus.json', 'utf8'))
       : geometry;
     const page = await newPage(`map${variant}`, {
+      currency: 1000,
       mobile,
       touchLandscape: mobile,
       chapters: east ? ['siyuan-code', 'siyuan-key', 'soothe-monster'] : [],

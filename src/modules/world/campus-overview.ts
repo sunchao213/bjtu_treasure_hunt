@@ -25,6 +25,10 @@ export interface CampusOverviewOptions {
   teammates?: readonly { readonly position: Point; readonly name: string }[];
   storyMarkers?: readonly StoryTrigger[];
   navigation?: MapRoute;
+  /** Player aim in world coordinates (radians), used for the minimap facing arrow. */
+  playerAim?: number;
+  /** Current navigation destination shown as a dashed route from the player. */
+  navigationTarget?: Point;
 }
 
 export function createExploredMap(): ExploredMap {
@@ -275,6 +279,20 @@ export function drawCampusOverview(
     }
   }
 
+  const navigationTarget = options.navigationTarget;
+  if (navigationTarget) {
+    ctx.save();
+    ctx.strokeStyle = '#f5ce77';
+    ctx.globalAlpha = 0.9;
+    ctx.lineWidth = Math.max(1.5, scale * 3);
+    ctx.setLineDash([Math.max(4, scale * 9), Math.max(3, scale * 7)]);
+    ctx.beginPath();
+    ctx.moveTo(x(player.x), y(player.y));
+    ctx.lineTo(x(navigationTarget.x), y(navigationTarget.y));
+    ctx.stroke();
+    ctx.restore();
+  }
+
   ctx.beginPath();
   ctx.arc(x(player.x), y(player.y), 5, 0, Math.PI * 2);
   ctx.fillStyle = '#ffc767';
@@ -282,5 +300,30 @@ export function drawCampusOverview(
   ctx.strokeStyle = '#111714';
   ctx.lineWidth = 2;
   ctx.stroke();
+  if (options.playerAim !== undefined && Number.isFinite(options.playerAim)) {
+    const angle = options.playerAim;
+    const px = x(player.x);
+    const py = y(player.y);
+    const length = Math.max(9, scale * 28);
+    const tipX = px + Math.cos(angle) * length;
+    const tipY = py + Math.sin(angle) * length;
+    const wing = Math.max(4, scale * 11);
+    ctx.fillStyle = '#fff3c4';
+    ctx.beginPath();
+    ctx.moveTo(tipX, tipY);
+    ctx.lineTo(
+      tipX - Math.cos(angle - Math.PI / 6) * wing,
+      tipY - Math.sin(angle - Math.PI / 6) * wing,
+    );
+    ctx.lineTo(
+      tipX - Math.cos(angle + Math.PI / 6) * wing,
+      tipY - Math.sin(angle + Math.PI / 6) * wing,
+    );
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#111714';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
   if (followPlayer) ctx.restore();
 }

@@ -1,6 +1,10 @@
 import { ControlSettings } from '../../src/modules/input/control-settings';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FormalControls } from '../../src/modules/world/formal-controls';
+import {
+  FormalControls,
+  mouseLookDelta,
+  scaledPointerDelta,
+} from '../../src/modules/world/formal-controls';
 import type { CampusView } from '../../src/campus-3d/view';
 import type { TouchControls } from '../../src/modules/world/touch-controls';
 
@@ -98,11 +102,11 @@ describe('formal game controls', () => {
     preferences.setSensitivity(2);
     t.send(t.canvas, 'pointermove', { pointerType: 'mouse', clientX: 100, clientY: 100 });
     t.send(t.canvas, 'pointermove', { pointerType: 'mouse', clientX: 120, clientY: 105 });
-    expect(t.view.orbitCamera).toHaveBeenLastCalledWith(40, 10);
+    expect(t.view.orbitCamera).toHaveBeenLastCalledWith(20, 10);
     t.controls.captureMouse();
     t.send(t.canvas, 'pointermove', { movementX: 10, movementY: 5 });
     t.send(t.canvas, 'pointermove', { movementX: 10, movementY: 5 });
-    expect(t.view.orbitCamera).toHaveBeenLastCalledWith(20, 10);
+    expect(t.view.orbitCamera).toHaveBeenLastCalledWith(10, 10);
     preferences.bind('mouse-primary', 'Mouse2');
     t.controls.captureMouse();
     t.send(t.canvas, 'pointerdown', { pointerType: 'mouse', button: 0 });
@@ -112,6 +116,24 @@ describe('formal game controls', () => {
     t.send(t.document, 'pointerup', { button: 2 });
     expect(t.read().attack).toBe(false);
     t.controls.dispose();
+  });
+  it('scales mouse look and clamps browser cursor-warp deltas', () => {
+    expect(scaledPointerDelta(20, -10, 1.5)).toEqual([30, -15]);
+    expect(scaledPointerDelta(900, -800, 1)).toEqual([120, -120]);
+    expect(scaledPointerDelta(20, 10, Number.NaN)).toEqual([20, 10]);
+  });
+  it('slows desktop turning, allows vertical look both ways and honors sensitivity', () => {
+    expect(mouseLookDelta(100, 20)).toEqual([30, 20]);
+    expect(mouseLookDelta(0, -20, 1.5)).toEqual([0, -30]);
+    expect(mouseLookDelta(-200, -100, 2)).toEqual([-60, -120]);
+    expect(mouseLookDelta(0, 100)).toEqual([0, 60]);
+    expect(mouseLookDelta(20, 10, 0.2)).toEqual([2, 2]);
+    expect(mouseLookDelta(20, 10, 3)).toEqual([30, 30]);
+  });
+
+  it('suppresses browser context menus over the game canvas', () => {
+    const t = setup();
+    expect(t.send(t.canvas, 'contextmenu', {})).toBe(false);
   });
 
   it('allows WASD with the backpack open while keeping camera and gameplay actions blocked', () => {
@@ -177,14 +199,14 @@ describe('formal game controls', () => {
       t.send(t.canvas, 'pointermove', { pointerType: 'mouse', clientX: x, clientY: y });
     move(100, 100);
     move(120, 110);
-    expect(t.view.orbitCamera).toHaveBeenLastCalledWith(20, 10);
+    expect(t.view.orbitCamera).toHaveBeenLastCalledWith(10, 10);
     t.setEnabled(false);
     move(400, 500);
     t.setEnabled(true);
     move(700, 600);
     expect(t.view.orbitCamera).toHaveBeenCalledOnce();
     move(710, 605);
-    expect(t.view.orbitCamera).toHaveBeenLastCalledWith(10, 5);
+    expect(t.view.orbitCamera).toHaveBeenLastCalledWith(5, 5);
     t.send(t.canvas, 'pointerleave', {});
     move(30, 40);
     expect(t.view.orbitCamera).toHaveBeenCalledTimes(2);
@@ -206,10 +228,10 @@ describe('formal game controls', () => {
     });
     t.send(t.canvas, 'pointermove', { pointerType: 'mouse', clientX: 100, clientY: 100 });
     t.send(t.canvas, 'pointermove', { pointerId: 1, clientX: 120, clientY: 110 });
-    expect(t.view.orbitCamera).toHaveBeenLastCalledWith(20, 10);
+    expect(t.view.orbitCamera).toHaveBeenLastCalledWith(10, 10);
     t.send(t.document, 'pointerup', { pointerId: 1 });
     t.send(t.canvas, 'pointermove', { pointerId: 1, clientX: 140, clientY: 120 });
-    expect(t.view.orbitCamera).toHaveBeenLastCalledWith(20, 10);
+    expect(t.view.orbitCamera).toHaveBeenLastCalledWith(10, 10);
     expect(t.view.orbitCamera).toHaveBeenCalledTimes(2);
     t.controls.dispose();
   });
@@ -324,7 +346,7 @@ describe('formal game controls', () => {
     t.send(t.canvas, 'pointermove', { movementX: 900, movementY: -400 });
     expect(t.view.orbitCamera).not.toHaveBeenCalled();
     t.send(t.canvas, 'pointermove', { movementX: 8, movementY: -3 });
-    expect(t.view.orbitCamera).toHaveBeenLastCalledWith(8, -3);
+    expect(t.view.orbitCamera).toHaveBeenLastCalledWith(4, -3);
     t.controls.clear();
     expect(t.unlocked).not.toHaveBeenCalled();
     t.send(t.canvas, 'pointerdown', { pointerType: 'mouse' });

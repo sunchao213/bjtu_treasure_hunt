@@ -14,8 +14,8 @@ import { assetUrl } from '../../app/asset-url';
  * play() 返回的 Promise 在遮罩真正淡出时 resolve，调用方可以据此恢复对局。
  */
 
-/** 素材 10.1 秒，2 倍速约 5 秒；留出淡出与首帧解码的余量。 */
-const PLAYBACK_RATE = 2;
+/** 播放原始 24fps，避免 2 倍速跳帧让开局动画显得卡顿。 */
+const PLAYBACK_RATE = 1;
 /** 最短展示时间：加载再快也别闪一下就走。 */
 const MIN_VISIBLE_MS = 1200;
 /** 兜底上限：宁可提前切进地图，也不能把玩家焊在加载页上。 */

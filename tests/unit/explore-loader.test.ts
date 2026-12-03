@@ -63,6 +63,7 @@ describe('exploration transition', () => {
     void loader.play();
     expect(root.hidden).toBe(false);
     expect(root.classList.contains('is-buffering')).toBe(true);
+    expect(video.playbackRate).toBe(1);
     video.emit('playing');
     expect(root.classList.contains('is-buffering')).toBe(false);
   });

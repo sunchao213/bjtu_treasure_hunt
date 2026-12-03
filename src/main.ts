@@ -5,21 +5,20 @@ import {
   fitMobileStage,
   isPortraitTouch,
   isTouchLayout,
+  androidChromeIntentUrl,
   readSafeAreaInsets,
   requestLandscape,
 } from './modules/ui/mobile-layout';
 
 const root = document.getElementById('app')!;
-const orientationGate = document.getElementById('orientation-gate')!;
-let pendingRestore: (() => void) | null = null;
 const touchPointer = matchMedia('(pointer: coarse)');
-const syncOrientationGate = (): void => {
+const syncOrientationLayout = (): void => {
   const viewport = window.visualViewport;
   const width = viewport?.width ?? innerWidth;
   const height = viewport?.height ?? innerHeight;
   const touch = isTouchLayout();
   const portrait = isPortraitTouch(width, height, touch);
-  const fit = fitMobileStage(width, height, touch ? readSafeAreaInsets() : undefined);
+  const fit = fitMobileStage(width, height, touch ? readSafeAreaInsets() : undefined, portrait);
   document.documentElement.style.setProperty('--viewport-width', `${width}px`);
   document.documentElement.style.setProperty('--viewport-height', `${height}px`);
   document.documentElement.style.setProperty('--mobile-scale', String(fit.scale));
@@ -33,22 +32,12 @@ const syncOrientationGate = (): void => {
   );
   document.documentElement.dataset.touch = String(touch);
   document.documentElement.dataset.rotated = String(portrait);
-  root.inert = portrait;
-  orientationGate.hidden = !portrait;
-  if (!portrait && pendingRestore) {
-    const restoreWhenLandscape = pendingRestore;
-    pendingRestore = null;
-    restoreWhenLandscape();
-  }
 };
-window.addEventListener('resize', syncOrientationGate);
-window.visualViewport?.addEventListener('resize', syncOrientationGate);
-screen.orientation?.addEventListener('change', syncOrientationGate);
-touchPointer.addEventListener('change', syncOrientationGate);
-syncOrientationGate();
-document.getElementById('orientation-fullscreen')!.addEventListener('click', () => {
-  void requestLandscape();
-});
+window.addEventListener('resize', syncOrientationLayout);
+window.visualViewport?.addEventListener('resize', syncOrientationLayout);
+screen.orientation?.addEventListener('change', syncOrientationLayout);
+touchPointer.addEventListener('change', syncOrientationLayout);
+syncOrientationLayout();
 if (isTouchLayout()) {
   document.addEventListener('pointerdown', () => void requestLandscape(), {
     once: true,
@@ -139,6 +128,10 @@ window.addEventListener('focus', onFocus);
 document.addEventListener('visibilitychange', onVisibility);
 
 function showLogin(message = ''): void {
+  const externalBrowserUrl =
+    message.includes('Web Locks') && /Android/i.test(navigator.userAgent)
+      ? androidChromeIntentUrl(location.href)
+      : null;
   frame(`<h2 id="auth-title">欢迎回来</h2>
     <p id="auth-intro">登录账号，继续你的校园探索。</p>
     <div class="auth-tabs" role="group" aria-label="选择账号操作">
@@ -156,6 +149,7 @@ function showLogin(message = ''): void {
       <div id="register-confirm" hidden><label for="auth-confirm">确认密码</label>
         <input id="auth-confirm" name="confirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" disabled placeholder="再次输入密码"></div>
       <p id="auth-message" class="auth-message" role="status" aria-live="polite"></p>
+      ${externalBrowserUrl ? `<a id="open-system-browser" class="auth-primary primary" href="${externalBrowserUrl}">用 Chrome 打开游戏</a>` : ''}
       <button id="auth-submit" class="auth-primary primary" type="submit">登录并进入游戏</button>
     </fieldset></form>
     <button id="auth-retry" type="button" class="auth-retry">重新检查登录状态</button>
@@ -247,8 +241,7 @@ function restore(): void {
       showLogin(error instanceof Error ? error.message : '无法验证登录状态，请重试。');
     });
 }
-if (root.inert) pendingRestore = restore;
-else restore();
+restore();
 
 if (import.meta.hot)
   import.meta.hot.dispose(() => {

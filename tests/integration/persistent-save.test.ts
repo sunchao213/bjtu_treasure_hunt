@@ -4,7 +4,7 @@ import { ReferenceSave, SAVE_KEY, type StoragePort } from '../../src/modules/sav
 import { ReferenceInventory } from '../../src/modules/inventory/reference-inventory';
 import { RaidController } from '../../src/modules/raid/raid-controller';
 import { EventBus } from '../../src/shared/events/game-events';
-import { ITEM_DEFINITIONS, RAID_RULES } from '../../src/config/game-config';
+import { ITEM_DEFINITIONS, RAID_ENTRY_FEE, RAID_RULES } from '../../src/config/game-config';
 import type { ItemInstance, RaidResult } from '../../src/shared/types/game';
 
 class MemoryStorage implements StoragePort {
@@ -31,6 +31,49 @@ const result = (raidId: string, itemId = 'school-badge'): RaidResult => {
 };
 
 describe('formal persistence and migration', () => {
+  it('charges the configured entry fee atomically and refuses a raid without enough currency', async () => {
+    const storage = new MemoryStorage();
+    const save = new PersistentSave(storage);
+    await save.importRaw(JSON.stringify({ ...save.view(), currency: RAID_ENTRY_FEE }));
+    const events = new EventBus();
+    const inventory = new ReferenceInventory(events, RAID_RULES.bagCapacity, ITEM_DEFINITIONS);
+    const controller = new RaidController(
+      inventory,
+      save,
+      events,
+      RAID_RULES,
+      ITEM_DEFINITIONS,
+      Date.now,
+      () => 'charged-raid',
+      undefined,
+      RAID_ENTRY_FEE,
+    );
+
+    expect(await controller.start()).toEqual({ ok: true, value: undefined });
+    expect(save.view()).toMatchObject({ currency: 0, activeRaid: { raidId: 'charged-raid' } });
+    controller.dispose();
+
+    const poorSave = new PersistentSave(new MemoryStorage());
+    await poorSave.importRaw(JSON.stringify({ ...poorSave.view(), currency: RAID_ENTRY_FEE - 1 }));
+    const poorEvents = new EventBus();
+    const poorController = new RaidController(
+      new ReferenceInventory(poorEvents, RAID_RULES.bagCapacity, ITEM_DEFINITIONS),
+      poorSave,
+      poorEvents,
+      RAID_RULES,
+      ITEM_DEFINITIONS,
+      Date.now,
+      () => 'poor-raid',
+      undefined,
+      RAID_ENTRY_FEE,
+    );
+    expect(await poorController.start()).toEqual({ ok: false, error: 'INSUFFICIENT_FUNDS' });
+    expect(poorController.getView().phase).toBe('preparing');
+    expect(poorSave.view().currency).toBe(RAID_ENTRY_FEE - 1);
+    expect(poorSave.view().activeRaid).toBeNull();
+    poorController.dispose();
+  });
+
   it('rejects weighted loadouts and reserved starter slots before changing the save', async () => {
     const storage = new MemoryStorage();
     const save = new PersistentSave(storage);

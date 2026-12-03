@@ -7,7 +7,7 @@ import { DEFAULT_SKIN_ID, SKIN_DEFINITIONS } from '../modules/save/persistent-sa
 import { CampusEnemyView } from './enemy-view';
 import { DISTRICT_SCENE, toMap, toWorld, type CampusSceneConfig } from './scene-config';
 import type { WorldFrame as TrialFrame } from './world-frame';
-import { PlayerCameraRig, screenFacing, screenToGround } from './camera-rig';
+import { costumeDirectionRow, PlayerCameraRig, screenFacing, screenToGround } from './camera-rig';
 import { ChargingStationView } from './charging-station-view';
 import { CampusNightView } from './night-view';
 import { CampusTreeView } from './tree-view';
@@ -34,6 +34,8 @@ import { UtilityItemEffectsView } from './utility-item-effects-view';
 import { HelmetShieldEffectView } from './helmet-shield-effect-view';
 import type { StoryTrigger } from '../modules/world/story-triggers';
 import type { RoomCameraSnapshot } from '../modules/network/network-protocol';
+import { campusRenderProfile } from './render-profile';
+import { isTouchLayout } from '../modules/ui/mobile-layout';
 
 declare const __GAME_ASSET_VERSION__: string;
 
@@ -45,10 +47,7 @@ export interface WorldView {
 }
 
 export class CampusView implements WorldView {
-  readonly renderer = new THREE.WebGLRenderer({
-    antialias: true,
-    powerPreference: 'high-performance',
-  });
+  readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly chargingStationView = new ChargingStationView(this.scene);
   private readonly camera = new THREE.OrthographicCamera(-16, 16, 11, -11, 0.1, 120);
@@ -62,7 +61,7 @@ export class CampusView implements WorldView {
   private readonly portalRay = new THREE.Raycaster();
   private readonly occlusionGroups = new Map<
     string,
-    { meshes: THREE.Mesh[]; materials: THREE.Material[] }
+    { meshes: THREE.Mesh[]; materials: THREE.Material[]; blocked: boolean; nextCheckAt: number }
   >();
   private readonly replacedMaterials = new Set<THREE.Material>();
   private readonly viewDirection = new THREE.Vector3();
@@ -218,15 +217,20 @@ export class CampusView implements WorldView {
     night = false,
     private readonly config: CampusSceneConfig = DISTRICT_SCENE,
   ) {
+    const profile = campusRenderProfile(isTouchLayout(), devicePixelRatio);
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: profile.antialias,
+      powerPreference: profile.powerPreference,
+    });
     this.treeLandmarkProbes = (config.markers ?? []).map((marker) => {
       const p = toWorld(marker);
       return new THREE.Vector3(p.x, 1.1, p.z);
     });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.setPixelRatio(profile.pixelRatio);
+    this.renderer.shadowMap.enabled = profile.shadows;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     // Only static architecture casts shadows; reuse its map during player movement.
-    this.renderer.shadowMap.autoUpdate = night;
+    this.renderer.shadowMap.autoUpdate = night && profile.shadows;
     this.renderer.shadowMap.needsUpdate = true;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.setClearColor(0xdde6d5);
@@ -324,7 +328,7 @@ export class CampusView implements WorldView {
           }
           let group = this.occlusionGroups.get(key);
           if (!group) {
-            group = { meshes: [], materials: [] };
+            group = { meshes: [], materials: [], blocked: false, nextCheckAt: 0 };
             this.occlusionGroups.set(key, group);
           }
           const copyMaterial = (material: THREE.Material) => {
@@ -733,18 +737,25 @@ export class CampusView implements WorldView {
     // A high portal can hide the sprite at a fixed camera angle. Fade only the
     // obstructing architecture; its depth and collision remain physically meaningful.
     for (const group of this.occlusionGroups.values()) {
-      const blocked = [0.6, 1.25, 1.7].some((height) => {
-        this.portalProbe.set(0, height, 0);
-        this.player.localToWorld(this.portalProbe);
-        this.portalProbe.addScaledVector(this.viewDirection, this.detailedCampus ? -160 : -40);
-        this.portalRay.set(this.portalProbe, this.viewDirection);
-        this.portalRay.far = this.detailedCampus ? 159.9 : 39.9;
-        return this.portalRay.intersectObjects(group.meshes, false).length > 0;
-      });
+      if (elapsedMs >= group.nextCheckAt) {
+        group.nextCheckAt = elapsedMs + 100;
+        group.blocked = false;
+        for (const height of [0.6, 1.25, 1.7]) {
+          this.portalProbe.set(0, height, 0);
+          this.player.localToWorld(this.portalProbe);
+          this.portalProbe.addScaledVector(this.viewDirection, this.detailedCampus ? -160 : -40);
+          this.portalRay.set(this.portalProbe, this.viewDirection);
+          this.portalRay.far = this.detailedCampus ? 159.9 : 39.9;
+          if (this.portalRay.intersectObjects(group.meshes, false).length > 0) {
+            group.blocked = true;
+            break;
+          }
+        }
+      }
       for (const material of group.materials) {
         material.opacity = THREE.MathUtils.lerp(
           material.opacity,
-          blocked ? 0.24 : 1,
+          group.blocked ? 0.24 : 1,
           1 - Math.exp(-Math.min(deltaMs, 100) / 100),
         );
         // Fully opaque architecture must write depth. Leaving all glass/roof/wall
@@ -875,10 +886,7 @@ export class CampusView implements WorldView {
     const index = animationFrame(action, facing, elapsedMs);
     if (costumeAim !== undefined) {
       const yaw = this.overview ? 0 : this.renderCameraRig.viewYaw;
-      const row = THREE.MathUtils.euclideanModulo(
-        Math.round((Math.PI / 2 - costumeAim + yaw) / (Math.PI / 4)),
-        8,
-      );
+      const row = costumeDirectionRow(costumeAim, yaw);
       texture.offset.set((index % frames) / frames, (7 - row) / 8);
     } else texture.offset.x = index / (frames * 4);
   }

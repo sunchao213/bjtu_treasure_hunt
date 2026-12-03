@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import { animationFrame, PLAYER_ANIMATIONS } from '../../src/campus-3d/animation';
+import { costumeDirectionRow } from '../../src/campus-3d/camera-rig';
 import {
   BUILDING,
   TREES,
@@ -109,6 +110,15 @@ describe('independent campus 3D session', () => {
       expect(animationFrame(action, 'down', 600)).toBeGreaterThanOrEqual(5);
       expect(animationFrame(action, 'down', 600)).toBeLessThan(10);
     }
+  });
+
+  it('maps costume directions relative to the camera, with front at row zero', () => {
+    expect(costumeDirectionRow(Math.PI / 2, 0)).toBe(0);
+    expect(costumeDirectionRow(0, 0)).toBe(2);
+    expect(costumeDirectionRow(-Math.PI / 2, 0)).toBe(4);
+    expect(costumeDirectionRow(Math.PI, 0)).toBe(6);
+    expect(costumeDirectionRow(-Math.PI, 0)).toBe(6);
+    expect(costumeDirectionRow(0, Math.PI / 2)).toBe(0);
   });
 
   it('blocks building and tree footprints without blocking the gate opening', () => {

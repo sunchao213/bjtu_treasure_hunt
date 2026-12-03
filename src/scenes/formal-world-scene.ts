@@ -48,6 +48,11 @@ export class FormalWorldScene extends FormalWorld {
   async start(): Promise<void> {
     const parent = document.getElementById('game-canvas')!;
     try {
+      // Let mobile orientation and visualViewport sizing settle before WebGL measures the canvas.
+      for (let frame = 0; frame < 30 && (!parent.clientWidth || !parent.clientHeight); frame += 1) {
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        if (this.disposed) return;
+      }
       const map = activeMap();
       this.view = new CampusView(parent, true, {
         ...DISTRICT_SCENE,
@@ -373,6 +378,12 @@ export class FormalWorldScene extends FormalWorld {
       position: p.position,
       name: p.name,
     }));
+    const markers = this.storyMarkers();
+    const activeMarker = markers.find((marker) => marker.status === 'active');
+    const extraction = activeMap().extraction;
+    const navigationTarget = activeMarker
+      ? { x: activeMarker.x, y: activeMarker.y }
+      : { x: extraction.x + extraction.width / 2, y: extraction.y + extraction.height / 2 };
     for (const id of ['campus-overview', 'campus-map-expanded']) {
       const canvas = document.getElementById(id) as HTMLCanvasElement | null;
       if (canvas) {
@@ -389,8 +400,10 @@ export class FormalWorldScene extends FormalWorld {
         drawCampusOverview(canvas, this.position, this.overviewImage, mask, {
           followPlayer: id === 'campus-overview' && !!raidId,
           teammates,
-          storyMarkers: this.storyMarkers(),
+          storyMarkers: markers,
           navigation,
+          playerAim: this.aim,
+          navigationTarget: raidId && !navigation?.target ? navigationTarget : undefined,
         });
       }
     }

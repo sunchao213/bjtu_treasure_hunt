@@ -61,7 +61,7 @@ export function prepViewMarkup(): string {
               <button class="v19-hotspot v19-shop-bottom" type="button" data-lobby-tab="shop" aria-label="打开商店"></button>
               <button id="v19-loadout-open" class="v19-hotspot v19-backpack" type="button" aria-label="背包与装备"></button>
 
-              <label class="v19-risk-consent"><input id="risk-consent" type="checkbox" /><span>出发风险我已知悉</span></label>
+              <label class="v19-risk-consent"><input id="risk-consent" type="checkbox" /><span>出发风险我已知悉</span><small>先勾选此项，再点击开始探索</small></label>
               <button id="start" class="v19-hotspot v19-start" type="button" disabled aria-label="开始探索"></button>
               <p id="game-load-status" class="v19-load-status" role="status">正在加载校园与角色资源…</p>
               <button id="reload-game" type="button" hidden>重新加载校园</button>
@@ -278,12 +278,12 @@ export function mountShell(root: HTMLElement): void {
             <div class="touch-stick" role="group" aria-label="移动摇杆"><span class="stick-arrows" aria-hidden="true">↑<br>← &rarr;<br>↓</span><span class="stick-knob"></span></div>
             <div class="touch-aim touch-stick" role="group" aria-label="手电瞄准摇杆"><span class="aim-label">瞄准</span><span class="stick-knob"></span></div>
             <div class="touch-actions">
-              <button data-touch-action="E" class="touch-interact" disabled>交互</button>
-              <button data-touch-action="SPACE" disabled>使用</button>
-              <button data-touch-action="Q" disabled>抱抱</button>
-              <button data-touch-action="L" aria-pressed="true" disabled>手电</button>
-              <button data-touch-action="R" disabled>换电池</button>
-              <button data-touch-action="G" disabled>照明棒</button>
+              <button data-touch-action="E" class="touch-interact" title="搜索、拾取、撤离" disabled>交互</button>
+              <button data-touch-action="SPACE" title="攻击 / 使用快捷道具" disabled>攻击/使用</button>
+              <button data-touch-action="Q" title="长按安抚抱抱怪" disabled>长按安抚</button>
+              <button data-touch-action="L" aria-pressed="true" title="开关手电" disabled>手电开关</button>
+              <button data-touch-action="R" title="更换电池" disabled>换电池</button>
+              <button data-touch-action="G" title="放置照明棒" disabled>照明棒</button>
             </div>
           </div>
           <div class="interaction"><span id="interaction-label">正在加载校园地图…</span><progress id="interaction-progress" max="1" value="0" aria-label="交互进度"></progress><button id="extract" class="hud-button" type="button">开始撤离</button></div>
