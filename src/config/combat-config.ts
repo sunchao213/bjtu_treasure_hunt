@@ -66,8 +66,8 @@ export const COMBAT_RULES = {
   enemy: {
     patrol: {
       health: 70,
-      speed: 55,
-      chaseSpeed: 115,
+      speed: 44,
+      chaseSpeed: 92,
       detectionLightRange: 240,
       detectionDarkRange: 90,
       damage: 14,
@@ -76,7 +76,7 @@ export const COMBAT_RULES = {
     cat: {
       triggerRange: 115,
       windupMs: 220,
-      pounceSpeed: 420,
+      pounceSpeed: 336,
       pounceMs: 360,
       vanishMs: 1_200,
       cooldownMs: 1_800,
@@ -125,7 +125,7 @@ export const COMBAT_RULES = {
       stopDistance: 35,
     },
     mutated: {
-      speed: 140,
+      speed: 112,
       detectionLightRange: 300,
       detectionDarkRange: 130,
       damage: 22,
@@ -162,9 +162,9 @@ export const COMBAT_RULES = {
     calmHoldDurationMs: 1_500,
     calmDurationMs: 30_000,
     mutationWarningMs: 1_000,
-    followSpeed: 130,
+    followSpeed: 104,
     followStopDistance: 55,
-    mutatedSpeed: 125,
+    mutatedSpeed: 100,
     mutatedCollisionRadius: 17,
   },
   feedback: {

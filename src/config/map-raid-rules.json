@@ -1,0 +1,10 @@
+{
+  "teaching-sports": {
+    "threshold": 300,
+    "chestCounts": {
+      "normal": 6,
+      "intermediate": 5,
+      "advanced": 3
+    }
+  }
+}

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { activatePlayMap, resetMapRotation } from '../../src/config/play-map';
 import { FormalWorld, type WorldInput } from '../../src/modules/world/formal-world';
 import { EventBus } from '../../src/shared/events/game-events';
@@ -12,8 +12,9 @@ afterEach(() => {
   resetMapRotation();
   vi.unstubAllGlobals();
 });
+let mapId: 'east-campus' | 'teaching-sports' = 'east-campus';
 async function setup() {
-  activatePlayMap('east-campus');
+  activatePlayMap(mapId);
   vi.stubGlobal('matchMedia', () => ({ matches: false }));
   let now = 100;
   const events = new EventBus();
@@ -38,8 +39,8 @@ async function setup() {
   await controller.start();
   const chest = {
     id: 'shared-east',
-    x: 2100,
-    y: 4330,
+    x: mapId === 'teaching-sports' ? 640 : 2100,
+    y: mapId === 'teaching-sports' ? 4416 : 4330,
     zoneId: 'east-zone',
     itemId: 'school-badge',
     claimedBy: null,
@@ -50,7 +51,7 @@ async function setup() {
     roomId: '123456',
     tick: 1,
     hostId: 'self',
-    mapId: 'east-campus',
+    mapId,
     mapRevision: 1,
     maxPlayers: 2,
     started: true,
@@ -123,7 +124,10 @@ async function setup() {
   };
   return { world, inventory, controller, state, network, tick, offer };
 }
-describe('east production room search', () => {
+describe.each(['east-campus', 'teaching-sports'] as const)('%s production room search', (id) => {
+  beforeEach(() => {
+    mapId = id;
+  });
   it('uses room chest positions and waits for an authoritative offer before awarding an item', async () => {
     const s = await setup();
     s.tick({ interact: true });

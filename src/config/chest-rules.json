@@ -27,16 +27,24 @@
   "loot": {
     "normal": [
       {
+        "itemId": "scratch-paper",
+        "weight": 0.18
+      },
+      {
+        "itemId": "half-eraser",
+        "weight": 0.18
+      },
+      {
         "itemId": "window-seat",
-        "weight": 0.3
+        "weight": 0.18
       },
       {
         "itemId": "morning-coffee",
-        "weight": 0.3
+        "weight": 0.18
       },
       {
         "itemId": "school-badge",
-        "weight": 0.3
+        "weight": 0.18
       },
       {
         "itemId": "roller-skates",
@@ -53,28 +61,16 @@
     ],
     "intermediate": [
       {
-        "itemId": "window-seat",
-        "weight": 0.13333333333333333
-      },
-      {
-        "itemId": "morning-coffee",
-        "weight": 0.13333333333333333
-      },
-      {
-        "itemId": "school-badge",
-        "weight": 0.13333333333333333
-      },
-      {
         "itemId": "gpa-charm",
-        "weight": 0.19333333333333333
+        "weight": 0.32666666666666666
       },
       {
         "itemId": "library-reward-ticket",
-        "weight": 0.19333333333333333
+        "weight": 0.32666666666666666
       },
       {
         "itemId": "hunter-binoculars",
-        "weight": 0.19333333333333333
+        "weight": 0.32666666666666666
       },
       {
         "itemId": "silver-watch",
@@ -87,20 +83,20 @@
     ],
     "advanced": [
       {
-        "itemId": "hunter-binoculars",
-        "weight": 0.45
+        "itemId": "silver-watch",
+        "weight": 0.35
       },
       {
         "itemId": "david-head-statue",
-        "weight": 0.45
+        "weight": 0.3
       },
       {
-        "itemId": "silver-watch",
-        "weight": 0.05
+        "itemId": "hunter-binoculars",
+        "weight": 0.2
       },
       {
         "itemId": "strange-veined-ginkgo-leaf",
-        "weight": 0.05
+        "weight": 0.15
       }
     ]
   }

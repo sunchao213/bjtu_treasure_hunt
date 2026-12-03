@@ -11,6 +11,12 @@ sealed class RoomLoot
         using var stream = typeof(RoomLoot).Assembly.GetManifestResourceStream("chest-rules.json")!;
         return JsonSerializer.Deserialize<ChestRuleSet>(stream, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
     }
+    private static readonly Dictionary<string, MapLootRules> MapRules = LoadMapRules();
+    private static Dictionary<string, MapLootRules> LoadMapRules()
+    {
+        using var stream = typeof(RoomLoot).Assembly.GetManifestResourceStream("map-raid-rules.json")!;
+        return JsonSerializer.Deserialize<Dictionary<string, MapLootRules>>(stream, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+    }
     public static LootRules Rules { get; } = LoadRules();
     private readonly CampusWorld world;
     public List<RoomChest> Chests { get; }
@@ -52,7 +58,7 @@ sealed class RoomLoot
                         || y - 35 < geometry.Bounds.Y || y + 35 > geometry.Bounds.Y + geometry.Bounds.Height) continue;
                     if (geometry.Obstacles.Any(w => x + 35 > w.X && x - 35 < w.X + w.Width && y + 35 > w.Y && y - 35 < w.Y + w.Height)) continue;
                     if ((mapId == "campus" && Rules.Fixed.Any(q => Distance(p, new Point(q.X, q.Y)) < 90)) || result.Any(q => Distance(p, new Point(q.X, q.Y)) < 120)) continue;
-                    if (mapId == "east-campus" && !world.CanSpawn(p)) continue;
+                    if (CampusWorld.RequiresStory(mapId) && !world.CanSpawn(p)) continue;
                     candidates.Add(p);
                 }
             var selected = Choose(candidates.ToArray(), zone.Id == "lake" ? 1 : 3)
@@ -60,20 +66,27 @@ sealed class RoomLoot
             for (var i = 0; i < selected.Count; i++)
                 result.Add(new RoomChest($"{zone.Id}-{i}", selected[i].X, selected[i].Y, zone.Id, Rules.Pool[RandomNumberGenerator.GetInt32(Rules.Pool.Length)]));
         }
-        if (mapId == "east-campus")
+        if (CampusWorld.RequiresStory(mapId))
         {
             var random = result.ToArray();
             Random.Shared.Shuffle(random);
-            var advanced = random.First(q => Distance(new Point(q.X, q.Y), geometry.Spawn) >= 900);
-            var chosen = new List<RoomChest> { advanced with { Tier = "advanced" } };
+            var counts = MapRules.TryGetValue(mapId, out var mapRules) ? mapRules.ChestCounts : ChestRules.Counts;
+            var chosen = new List<RoomChest>();
+            for (var i = 0; i < counts["advanced"]; i++)
+            {
+                var advanced = random.First(q => Distance(new Point(q.X, q.Y), geometry.Spawn) >= 900
+                    && chosen.All(c => c.Id != q.Id)
+                    && random.Count(p => p.ZoneId == q.ZoneId && chosen.All(c => c.Id != p.Id)) > 1);
+                chosen.Add(advanced with { Tier = "advanced" });
+            }
             var nearZone = geometry.LootZones.MinBy(z => Distance(
                 new Point(z.X + z.Width / 2, z.Y + z.Height / 2), geometry.Spawn))!.Id;
             var zones = geometry.LootZones.Where(z => z.Id != nearZone).ToArray();
             Random.Shared.Shuffle(zones);
-            foreach (var zone in zones.Take(ChestRules.Counts["intermediate"]))
-                chosen.Add(random.First(q => q.ZoneId == zone.Id && q.Id != advanced.Id) with { Tier = "intermediate" });
+            foreach (var zone in zones.Take(counts["intermediate"]))
+                chosen.Add(random.First(q => q.ZoneId == zone.Id && chosen.All(c => c.Id != q.Id)) with { Tier = "intermediate" });
             chosen.AddRange(random.Where(q => chosen.All(c => c.Id != q.Id))
-                .Take(ChestRules.Counts["normal"]).Select(q => q with { Tier = "normal" }));
+                .Take(counts["normal"]).Select(q => q with { Tier = "normal" }));
             return chosen.Select(q => q with { ItemId = Roll(q.Tier!) }).ToList();
         }
         return result;
@@ -207,3 +220,5 @@ sealed record LootReply(string Type, string RoundId, string RequestId, string Ch
 sealed record ChestRuleSet(Dictionary<string,int> Counts, Dictionary<string,ChestTierRules> Tiers, Dictionary<string,WeightedLoot[]> Loot);
 sealed record ChestTierRules(int DurationMs);
 sealed record WeightedLoot(string ItemId,double Weight);
+
+sealed record MapLootRules(Dictionary<string, int> ChestCounts);

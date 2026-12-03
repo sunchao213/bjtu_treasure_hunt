@@ -172,7 +172,7 @@ IResult WithSocial(HttpContext context, Func<LoginSession, IResult> action)
 
 var rooms = new RoomDirectory();
 var json = new JsonSerializerOptions(JsonSerializerDefaults.Web);
-const int protocolVersion = 3;
+const int protocolVersion = 4;
 const int maxMessageBytes = 4096;
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok", protocol = protocolVersion }));

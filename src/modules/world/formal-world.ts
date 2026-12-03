@@ -18,6 +18,7 @@ import {
 } from '../../config/item-effects';
 import { UtilityItemEffects } from './utility-item-effects';
 import { ITEM_DEFINITIONS, itemValueFor, RAID_RULES } from '../../config/game-config';
+import { isFreeExplorationMap } from '../../config/map-access';
 import { activeMap, inExtraction } from '../../config/play-map';
 import { facingFromDirection } from '../../campus-3d/animation';
 import type { WorldFrame } from '../../campus-3d/world-frame';
@@ -182,7 +183,7 @@ export class FormalWorld {
         (chest) => {
           const view = services.controller.getView();
           if (
-            activeMap().id !== 'east-campus' ||
+            !isFreeExplorationMap(activeMap().id) ||
             !view.raidId ||
             services.controller.isPaused() ||
             view.phase !== 'active' ||
@@ -419,7 +420,7 @@ export class FormalWorld {
       };
     }
     const sharedRoom = this.services.network?.getRoomState();
-    if (activeMap().id === 'east-campus' && sharedRoom?.started) {
+    if (isFreeExplorationMap(activeMap().id) && sharedRoom?.started) {
       this.searchPoints = (sharedRoom.chests ?? []).map((chest) => ({ ...chest }));
       for (const chest of sharedRoom.chests ?? [])
         if (chest.claimedBy) this.search.markOpened(chest.id);
@@ -1054,7 +1055,7 @@ export class FormalWorld {
     const chapterId = this.questChapterId();
     if (chapterId === null)
       return {
-        title: activeMap().hasStory ? '自由探索' : '东校区 · 自由探索',
+        title: activeMap().hasStory ? '自由探索' : activeMap().title + ' · 自由探索',
         hint: '搜集物资并安全撤离',
       };
     const markers = this.storyMarkers();
@@ -1299,7 +1300,7 @@ export class FormalWorld {
         this.services.sound.play('box');
       }
       const room = this.services.network?.getRoomState();
-      if (activeMap().id === 'east-campus' && room?.started) {
+      if (isFreeExplorationMap(activeMap().id) && room?.started) {
         const shared = room.chests?.find((p) => p.id === chest.id && !p.claimedBy);
         if (shared) this.roomSearch?.hold(shared);
         return;

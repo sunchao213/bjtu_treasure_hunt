@@ -4,8 +4,13 @@ sealed class CampusWorld
 {
     private static readonly CampusWorld Campus = new("campus-geometry.json");
     private static readonly CampusWorld East = new("east-campus-geometry.json");
-    public static bool IsMap(string id) => id is "campus" or "east-campus";
-    public static CampusWorld For(string id) => id == "east-campus" ? East : Campus;
+    private static readonly CampusWorld TeachingSports = new("teaching-sports-geometry.json");
+    public static bool IsMap(string id) => id is "campus" or "east-campus" or "teaching-sports";
+    public static bool RequiresStory(string id) => id is "east-campus" or "teaching-sports";
+    public static CampusWorld For(string id) => id switch {
+        "campus" => Campus, "east-campus" => East, "teaching-sports" => TeachingSports,
+        _ => throw new ArgumentException("Unknown campus map", nameof(id)),
+    };
     public CampusGeometry Geometry { get; }
     private readonly Lazy<byte[]> reachable;
     private CampusWorld(string resource)

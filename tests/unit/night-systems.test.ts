@@ -193,7 +193,12 @@ describe('night combat', () => {
       expect(lineOfSight(enemy.position, enemy.route[0]!, [])).toBe(true);
     }
     const firstTarget = { ...firstWave[0]!.route[0]! };
-    advance(combat, { x: 900, y: 850 }, 3_000);
+    const travelDistance = Math.hypot(
+      firstTarget.x - firstWave[0]!.position.x,
+      firstTarget.y - firstWave[0]!.position.y,
+    );
+    const travelMs = (travelDistance / COMBAT_RULES.enemy.patrol.speed) * 1000;
+    advance(combat, { x: 900, y: 850 }, travelMs + 100);
     expect(firstWave[0]!.route[0]).not.toEqual(firstTarget);
     expect(
       Math.hypot(

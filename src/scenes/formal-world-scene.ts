@@ -18,6 +18,7 @@ import { activeMap } from '../config/play-map';
 import formal from '../config/formal-campus.json';
 import district from '../../assets-source/campus-3d/district/layout.json';
 import east from '../../assets-source/campus-3d/east-campus/layout.json';
+import teaching from '../../assets-source/campus-3d/teaching-sports/layout.json';
 import '../formal-world.css';
 
 interface SceneServices extends FormalWorldServices {
@@ -56,14 +57,32 @@ export class FormalWorldScene extends FormalWorld {
       const map = activeMap();
       this.view = new CampusView(parent, true, {
         ...DISTRICT_SCENE,
-        area: map.id === 'east-campus' ? 'east' : 'district',
+        area:
+          map.id === 'teaching-sports'
+            ? 'teaching-sports'
+            : map.id === 'east-campus'
+              ? 'east'
+              : 'district',
+        overview: map.id === 'teaching-sports' ? teaching.overview : undefined,
         name: map.title,
         modelUrl:
-          map.id === 'east-campus'
-            ? 'assets/models/bjtu-east-campus/east-campus.glb'
-            : DISTRICT_SCENE.modelUrl,
-        trees: map.id === 'east-campus' ? east.trees : district.trees,
-        roads: map.id === 'east-campus' ? [...east.roads, ...east.paths] : DISTRICT_SCENE.roads,
+          map.id === 'teaching-sports'
+            ? 'assets/models/bjtu-teaching-sports/teaching-sports.glb'
+            : map.id === 'east-campus'
+              ? 'assets/models/bjtu-east-campus/east-campus.glb'
+              : DISTRICT_SCENE.modelUrl,
+        trees:
+          map.id === 'teaching-sports'
+            ? teaching.trees
+            : map.id === 'east-campus'
+              ? east.trees
+              : district.trees,
+        roads:
+          map.id === 'teaching-sports'
+            ? [...teaching.roads, ...teaching.paths]
+            : map.id === 'east-campus'
+              ? [...east.roads, ...east.paths]
+              : DISTRICT_SCENE.roads,
         map: {
           ...DISTRICT_SCENE.map,
           id: map.id,
@@ -220,13 +239,23 @@ export class FormalWorldScene extends FormalWorld {
   private makeOverview(): HTMLCanvasElement {
     const image = document.createElement('canvas');
     const map = activeMap();
-    const layout = map.id === 'east-campus' ? east : district;
+    const layout =
+      map.id === 'teaching-sports' ? teaching : map.id === 'east-campus' ? east : district;
     image.width = Math.ceil(map.width / 4);
     image.height = Math.ceil(map.height / 4);
     const ctx = image.getContext('2d')!;
     ctx.scale(0.25, 0.25);
-    ctx.fillStyle = '#29462e';
+    ctx.fillStyle = map.id === 'teaching-sports' ? '#080f21' : '#29462e';
     ctx.fillRect(0, 0, map.width, map.height);
+    if (map.id === 'teaching-sports') {
+      ctx.fillStyle = '#29462e';
+      for (const ground of teaching.ground) {
+        ctx.beginPath();
+        ground.points.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
     for (const road of [...layout.roads, ...layout.paths]) {
@@ -243,25 +272,28 @@ export class FormalWorldScene extends FormalWorld {
     );
     ctx.closePath();
     ctx.fill();
-    if (map.id === 'east-campus') {
+    if (map.id === 'east-campus' || map.id === 'teaching-sports') {
+      const sports = map.id === 'teaching-sports' ? teaching : east;
       ctx.fillStyle = '#98594d';
       ctx.beginPath();
       ctx.roundRect(
-        east.track.x,
-        east.track.y,
-        east.track.width,
-        east.track.height,
-        east.track.radius,
+        sports.track.x,
+        sports.track.y,
+        sports.track.width,
+        sports.track.height,
+        sports.track.radius,
       );
       ctx.fill();
       ctx.fillStyle = '#537e4b';
-      const pitch = east.track.pitch;
+      const pitch = sports.track.pitch;
       ctx.fillRect(pitch.x, pitch.y, pitch.width, pitch.height);
       ctx.fillStyle = '#477c92';
-      for (const court of east.courts) ctx.fillRect(court.x, court.y, court.width, court.height);
+      for (const court of sports.courts) ctx.fillRect(court.x, court.y, court.width, court.height);
       ctx.strokeStyle = '#18252b';
       ctx.lineWidth = 6;
-      for (const segment of [...east.courtFence.segments, east.courtFence.openLeaf]) {
+      for (const segment of map.id === 'east-campus'
+        ? [...east.courtFence.segments, east.courtFence.openLeaf]
+        : []) {
         ctx.beginPath();
         ctx.moveTo(segment.a.x, segment.a.y);
         ctx.lineTo(segment.b.x, segment.b.y);

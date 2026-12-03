@@ -10,6 +10,9 @@ import {
 describe('online protocol boundary', () => {
   it('validates map selection and revision acknowledgements', () => {
     expect(isClientMessage({ type: 'select-map', mapId: 'east-campus' })).toBe(true);
+    expect(isClientMessage({ type: 'select-map', mapId: 'teaching-sports' })).toBe(true);
+    expect(isClientMessage({ type: 'create-room', mapId: 'teaching-sports' })).toBe(true);
+    expect(isClientMessage({ type: 'hello', protocol: 3 })).toBe(false);
     expect(isClientMessage({ type: 'select-map', mapId: 'other' })).toBe(false);
     expect(isClientMessage({ type: 'map-loaded', mapId: 'east-campus', mapRevision: 2 })).toBe(
       true,

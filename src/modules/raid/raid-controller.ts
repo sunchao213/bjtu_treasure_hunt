@@ -46,23 +46,25 @@ export class RaidController implements RaidControllerPort {
   private steleInvestigated = false;
   private pausedAtMs: number | null = null;
   private readonly unsubscribe: () => void;
-  private readonly rules: RaidRules;
+  private rules: RaidRules;
+  private readonly rulesForRaid: () => RaidRules;
   private readonly definitions: Readonly<Record<string, ItemDefinition>>;
 
   constructor(
     private readonly inventory: InventoryPort,
     private readonly save: SavePort,
     private readonly bus: EventBus,
-    rules: RaidRules,
+    rules: RaidRules | (() => RaidRules),
     definitions: Readonly<Record<string, ItemDefinition>>,
     private readonly clock: () => number = Date.now,
     private readonly newId: () => string = () => crypto.randomUUID(),
     private readonly questChapterId: () => string | null = () => QUEST_CHAPTER_ID,
     private readonly entryFee = 0,
   ) {
-    this.rules = structuredClone(rules);
+    this.rules = structuredClone(typeof rules === 'function' ? rules() : rules);
+    this.rulesForRaid = typeof rules === 'function' ? rules : () => this.rules;
     this.definitions = structuredClone(definitions);
-    this.health = rules.maxHealth;
+    this.health = this.rules.maxHealth;
     this.unsubscribe = bus.on('InventoryChanged', ({ raidId }) => {
       if (
         raidId === this.raidId &&
@@ -81,6 +83,7 @@ export class RaidController implements RaidControllerPort {
     if (starterWeaponId && this.definitions[starterWeaponId]?.kind !== 'weapon') {
       return { ok: false, error: 'INVALID_ITEM' };
     }
+    this.rules = structuredClone(this.rulesForRaid());
     this.isBusy = true;
     this.saveError = false;
     const raidId = this.newId();
@@ -136,13 +139,14 @@ export class RaidController implements RaidControllerPort {
   }
 
   getView(): RaidView {
+    const rules = this.phase === 'preparing' ? this.rulesForRaid() : this.rules;
     return {
       raidId: this.raidId,
       phase: this.phase,
       health: this.health,
-      remainingMs: this.phase === 'preparing' ? this.rules.durationMs : this.remaining(),
+      remainingMs: this.phase === 'preparing' ? rules.durationMs : this.remaining(),
       value: this.result?.value ?? this.value(),
-      threshold: this.rules.threshold,
+      threshold: rules.threshold,
       inExtractionZone: this.inZone,
       extractionProgress:
         this.extractionStartedAtMs === null

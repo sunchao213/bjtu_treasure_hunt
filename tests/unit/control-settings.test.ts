@@ -31,6 +31,33 @@ describe('device control preferences', () => {
     reloaded.reset();
     expect(new ControlSettings(store).snapshot).toEqual(new ControlSettings(storage()).snapshot);
   });
+  it('defaults cursor to middle mouse and persists, rebinds and resets it', () => {
+    const store = storage();
+    const settings = new ControlSettings(store);
+    expect(settings.action('Mouse1')).toBe('cursor');
+    expect(settings.label('cursor')).toBe('鼠标中键');
+    expect(settings.bind('cursor', 'KeyW')).toContain('向前移动');
+    expect(settings.bind('cursor', 'KeyU')).toBeNull();
+    expect(new ControlSettings(store).action('KeyU')).toBe('cursor');
+    settings.reset();
+    expect(new ControlSettings(store).action('Mouse1')).toBe('cursor');
+  });
+  it('adds cursor to older preferences without discarding custom keys or middle mouse', () => {
+    const bindings: Partial<ControlSettings['snapshot']['bindings']> = {
+      ...new ControlSettings(storage()).snapshot.bindings,
+    };
+    delete bindings.cursor;
+    bindings.w = 'KeyI';
+    let settings = new ControlSettings(storage(JSON.stringify({ bindings, sensitivity: 1.8 })));
+    expect(settings.action('Mouse1')).toBe('cursor');
+    expect(settings.label('w')).toBe('I');
+    bindings.e = 'Mouse1';
+    settings = new ControlSettings(storage(JSON.stringify({ bindings, sensitivity: 1.8 })));
+    expect(settings.action('Mouse1')).toBe('e');
+    expect(settings.action('Backquote')).toBe('cursor');
+    expect(settings.label('w')).toBe('I');
+    expect(settings.sensitivity).toBe(1.8);
+  });
   it('rejects collisions and reserved/browser keys without losing a binding', () => {
     const settings = new ControlSettings(storage());
     expect(settings.bind('e', 'KeyW')).toContain('向前移动');

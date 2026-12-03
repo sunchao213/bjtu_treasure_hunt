@@ -136,6 +136,89 @@ describe('formal game controls', () => {
     expect(t.send(t.canvas, 'contextmenu', {})).toBe(false);
   });
 
+  it('shows cursor without pausing or hover look, then resumes without attacking', async () => {
+    const t = setup();
+    t.controls.captureMouse();
+    t.send(t.canvas, 'pointerdown', { pointerType: 'mouse', button: 0 });
+    expect(t.read().attack).toBe(true);
+    const middle = { pointerType: 'mouse', button: 1 };
+    expect(t.send(t.canvas, 'pointerdown', middle)).toBe(false);
+    expect(t.document.pointerLockElement).toBeNull();
+    expect(t.read()).toMatchObject({ attack: false, usePressed: false });
+    t.send(t.canvas, 'pointermove', { pointerType: 'mouse', clientX: 100, clientY: 100 });
+    t.send(t.canvas, 'pointermove', { pointerType: 'mouse', clientX: 120, clientY: 110 });
+    expect(t.view.orbitCamera).not.toHaveBeenCalled();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(t.unlocked).not.toHaveBeenCalled();
+    expect(t.send(t.canvas, 'auxclick', { button: 1 })).toBe(false);
+    t.send(t.canvas, 'pointerdown', middle);
+    expect(t.document.pointerLockElement).toBe(t.canvas);
+    t.send(t.canvas, 'pointermove', { movementX: 10, movementY: 5 });
+    t.send(t.canvas, 'pointermove', { movementX: 10, movementY: 5 });
+    expect(t.view.orbitCamera).toHaveBeenLastCalledWith(5, 5);
+    t.send(t.canvas, 'pointerdown', middle);
+    t.send(t.canvas, 'pointerdown', { pointerType: 'mouse', button: 0 });
+    expect(t.document.pointerLockElement).toBe(t.canvas);
+    expect(t.read()).toMatchObject({ attack: false, usePressed: false });
+    t.controls.dispose();
+  });
+  it('honors keyboard and mouse cursor rebinds and ignores repeat, menus and touch', () => {
+    const preferences = new ControlSettings({ getItem: () => null, setItem: () => {} });
+    const t = setup(preferences);
+    preferences.bind('cursor', 'KeyU');
+    t.controls.captureMouse();
+    const key = { key: 'u', code: 'KeyU' };
+    t.send(t.document, 'keydown', key);
+    expect(t.document.pointerLockElement).toBeNull();
+    t.send(t.document, 'keydown', { ...key, repeat: true });
+    expect(t.document.pointerLockElement).toBeNull();
+    t.send(t.document, 'keyup', key);
+    t.send(t.document, 'keydown', key);
+    expect(t.document.pointerLockElement).toBe(t.canvas);
+    t.setEnabled(false);
+    t.send(t.document, 'keydown', key);
+    expect(t.document.pointerLockElement).toBe(t.canvas);
+    t.setEnabled(true);
+    t.setInventoryOpen(true);
+    t.send(t.document, 'keydown', key);
+    expect(t.document.pointerLockElement).toBe(t.canvas);
+    t.setInventoryOpen(false);
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    t.send(t.document, 'keydown', key);
+    expect(t.document.pointerLockElement).toBe(t.canvas);
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    preferences.bind('cursor', 'Mouse2');
+    t.controls.captureMouse();
+    t.send(t.canvas, 'pointerdown', { pointerType: 'mouse', button: 2 });
+    expect(t.document.pointerLockElement).toBeNull();
+    t.controls.dispose();
+  });
+  it.each(['denied', 'unavailable'])(
+    'keeps intentional cursor mode still when capture is %s and clears it on resume',
+    (capture) => {
+      const t = setup();
+      if (capture === 'unavailable')
+        Object.defineProperty(t.canvas, 'requestPointerLock', { value: undefined });
+      else
+        vi.spyOn(t.canvas, 'requestPointerLock').mockImplementation(() => {
+          throw new Error('capture denied');
+        });
+      t.controls.captureMouse();
+      t.send(t.canvas, 'pointerdown', { pointerType: 'mouse', button: 1 });
+      const move = (x: number) =>
+        t.send(t.canvas, 'pointermove', { pointerType: 'mouse', clientX: x, clientY: 100 });
+      move(100);
+      move(110);
+      expect(t.view.orbitCamera).not.toHaveBeenCalled();
+      t.send(t.canvas, 'pointerdown', { pointerType: 'mouse', button: 0 });
+      expect(t.read().attack).toBe(false);
+      move(100);
+      move(110);
+      expect(t.view.orbitCamera).toHaveBeenLastCalledWith(5, 0);
+      t.controls.dispose();
+    },
+  );
+
   it('allows WASD with the backpack open while keeping camera and gameplay actions blocked', () => {
     const t = setup();
     t.controls.captureMouse();

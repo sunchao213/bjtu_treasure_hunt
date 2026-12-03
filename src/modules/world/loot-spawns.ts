@@ -1,4 +1,5 @@
-import { CHEST_COUNTS, rollChestItem, type ChestTier } from '../../config/chest-config';
+import { rollChestItem, type ChestTier } from '../../config/chest-config';
+import { chestCountsForMap } from '../../config/map-raid-rules';
 import { activeMap } from '../../config/play-map';
 import type { Point, Rect } from '../../shared/types/game';
 import { EVIDENCE_CAMPUS_MAP, questChapterById, QUEST_CHAPTER_ID } from '../quests/quest-service';
@@ -220,7 +221,7 @@ export function generateLootSpawns(
 }
 
 /** Select each round's random slots and tiers independently of authored evidence.
- * Intermediate chests occupy four randomly chosen exploration zones; normal
+ * Intermediate chests occupy distinct randomly chosen exploration zones; normal
  * chests are sampled from the remaining candidates. All positions were sampled above. */
 function assignChestTiers(points: LootSpawn[], random: () => number): LootSpawn[] {
   const shuffled = <T>(values: readonly T[]): T[] => {
@@ -232,6 +233,7 @@ function assignChestTiers(points: LootSpawn[], random: () => number): LootSpawn[
     return result;
   };
   const map = activeMap();
+  const counts = chestCountsForMap(map.id);
   const slots = points;
   const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
   const patrols = map.enemyRoutes
@@ -247,20 +249,33 @@ function assignChestTiers(points: LootSpawn[], random: () => number): LootSpawn[
       distance(point, map.spawn) >= 900 &&
       exits.every((exit) => distance(point, exit) >= 700),
   );
-  const guarded = deep.filter((point) => patrols.some((patrol) => distance(point, patrol) <= 300));
-  const advancedPool = guarded.length ? guarded : deep;
-  const advanced = advancedPool[Math.floor(random() * advancedPool.length)];
-  if (!advanced) throw new Error('No accessible advanced chest position');
-  advanced.tier = 'advanced';
-  const selected = [advanced];
+  const selected: LootSpawn[] = [];
+  for (let i = 0; i < counts.advanced; i++) {
+    const available = deep.filter(
+      (point) =>
+        !selected.includes(point) &&
+        slots.filter((other) => other.zoneId === point.zoneId && !selected.includes(other)).length >
+          1,
+    );
+    const guarded = available.filter((point) =>
+      patrols.some((patrol) => distance(point, patrol) <= 300),
+    );
+    const pool = guarded.length ? guarded : available;
+    const advanced = pool[Math.floor(random() * pool.length)];
+    if (!advanced) throw new Error('No accessible advanced chest position');
+    advanced.tier = 'advanced';
+    selected.push(advanced);
+  }
   const nearZone = [...map.lootZones].sort(
     (a, b) =>
       distance({ x: a.x + a.width / 2, y: a.y + a.height / 2 }, map.spawn) -
       distance({ x: b.x + b.width / 2, y: b.y + b.height / 2 }, map.spawn),
   )[0];
   const mediumZones = shuffled(map.lootZones.filter((zone) => zone !== nearZone));
-  for (const zone of mediumZones.slice(0, CHEST_COUNTS.intermediate)) {
-    const candidates = slots.filter((point) => point.zoneId === zone.id && point !== advanced);
+  for (const zone of mediumZones.slice(0, counts.intermediate)) {
+    const candidates = slots.filter(
+      (point) => point.zoneId === zone.id && !selected.includes(point),
+    );
     if (!candidates.length) continue;
     const point = candidates[Math.floor(random() * candidates.length)]!;
     point.tier = 'intermediate';
@@ -268,11 +283,11 @@ function assignChestTiers(points: LootSpawn[], random: () => number): LootSpawn[
   }
   const normal = shuffled(slots.filter((point) => !selected.includes(point))).slice(
     0,
-    CHEST_COUNTS.normal,
+    counts.normal,
   );
   for (const point of normal) point.tier = 'normal';
   selected.push(...normal);
-  if (selected.length !== CHEST_COUNTS.normal + CHEST_COUNTS.intermediate + CHEST_COUNTS.advanced) {
+  if (selected.length !== counts.normal + counts.intermediate + counts.advanced) {
     throw new Error('Insufficient accessible chest positions');
   }
   for (const point of selected) {

@@ -82,6 +82,8 @@ const reflectiveFilterOnly = process.argv.includes('--reflective-filter-only');
 const catOnly = process.argv.includes('--cat-only');
 const spawningOnly = process.argv.includes('--spawning-only');
 const mallOnly = process.argv.includes('--mall-only');
+const teachingSportsOnly = process.argv.includes('--teaching-sports-only');
+const teachingSportsRecoveryOnly = process.argv.includes('--teaching-sports-recovery-only');
 const eastOnly = process.argv.includes('--east-only');
 const eastRecoveryOnly = process.argv.includes('--east-recovery-only');
 
@@ -674,6 +676,10 @@ async function verifyControlsFlow() {
   });
   await click(page, '[data-lobby-tab="settings"]');
   await click(page, '.keybinding-details summary');
+  assert.equal(
+    await evaluate(page, `document.querySelector('[data-control-action="cursor"]').textContent`),
+    '鼠标中键',
+  );
   const binding = (action) => '[data-control-action="' + action + '"]';
   const rebind = async (action, key, code, virtualKey) => {
     await click(page, binding(action));
@@ -778,6 +784,54 @@ async function verifyControlsFlow() {
   // Main now gives Escape to the tutorial first; finish it before checking pause shortcuts.
   if (await evaluate(page, 'document.querySelector("#tutorial-skip")?.checkVisibility()'))
     await press(page, 'F1', 'F1', 112);
+  await until(page, 'document.pointerLockElement === testScene.view.renderer.domElement');
+  const middleClick = async () => {
+    for (const type of ['mousePressed', 'mouseReleased'])
+      await command(
+        'Input.dispatchMouseEvent',
+        { type, x: 600, y: 400, button: 'middle', clickCount: 1 },
+        page.id,
+      );
+  };
+  await middleClick();
+  await until(page, '!document.pointerLockElement');
+  assert.equal(
+    await evaluate(
+      page,
+      'testScene.services.controller.isPaused() || document.querySelector("#raid-settings").open',
+    ),
+    false,
+  );
+  const cursorYaw = await evaluate(page, 'testScene.view.cameraRig.yaw');
+  for (const x of [610, 630, 650])
+    await command('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y: 400 }, page.id);
+  assert.equal(
+    await evaluate(page, 'testScene.view.cameraRig.yaw'),
+    cursorYaw,
+    'visible cursor freezes mouse look',
+  );
+  await screenshot(page, 'controls-middle-cursor');
+  // The released cursor can reach HUD controls through normal browser input.
+  await click(page, '#open-campus-map');
+  await until(page, 'document.querySelector("#campus-map-dialog").open');
+  await click(page, '#close-campus-map');
+  await until(page, 'document.pointerLockElement === testScene.view.renderer.domElement');
+  await middleClick();
+  await until(page, '!document.pointerLockElement');
+  await middleClick();
+  await until(page, 'document.pointerLockElement === testScene.view.renderer.domElement');
+  await middleClick();
+  await until(page, '!document.pointerLockElement');
+  await click(page, '#game-canvas canvas');
+  await until(page, 'document.pointerLockElement === testScene.view.renderer.domElement');
+  assert.equal(
+    await evaluate(
+      page,
+      'testScene.controls.keys.has("mouse-primary") || testScene.controls.pressed.has("mouse-primary")',
+    ),
+    false,
+    'resume click does not attack',
+  );
   await command(
     'Input.dispatchKeyEvent',
     { type: 'keyDown', key: 'i', code: 'KeyI', windowsVirtualKeyCode: 73 },
@@ -845,6 +899,7 @@ async function verifyControlsFlow() {
   await until(page, 'document.querySelector("#raid-settings .keybinding-details").open');
   // Editing in a paused raid cannot leak through to movement or shortcut handlers.
   await rebind('l', 'h', 'KeyH', 72);
+  await rebind('cursor', 'u', 'KeyU', 85);
   assert.equal(await evaluate(page, 'testScene.controls.keys.size'), 0);
   await setSensitivity(2.5);
   for (const [width, height] of [
@@ -861,6 +916,11 @@ async function verifyControlsFlow() {
   }
   await click(page, '#resume-raid');
   await until(page, '!document.querySelector("#raid-settings").open');
+  await press(page, 'u', 'KeyU', 85);
+  await until(page, '!document.pointerLockElement');
+  assert.equal(await evaluate(page, 'testScene.services.controller.isPaused()'), false);
+  await press(page, 'u', 'KeyU', 85);
+  await until(page, 'document.pointerLockElement === testScene.view.renderer.domElement');
   // Observe the real camera adapter after trusted browser mouse events.
   await evaluate(
     page,
@@ -891,6 +951,10 @@ async function verifyControlsFlow() {
   assert.equal(
     await evaluate(page, `document.querySelector('[data-control-action="inventory"]').textContent`),
     'Tab',
+  );
+  assert.equal(
+    await evaluate(page, `document.querySelector('[data-control-action="cursor"]').textContent`),
+    '鼠标中键',
   );
   await abandon(page);
   await click(page, '[data-lobby-tab="settings"]');
@@ -3646,9 +3710,57 @@ async function verifyUtilityEffectsFlow(boostItem = 'yellow-bike') {
 async function verifyChestTiersFlow() {
   for (const mobile of [false, true]) {
     const page = await newPage(mobile ? 'chestmob' : 'chestpc', { mobile });
+    await click(page, '[data-lobby-tab="settings"]');
+    await click(page, '#open-rules');
+    const rulesText = await evaluate(page, 'document.querySelector("#game-rules").textContent');
+    for (const expected of [
+      '草稿纸、半块橡皮、靠窗座凭证、早八不困咖啡、校训徽章，各占 18%',
+      'GPA 4.0 护符、图书馆占座券、猎手望远镜各约 32.67%',
+      '银色手表 35%、大卫头雕像 30%、猎手望远镜 20%、叶脉奇怪的银杏叶 15%',
+      '靠窗座凭证、早八不困咖啡、校训徽章仅在普通宝箱掉落',
+    ])
+      assert(rulesText.includes(expected), expected);
+    assert(!rulesText.includes('40%／58%／2%'));
+    assert(!rulesText.includes('90%／10%'));
+    for (const [width, height] of mobile
+      ? [[844, 390]]
+      : [
+          [1280, 720],
+          [1024, 576],
+          [1600, 900],
+        ]) {
+      await command(
+        'Emulation.setDeviceMetricsOverride',
+        { width, height, deviceScaleFactor: 1, mobile },
+        page.id,
+      );
+      await delay(300);
+      const bounds = await evaluate(
+        page,
+        `({
+        pageWidth: document.documentElement.clientWidth,
+        pageHeight: document.documentElement.clientHeight,
+        scrollWidth: document.documentElement.scrollWidth,
+        scrollHeight: document.documentElement.scrollHeight,
+        dialog: (() => {
+          const r = document.querySelector('#game-rules').getBoundingClientRect();
+          return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+        })(),
+      })`,
+      );
+      assert.equal(bounds.scrollWidth, bounds.pageWidth);
+      assert.equal(bounds.scrollHeight, bounds.pageHeight);
+      assert(bounds.dialog.left >= -1 && bounds.dialog.top >= -1);
+      assert(bounds.dialog.right <= width + 1 && bounds.dialog.bottom <= height + 1);
+      await screenshot(page, 'chest-rules-' + width + 'x' + height);
+    }
+    await click(page, '#close-rules');
+    await click(page, '[data-lobby-panel="settings"] [data-lobby-tab="prepare"]');
+    pass('Chest loot rules match the shared configuration and fit desktop/touch viewports');
     await consent(page);
     await click(page, '#start');
     await until(page, 'document.querySelector("#app").dataset.phase === "active"');
+    await until(page, 'document.querySelector(".explore-loader").hidden');
     await click(page, '#tutorial-skip');
     await attachScene(page);
     const layout = await evaluate(
@@ -4138,7 +4250,8 @@ const marker = `(() => {
 })()`;
 
 async function navigateEast(page, target, aimAt = target) {
-  const geometry = JSON.parse(await readFile('src/config/formal-east-campus.json', 'utf8'));
+  const mapId = await evaluate(page, 'testScene.view.config.map.id');
+  const geometry = JSON.parse(await readFile(`src/config/formal-${mapId}.json`, 'utf8'));
   const step = 16,
     columns = Math.ceil(geometry.width / step),
     rows = Math.ceil(geometry.height / step);
@@ -4213,6 +4326,362 @@ async function navigateEast(page, target, aimAt = target) {
   await until(page, 'eastRoute.length===0', 900);
   await delay(200);
 }
+async function verifyTeachingSportsFlow() {
+  const mapId = 'teaching-sports';
+  const chapters = ['siyuan-code', 'siyuan-key', 'soothe-monster'];
+  const geo = JSON.parse(await readFile('src/config/formal-teaching-sports.json', 'utf8'));
+  const locked = await newPage('tslocked', { chapters: chapters.slice(0, 2) });
+  await click(locked, '#v19-map-open');
+  assert(
+    await evaluate(locked, 'document.querySelector("[data-play-map=teaching-sports]").disabled'),
+  );
+  assert(
+    (
+      await evaluate(
+        locked,
+        'document.querySelector("[data-play-map=teaching-sports] small").textContent',
+      )
+    ).includes('2/3'),
+  );
+  await screenshot(locked, 'teaching-sports-locked');
+  await click(locked, '[data-map-close]');
+  const page = await newPage('tshost', { chapters });
+  const select = async (member, id = mapId) => {
+    await click(member, '#v19-map-open');
+    await click(member, '[data-play-map=' + id + ']');
+    await until(member, 'document.querySelector("#game-load-status").dataset.state === "ready"');
+    await click(member, '[data-map-close]');
+    await attachScene(member);
+    assert.equal(await evaluate(member, 'testScene.view.config.map.id'), id);
+  };
+  await select(page);
+  await click(page, '#v19-map-open');
+  for (const [width, height] of [
+    [1280, 720],
+    [1440, 900],
+    [1024, 576],
+  ]) {
+    await command(
+      'Emulation.setDeviceMetricsOverride',
+      { width, height, deviceScaleFactor: 1, mobile: false },
+      page.id,
+    );
+    await delay(250);
+    assert(
+      await evaluate(
+        page,
+        'document.documentElement.scrollWidth===document.documentElement.clientWidth && document.documentElement.scrollHeight===document.documentElement.clientHeight',
+      ),
+    );
+    const boxes = await evaluate(
+      page,
+      'Array.from(document.querySelectorAll("#map-select-dialog, [data-play-map]")).map(b=>{const r=b.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom};})',
+    );
+    assert(
+      boxes.every((b) => b.x >= 0 && b.y >= 0 && b.right <= width + 1 && b.bottom <= height + 1),
+      JSON.stringify({ width, height, boxes }),
+    );
+    await screenshot(page, 'teaching-sports-selector-' + width);
+  }
+  await click(page, '[data-map-close]');
+  const protect = async (member) => {
+    await attachScene(member);
+    if (await evaluate(member, 'document.querySelector("#tutorial-skip").checkVisibility()'))
+      await click(member, '#tutorial-skip');
+    await evaluate(
+      member,
+      'testScene.services.controller.activateInvulnerability(600000);testScene.combat.enemies=[];testScene.combat.updateSpawns=()=>[]',
+    );
+  };
+  const begin = async (member) => {
+    await consent(member);
+    await click(member, '#start');
+    await until(
+      member,
+      'document.querySelector("#app").dataset.phase === "active" && document.querySelector(".explore-loader").hidden',
+    );
+    await protect(member);
+  };
+  const addValue =
+    '(()=>{const {inventory,controller}=testScene.services;const raidId=controller.getView().raidId;for(let i=0;i<2;i++)inventory.addLoot({instanceId:raidId+":ts-value:"+i,itemId:"strange-veined-ginkgo-leaf",origin:{kind:"raid-loot",obtainedInRaidId:raidId}});})()';
+  await begin(page);
+  assert.equal(await evaluate(page, 'testScene.searchPoints.length'), 14);
+  assert.equal(await evaluate(page, 'testScene.services.controller.getView().threshold'), 300);
+  assert.equal(await evaluate(page, 'document.querySelector("#value-progress").max'), 300);
+  assert.equal(
+    await evaluate(page, 'document.querySelector("#raid-threshold").textContent'),
+    '300',
+  );
+  assert.deepEqual(
+    await evaluate(
+      page,
+      'Object.fromEntries(["normal","intermediate","advanced"].map(tier=>[tier,testScene.searchPoints.filter(p=>p.tier===tier).length]))',
+    ),
+    { normal: 6, intermediate: 5, advanced: 3 },
+  );
+  assert.equal(await evaluate(page, 'testScene.storyMarkers().length'), 0);
+  // Real movement and collision along both authored pieces, with only combat isolated.
+  for (const [label, filter] of [
+    ['west', 'p.x<1504 && p.y>2800'],
+    ['sports', 'p.y<2500'],
+  ]) {
+    const chest = await evaluate(
+      page,
+      'testScene.searchPoints.filter(p=>' +
+        filter +
+        ').sort((a,b)=>Math.hypot(a.x-testScene.position.x,a.y-testScene.position.y)-Math.hypot(b.x-testScene.position.x,b.y-testScene.position.y))[0]',
+    );
+    assert(chest, label + ' chest distribution');
+    await navigateEast(page, { x: chest.x, y: chest.y + 35 }, chest);
+    await interact(
+      page,
+      ({ normal: 2000, intermediate: 4000, advanced: 6000 }[chest.tier] ?? 6000) + 700,
+    );
+    await until(page, 'testScene.search.isOpened(' + JSON.stringify(chest.id) + ')');
+    await screenshot(page, 'teaching-sports-solo-' + label);
+  }
+  await click(page, '#camera-overview');
+  await screenshot(page, 'teaching-sports-overview');
+  await click(page, '#camera-overview');
+  for (const [width, height] of [
+    [1280, 720],
+    [1440, 900],
+    [1024, 576],
+  ]) {
+    await command(
+      'Emulation.setDeviceMetricsOverride',
+      { width, height, deviceScaleFactor: 1, mobile: false },
+      page.id,
+    );
+    await delay(250);
+    assert(
+      await evaluate(
+        page,
+        'document.documentElement.scrollWidth===document.documentElement.clientWidth && document.documentElement.scrollHeight===document.documentElement.clientHeight',
+      ),
+    );
+    await screenshot(page, 'teaching-sports-formal-' + width);
+    await click(page, '#open-campus-map');
+    await screenshot(page, 'teaching-sports-map-' + width);
+    await press(page, 'Escape', 'Escape', 27);
+  }
+  const values = {
+    'window-seat': 25,
+    'morning-coffee': 25,
+    'school-badge': 25,
+    'gpa-charm': 50,
+    'library-reward-ticket': 50,
+    'hunter-binoculars': 60,
+    'david-head-statue': 80,
+    'silver-watch': 100,
+    'strange-veined-ginkgo-leaf': 150,
+  };
+  for (
+    let i = 0;
+    i < 9 &&
+    (await evaluate(
+      page,
+      'testScene.services.controller.getView().value < testScene.services.controller.getView().threshold',
+    ));
+    i++
+  ) {
+    const chest = await evaluate(
+      page,
+      'testScene.searchPoints.filter(p=>!testScene.search.isOpened(p.id)).sort((a,b)=>(' +
+        JSON.stringify(values) +
+        '[b.itemId]??0)-(' +
+        JSON.stringify(values) +
+        '[a.itemId]??0))[0]',
+    );
+    assert(chest, 'remaining valuable chest');
+    const discardId = await evaluate(
+      page,
+      '(()=>{const items=testScene.services.inventory.getCarriedItems();if(items.length<6)return null;return [...items].sort((a,b)=>(' +
+        JSON.stringify(values) +
+        '[a.itemId]??0)-(' +
+        JSON.stringify(values) +
+        '[b.itemId]??0))[0].instanceId;})()',
+    );
+    if (discardId)
+      await click(
+        page,
+        '#inventory [data-instance-id=' +
+          JSON.stringify(discardId) +
+          '] button[aria-label^="丢弃"]',
+      );
+    await navigateEast(page, { x: chest.x, y: chest.y + 35 }, chest);
+    await interact(
+      page,
+      ({ normal: 2000, intermediate: 4000, advanced: 6000 }[chest.tier] ?? 6000) + 700,
+    );
+    await until(page, 'testScene.search.isOpened(' + JSON.stringify(chest.id) + ')');
+  }
+  assert(
+    await evaluate(
+      page,
+      'testScene.services.controller.getView().value>=testScene.services.controller.getView().threshold',
+    ),
+  );
+  await screenshot(page, 'teaching-sports-earned-threshold');
+  await navigateEast(page, geo.spawn);
+  await interact(page);
+  await until(page, 'document.querySelector("#app").dataset.phase === "success"');
+  assert.equal(
+    await evaluate(page, 'testScene.services.controller.getView().result.questComplete'),
+    false,
+  );
+  await screenshot(page, 'teaching-sports-solo-settlement');
+  await click(page, '#next');
+  await command('Page.reload', {}, page.id);
+  await until(page, 'document.querySelector("#game-load-status")?.dataset.state === "ready"');
+  await select(page);
+  pass(
+    'Third map: existing three-chapter unlock, selector/scene/map in three sizes, connected cross-area movement, real searches to the 300 threshold and extraction; combat isolated',
+  );
+  const guest = await newPage('tsguest', { chapters });
+  await click(page, '#mode-room');
+  await until(page, '!document.querySelector("#network-create").disabled');
+  await click(page, '#network-create');
+  await until(
+    page,
+    '/^[1-9][0-9]{5}$/.test(document.querySelector("#room-state-title").textContent)',
+  );
+  const code = await evaluate(page, 'document.querySelector("#room-state-title").textContent');
+  for (const member of [locked, guest]) {
+    await click(member, '#mode-room');
+    await until(member, '!document.querySelector("#network-join").disabled');
+    await evaluate(member, 'document.querySelector("#network-room").value=' + JSON.stringify(code));
+    await click(member, '#network-join');
+    if (member === locked)
+      await until(
+        member,
+        'document.querySelector("#network-status").textContent.includes("三个剧情")',
+      );
+  }
+  await until(
+    guest,
+    'document.querySelector("#network-map-name").textContent.includes("教学运动区") && document.querySelector("#game-load-status").dataset.state === "ready"',
+  );
+  await consent(page);
+  await consent(guest);
+  await click(guest, '#network-ready');
+  await until(page, '!document.querySelector("#network-start").disabled');
+  await screenshot(page, 'teaching-sports-room-ready');
+  await click(page, '#network-start');
+  for (const member of [page, guest]) {
+    await until(
+      member,
+      'document.querySelector("#app").dataset.phase === "active" && document.querySelector(".explore-loader").hidden',
+    );
+    await protect(member);
+  }
+  for (const member of [page, guest]) {
+    assert.equal(await evaluate(member, 'testScene.services.controller.getView().threshold'), 300);
+    assert.deepEqual(
+      await evaluate(
+        member,
+        'Object.fromEntries(["normal","intermediate","advanced"].map(tier=>[tier,testScene.searchPoints.filter(p=>p.tier===tier).length]))',
+      ),
+      { normal: 6, intermediate: 5, advanced: 3 },
+    );
+  }
+  assert.deepEqual(
+    await evaluate(page, 'testScene.searchPoints.map(p=>[p.id,p.x,p.y])'),
+    await evaluate(guest, 'testScene.searchPoints.map(p=>[p.id,p.x,p.y])'),
+  );
+  const shared = await evaluate(
+    page,
+    'testScene.searchPoints.filter(p=>p.tier==="normal").sort((a,b)=>Math.hypot(a.x-testScene.position.x,a.y-testScene.position.y)-Math.hypot(b.x-testScene.position.x,b.y-testScene.position.y))[0]',
+  );
+  await navigateEast(page, { x: shared.x, y: shared.y + 35 }, shared);
+  await interact(page, 2700);
+  await until(
+    page,
+    'testScene.services.inventory.getCarriedItems().some(i=>i.instanceId.endsWith(' +
+      JSON.stringify(':' + shared.id) +
+      '))',
+  );
+  await until(guest, 'testScene.search.isOpened(' + JSON.stringify(shared.id) + ')');
+  assert.equal(
+    await evaluate(
+      guest,
+      'testScene.services.inventory.getCarriedItems().some(i=>i.instanceId.endsWith(' +
+        JSON.stringify(':' + shared.id) +
+        '))',
+    ),
+    false,
+  );
+  await screenshot(page, 'teaching-sports-room-shared-search');
+  await screenshot(guest, 'teaching-sports-room-teammates');
+  for (const member of [page, guest]) {
+    await evaluate(member, addValue);
+    await navigateEast(member, geo.spawn);
+    await interact(member);
+    await until(member, 'document.querySelector("#app").dataset.phase === "success"');
+    await screenshot(member, 'teaching-sports-room-settlement-' + member.name);
+    await click(member, '#next');
+  }
+  pass(
+    'Third map: two registered accounts load the room, share authoritative loot once and both extract; incomplete account rejected',
+  );
+  // Existing map regressions use the same formal scene loader and labels.
+  await click(page, '#network-leave');
+  await click(page, '#close-room');
+  await select(page, 'east-campus');
+  await screenshot(page, 'teaching-sports-regression-east');
+  await select(page, 'campus');
+  await screenshot(page, 'teaching-sports-regression-campus');
+}
+
+async function verifyTeachingSportsRecoveryFlow() {
+  const page = await newPage('tsrecover', {
+    chapters: ['siyuan-code', 'siyuan-key', 'soothe-monster'],
+  });
+  await consent(page);
+  await click(page, '#v19-map-open');
+  await command(
+    'Fetch.enable',
+    { patterns: [{ urlPattern: '*bjtu-teaching-sports/teaching-sports.glb*' }] },
+    page.id,
+  );
+  await click(page, '[data-play-map=teaching-sports]');
+  await until(page, 'document.querySelector("#game-load-status").dataset.state === "error"');
+  assert(await evaluate(page, 'document.querySelector("#start").disabled'));
+  assert.equal(await evaluate(page, 'document.querySelector("[data-map-retry]").hidden'), false);
+  await screenshot(page, 'teaching-sports-load-error');
+  await command('Fetch.disable', {}, page.id);
+  await click(page, '[data-map-retry]');
+  await until(page, 'document.querySelector("#game-load-status").dataset.state === "ready"');
+  await evaluate(
+    page,
+    'for(const id of ["campus","east-campus","teaching-sports","campus","teaching-sports"])document.querySelector("[data-play-map="+id+"]").click()',
+  );
+  await until(page, 'document.querySelector("#game-load-status").dataset.state === "ready"');
+  await delay(1000);
+  assert.equal(await evaluate(page, 'document.querySelectorAll("#game-canvas canvas").length'), 1);
+  await attachScene(page);
+  assert.equal(await evaluate(page, 'testScene.view.config.map.id'), 'teaching-sports');
+  await screenshot(page, 'teaching-sports-retry-rapid-switch');
+  for (const [area, time] of [
+    ['teaching-sports', 'day'],
+    ['teaching-sports', 'night'],
+    ['district', 'day'],
+    ['east', 'day'],
+  ]) {
+    await command(
+      'Page.navigate',
+      { url: origin + '/campus-3d.html?area=' + area + '&time=' + time },
+      page.id,
+    );
+    await until(page, 'document.querySelector("#loading")?.textContent.includes("校园已准备好")');
+    assert.equal(await evaluate(page, 'document.querySelectorAll("#world canvas").length'), 1);
+    await screenshot(page, 'preview-regression-' + area + '-' + time);
+  }
+  pass(
+    'Third-map failed GLB load blocks start, retry recovers, rapid map changes leave one live scene; day/night third preview and south/east previews still load',
+  );
+}
+
 async function verifyEastRecoveryFlow() {
   const chapters = ['siyuan-code', 'siyuan-key', 'soothe-monster'];
   const page = await newPage('easterr', { chapters });
@@ -4595,7 +5064,11 @@ try {
     }
   });
 
-  if (eastRecoveryOnly) {
+  if (teachingSportsRecoveryOnly) {
+    await verifyTeachingSportsRecoveryFlow();
+  } else if (teachingSportsOnly) {
+    await verifyTeachingSportsFlow();
+  } else if (eastRecoveryOnly) {
     await verifyEastRecoveryFlow();
   } else if (eastOnly) {
     await verifyEastCampusFlow();

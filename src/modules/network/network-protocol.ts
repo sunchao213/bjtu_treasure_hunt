@@ -1,5 +1,5 @@
 import { isPlayMapId, type PlayMapId } from '../../config/map-access';
-export const NETWORK_PROTOCOL_VERSION = 3 as const;
+export const NETWORK_PROTOCOL_VERSION = 4 as const;
 export const ROOM_CAPACITY = 10;
 export const ROOM_CHAT_LIMIT = 160;
 export const isRoomCode = (value: unknown): value is string =>

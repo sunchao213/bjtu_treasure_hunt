@@ -11,6 +11,7 @@ export const CONTROL_ACTIONS = [
   ['q', '安抚 / 抱抱', 'KeyQ'],
   [' ', '攻击 / 使用道具', 'Space'],
   ['mouse-primary', '攻击 / 使用（备用）', 'Mouse0'],
+  ['cursor', '显示 / 隐藏鼠标光标', 'Mouse1'],
   ['l', '开关手电', 'KeyL'],
   ['r', '更换电池', 'KeyR'],
   ['g', '放置照明棒', 'KeyG'],
@@ -104,6 +105,20 @@ export class ControlSettings {
       const candidate = Object.fromEntries(
         CONTROL_ACTIONS.map(([action, , code]) => [action, bindings[action] ?? code]),
       );
+      // Older preferences may already use the new action's default button.
+      // Keep every existing binding and give cursor a free key in that case.
+      if (!bindings.cursor) {
+        const used = new Set(
+          Object.entries(candidate)
+            .filter(([action]) => action !== 'cursor')
+            .map(([, code]) => code),
+        );
+        candidate.cursor = [
+          'Mouse1',
+          'Backquote',
+          ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((key) => 'Key' + key),
+        ].find((code) => !used.has(code))!;
+      }
       const codes = Object.values(candidate);
       if (
         codes.every(validCode) &&

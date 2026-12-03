@@ -3,6 +3,12 @@ import layout from '../../assets-source/campus-3d/south-gate-layout.json';
 import siyuan from '../../assets-source/campus-3d/siyuan/layout.json';
 import district from '../../assets-source/campus-3d/district/layout.json';
 import east from '../../assets-source/campus-3d/east-campus/layout.json';
+import teachingSports from '../../assets-source/campus-3d/teaching-sports/layout.json';
+
+export const IS_TEACHING_SPORTS =
+  typeof location !== 'undefined' &&
+  new URLSearchParams(location.search).get('area') === 'teaching-sports';
+export const TEACHING_SPORTS_LAYOUT = teachingSports;
 
 export const IS_EAST =
   typeof location !== 'undefined' && new URLSearchParams(location.search).get('area') === 'east';
@@ -13,20 +19,24 @@ export const IS_DISTRICT =
   new URLSearchParams(location.search).get('area') === 'district';
 export const IS_SIYUAN =
   typeof location !== 'undefined' && new URLSearchParams(location.search).get('area') === 'siyuan';
-export const TRIAL_NAMESPACE = IS_EAST
-  ? 'bjtu-campus-3d:east:v1:'
-  : IS_DISTRICT
-    ? 'bjtu-campus-3d:district:v1:'
-    : IS_SIYUAN
-      ? 'bjtu-campus-3d:siyuan:v1:'
-      : 'bjtu-campus-3d:v1:';
-export const TRIAL_LOCK = IS_EAST
-  ? 'bjtu-campus-3d:east:save'
-  : IS_DISTRICT
-    ? 'bjtu-campus-3d:district:save'
-    : IS_SIYUAN
-      ? 'bjtu-campus-3d:siyuan:save'
-      : 'bjtu-campus-3d:save';
+export const TRIAL_NAMESPACE = IS_TEACHING_SPORTS
+  ? 'bjtu-campus-3d:teaching-sports:v1:'
+  : IS_EAST
+    ? 'bjtu-campus-3d:east:v1:'
+    : IS_DISTRICT
+      ? 'bjtu-campus-3d:district:v1:'
+      : IS_SIYUAN
+        ? 'bjtu-campus-3d:siyuan:v1:'
+        : 'bjtu-campus-3d:v1:';
+export const TRIAL_LOCK = IS_TEACHING_SPORTS
+  ? 'bjtu-campus-3d:teaching-sports:save'
+  : IS_EAST
+    ? 'bjtu-campus-3d:east:save'
+    : IS_DISTRICT
+      ? 'bjtu-campus-3d:district:save'
+      : IS_SIYUAN
+        ? 'bjtu-campus-3d:siyuan:save'
+        : 'bjtu-campus-3d:save';
 export const TRIAL_AUDIO_KEY = `${TRIAL_NAMESPACE}audio`;
 
 export const toWorld = (point: Point) => ({
@@ -159,98 +169,130 @@ export const EAST_MAP: TrialMap = {
     itemId: ['school-badge', 'window-seat', 'morning-coffee'][i % 3]!,
   })),
 };
+export const TEACHING_SPORTS_MAP: TrialMap = {
+  id: teachingSports.id,
+  width: teachingSports.width,
+  height: teachingSports.height,
+  bounds: { x: 16, y: 16, width: teachingSports.width - 32, height: teachingSports.height - 32 },
+  spawn: teachingSports.spawn,
+  extraction: teachingSports.extraction,
+  playerRadius: 8,
+  playerSpeed: 145,
+  trees: teachingSports.trees,
+  obstacles: teachingSports.obstacles,
+  chests: teachingSports.chests.map((point, i) => ({
+    ...point,
+    id: 'teaching-sports-chest-' + (i + 1),
+    itemId: ['school-badge', 'window-seat', 'morning-coffee'][i % 3]!,
+  })),
+};
 export const EAST_LAYOUT = east;
-export const TRIAL_MAP: TrialMap = IS_EAST
-  ? EAST_MAP
-  : IS_DISTRICT
-    ? DISTRICT_MAP
-    : IS_SIYUAN
-      ? SIYUAN_MAP
-      : SOUTH_GATE_MAP;
-export const TREES = IS_EAST
-  ? east.trees
-  : IS_DISTRICT
-    ? district.trees
-    : IS_SIYUAN
-      ? siyuan.trees
-      : SOUTH_GATE_TREES;
+export const TRIAL_MAP: TrialMap = IS_TEACHING_SPORTS
+  ? TEACHING_SPORTS_MAP
+  : IS_EAST
+    ? EAST_MAP
+    : IS_DISTRICT
+      ? DISTRICT_MAP
+      : IS_SIYUAN
+        ? SIYUAN_MAP
+        : SOUTH_GATE_MAP;
+export const TREES = IS_TEACHING_SPORTS
+  ? teachingSports.trees
+  : IS_EAST
+    ? east.trees
+    : IS_DISTRICT
+      ? district.trees
+      : IS_SIYUAN
+        ? siyuan.trees
+        : SOUTH_GATE_TREES;
 export const DISTRICT_LAYOUT = district;
-export const DETAILED_CAMPUS = IS_SIYUAN || IS_DISTRICT || IS_EAST;
+export const DETAILED_CAMPUS = IS_SIYUAN || IS_DISTRICT || IS_EAST || IS_TEACHING_SPORTS;
 export const SIYUAN_LAYOUT = siyuan;
 export const CONTEXT_LANDMARKS = IS_SIYUAN ? siyuan.contextLandmarks : [];
-export const AREA_NAME = IS_EAST
-  ? '东校区'
-  : IS_DISTRICT
-    ? '南部校园'
-    : IS_SIYUAN
-      ? '思源楼'
-      : '南门';
-export const EXTRACTION_NAME = IS_EAST
-  ? '东校区南门外'
-  : IS_DISTRICT
-    ? '南门集合点'
-    : IS_SIYUAN
-      ? '银杏大道集合点'
-      : '南门';
-export const MODEL_URL = IS_EAST
-  ? 'assets/models/bjtu-east-campus/east-campus.glb'
-  : IS_DISTRICT
-    ? 'assets/models/bjtu-district/district.glb'
-    : IS_SIYUAN
-      ? 'assets/models/bjtu-siyuan/siyuan.glb'
-      : 'assets/models/bjtu-south-gate/south-gate.glb';
-export const MAP_BUILDINGS: readonly (Rect & { footprint?: readonly Point[] })[] = IS_EAST
-  ? east.buildings.flatMap((building) => building.blocks)
-  : IS_DISTRICT
-    ? district.buildings.flatMap((building) => building.blocks)
-    : IS_SIYUAN
-      ? siyuan.parts
-      : [BUILDING, GUARDHOUSE];
-export const MAP_ROADS = IS_EAST
-  ? [...east.roads, ...east.paths]
-  : IS_DISTRICT
-    ? [...district.roads, ...district.paths]
-    : IS_SIYUAN
-      ? siyuan.roads
-      : [
-          {
-            name: '',
-            width: 106,
-            points: [
-              { x: 512, y: 32 },
-              { x: 512, y: 720 },
-            ],
-          },
-          {
-            name: '',
-            width: 86,
-            points: [
-              { x: 80, y: 410 },
-              { x: 944, y: 410 },
-            ],
-          },
-          {
-            name: '',
-            width: 62,
-            points: [
-              { x: 200, y: 600 },
-              { x: 830, y: 600 },
-            ],
-          },
-          {
-            name: '',
-            width: 98,
-            points: [
-              { x: 228, y: 280 },
-              { x: 228, y: 600 },
-            ],
-          },
-          {
-            name: '',
-            width: 62,
-            points: [
-              { x: 754, y: 128 },
-              { x: 754, y: 560 },
-            ],
-          },
-        ];
+export const AREA_NAME = IS_TEACHING_SPORTS
+  ? '主校区教学运动区'
+  : IS_EAST
+    ? '东校区'
+    : IS_DISTRICT
+      ? '南部校园'
+      : IS_SIYUAN
+        ? '思源楼'
+        : '南门';
+export const EXTRACTION_NAME = IS_TEACHING_SPORTS
+  ? '西南道路集合点'
+  : IS_EAST
+    ? '东校区南门外'
+    : IS_DISTRICT
+      ? '南门集合点'
+      : IS_SIYUAN
+        ? '银杏大道集合点'
+        : '南门';
+export const MODEL_URL = IS_TEACHING_SPORTS
+  ? 'assets/models/bjtu-teaching-sports/teaching-sports.glb'
+  : IS_EAST
+    ? 'assets/models/bjtu-east-campus/east-campus.glb'
+    : IS_DISTRICT
+      ? 'assets/models/bjtu-district/district.glb'
+      : IS_SIYUAN
+        ? 'assets/models/bjtu-siyuan/siyuan.glb'
+        : 'assets/models/bjtu-south-gate/south-gate.glb';
+export const MAP_BUILDINGS: readonly (Rect & { footprint?: readonly Point[] })[] =
+  IS_TEACHING_SPORTS
+    ? teachingSports.buildings.flatMap((building) => building.blocks)
+    : IS_EAST
+      ? east.buildings.flatMap((building) => building.blocks)
+      : IS_DISTRICT
+        ? district.buildings.flatMap((building) => building.blocks)
+        : IS_SIYUAN
+          ? siyuan.parts
+          : [BUILDING, GUARDHOUSE];
+export const MAP_ROADS = IS_TEACHING_SPORTS
+  ? [...teachingSports.roads, ...teachingSports.paths]
+  : IS_EAST
+    ? [...east.roads, ...east.paths]
+    : IS_DISTRICT
+      ? [...district.roads, ...district.paths]
+      : IS_SIYUAN
+        ? siyuan.roads
+        : [
+            {
+              name: '',
+              width: 106,
+              points: [
+                { x: 512, y: 32 },
+                { x: 512, y: 720 },
+              ],
+            },
+            {
+              name: '',
+              width: 86,
+              points: [
+                { x: 80, y: 410 },
+                { x: 944, y: 410 },
+              ],
+            },
+            {
+              name: '',
+              width: 62,
+              points: [
+                { x: 200, y: 600 },
+                { x: 830, y: 600 },
+              ],
+            },
+            {
+              name: '',
+              width: 98,
+              points: [
+                { x: 228, y: 280 },
+                { x: 228, y: 600 },
+              ],
+            },
+            {
+              name: '',
+              width: 62,
+              points: [
+                { x: 754, y: 128 },
+                { x: 754, y: 560 },
+              ],
+            },
+          ];

@@ -1,3 +1,4 @@
+import { raidRulesForMap } from './config/map-raid-rules';
 import { controlSettings, controlHint } from './modules/input/control-settings';
 import { bindControlSettingsPanel } from './modules/ui/control-settings-panel';
 import './control-settings.css';
@@ -20,7 +21,7 @@ import './shop.css';
 import './room-page.css';
 import './map-select.css';
 import { bindMapSelect } from './modules/ui/map-select';
-import { canSelectMap, type PlayMapId } from './config/map-access';
+import { canSelectMap, PLAY_MAP_NAMES, type PlayMapId } from './config/map-access';
 import './immersive.css';
 import './campus-navigation.css';
 import {
@@ -559,7 +560,7 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
       inventory,
       save,
       events,
-      RAID_RULES,
+      () => raidRulesForMap(activeMap().id),
       ITEM_DEFINITIONS,
       Date.now,
       () => crypto.randomUUID(),
@@ -1830,17 +1831,13 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
         queueMicrotask(() => switchMap('campus'));
       }
       mapSelector?.render();
-      const eastCampus = activeMap().id === 'east-campus';
-      element('game-page').querySelector<HTMLElement>('.map-scene')!.textContent = eastCampus
-        ? '东校区 · 夜巡'
-        : '海淀校区 · 夜巡';
-      element('campus-map-title').textContent = eastCampus
-        ? '东校区 · 校园图'
-        : '海淀主校区 · 校园图';
+      const mapName = PLAY_MAP_NAMES[activeMap().id as PlayMapId];
+      element('game-page').querySelector<HTMLElement>('.map-scene')!.textContent =
+        mapName + ' · 夜巡';
+      element('campus-map-title').textContent = mapName + ' · 校园图';
       element('campus-map-expanded').setAttribute(
         'aria-label',
-        (eastCampus ? '东校区' : '海淀主校区') +
-          '地图，点击标点，蓝色虚线为导航路线，金色圆点为玩家当前位置',
+        mapName + '地图，点击标点，蓝色虚线为导航路线，金色圆点为玩家当前位置',
       );
       element('game-load-status').textContent =
         sceneError || (sceneReady ? '校园已就绪' : '正在加载校园与角色资源…');
@@ -1988,6 +1985,8 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
       }
       element('battery-compact').textContent =
         `电量 ${lighting.battery}%${lighting.enabled ? '' : ' · 关'}`;
+      element('raid-threshold').textContent = String(view.threshold);
+      element('room-threshold').textContent = String(view.threshold);
       element<HTMLProgressElement>('value-progress').max = view.threshold;
       element<HTMLProgressElement>('value-progress').value = view.value;
       element('battery').textContent =
@@ -2695,7 +2694,7 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
         activeController.resume();
       }
       notify(
-        `探索开始。${activeMap().title}：物资价值达到 ${RAID_RULES.threshold} 后，回到南侧撤离点。`,
+        `探索开始。${activeMap().title}：物资价值达到 ${activeController.getView().threshold} 后，回到南侧撤离点。`,
       );
       render();
       element<HTMLButtonElement>('start').blur();

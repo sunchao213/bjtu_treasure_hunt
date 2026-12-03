@@ -363,6 +363,16 @@ npm.cmd run check
 - 专项命令：`node tests/browser/game-flow-smoke.mjs --controls-only`；证据：`artifacts/game-flow-1796050974718`。原有 `--immersive-only` 回归通过，证据：`artifacts/game-flow-1796050812906`。
 - 完整门禁通过：107 文件 / 783 条单元测试、数据库 4 条，格式/ESLint/类型/构建全绿；日志：`artifacts/control-settings-check.log`。Node 26.13.0、独立 ASP.NET Core 8.0.23 运行时；未提交、未推送。
 
+## 2026-12-02 · CHG-71 第三张教学运动区独立预览
+
+- 入口：`/campus-3d.html?area=teaching-sports&time=day` 和 `time=night`。默认白昼总览、返回人物、小地图、八宝箱和西南道路集合点使用新布局。正式地图选择未接入。
+- 通过同源 iframe 设置实际 CSS 1280×720、1440×900、1024×576，分别测量内部页面尺寸；白昼/夜景页面均无整体滚动，结算、背包、暂停和放弃确认保持在画框内。1024×576 夜景欢迎卡允许卡内滚动，确认/开始按钮可见并能启动。
+- 浏览器以真实 WASD/E 按键走通：西南出生 → 1/2 号庭院宝箱 → 连接道路 → 5 号篮球场宝箱/6 号运动区北路宝箱 → 返回西南集合点 → 撤离成功，100 价值、4 件收藏已保存。夜景检查人物移动、总览/跟随、小地图、手电 HUD、背包、暂停和取消放弃；未跑完夜间胜局。
+- 南部校园与东校区可加载并开始，第三张导航可见；正式入口能渲染登录页，本机账号服务不可用，未进行登录后正式流程。两次旧图 iframe 导航记录 MutationObserver 参数错误（无源码 URL、来源未确认），第三图流程未复现。真实手机、多人未验收。
+- 证据：`artifacts/teaching-sports/browser-verification.json`、`browser-measurements.json`、白昼/夜景/近景/连接路/人物/成功撤离截图；完整说明 `docs/campus-3d-teaching-sports.md`。运行环境 Node 26.13.0、Blender 5.2.3 LTS；项目约定 Node 24 未复验。
+
+- 最终完整 `npm run check` 通过：**108 个测试文件 / 790 条单元测试、数据库 4 条**，格式、ESLint、类型检查、生产构建全绿，退出码 0。日志：`artifacts/teaching-sports/npm-check-final.log`；Vitest 并发通过临时环境变量限制为 2，未改项目配置。
+
 ## 2026-12-02 · CHG-72 背包鼠标拖拽验收
 
 - 操作：打开背包，鼠标左键按住物品拖到目标快捷格，看到高亮后松手；拖到背包外时显示丢弃提示，松手丢在脚边。任务物品会弹出原有游戏内确认框。详情中的“丢弃”按钮继续可用。
@@ -372,12 +382,93 @@ npm.cmd run check
 
 - 完整 `npm run check` 通过，退出码 0：108 个测试文件 / 791 条单元测试、数据库 4 条，格式、ESLint、TypeScript 与生产构建全绿；日志：`artifacts/inventory-drag-check.log`。本轮 Node 26.13.0，Vitest 并发通过临时环境变量限制为 2，未改项目配置；项目约定 Node 24 未复验。
 
+## 2026-12-02 · CHG-73 教学运动区道路交叠复验
+
+- 根据截图修正实验楼、场馆侧白楼及矮层附属楼周围道路，并排查整图所有道路/步道与楼体的相交；布局、模型、碰撞和小地图同步再生成。
+- 浏览器真实 WASD 路线：西南主路 → 运动区南路 → 附属楼北侧绕路 → 东侧路口 → 返回场馆侧路 → 实验楼北口 → 白楼间道路；目标全部到达，路面没有被楼体截断。白昼/夜景资源可加载。三档 CSS 1280×720、1440×900、1024×576 测得 scrollWidth/scrollHeight 等于页面宽高。物理截图受当前主窗口宽度限制，尺寸结论来自 iframe 内部测量。
+- 新增路段四边形（包含路缘）对楼体及基座余量的回归，地图专项 8 条通过；原跨区四箱搜索/撤离会话回归通过。证据：`artifacts/teaching-sports/road-fix-browser.json`、`road-fix-*-follow.png`、`model-sports.png`。iframe 导航再次有无源码 URL 的 MutationObserver 参数错误；未声明控制台全程无错误。未复验真实手机、多人或正式登录后流程。
+- 本轮 `npm run check` 的格式、ESLint、TypeScript、108 个文件 / 791 条单元测试及数据库 4 条均通过；首次生产构建在清理 `dist/assets` 时遇到 `ENOTEMPTY`，完整命令退出码 1。随后单独重跑 `npm run build` 退出码 0，生产构建通过。日志：`artifacts/teaching-sports/road-fix-check.log`、`road-fix-build-retry.log`。
+
+## 2026-12-02 · CHG-74 机械实验室模型复验
+
+- 白昼加载新的高低两段实验楼和 28 天窗，真实按键从西南道路经运动区南路走至实验室侧路，人物跟随/总览切换和夜景加载正常。截图 `artifacts/teaching-sports/mechanical-lab-follow.jpg`、`mechanical-lab-overview.jpg`、`mechanical-lab-night.jpg`；建模近景 `mechanical-lab-closeup.png`。本轮读取控制台无 error/warn；画面沿用当前应用窗口尺寸，未新增三档响应式或手机实机结论。
+- 地图专项 9 条通过，直接核对导出 GLB 的天窗顶点及低厅/高翼布局，保留道路路缘净空、碰撞、庭院开口、八宝箱和跨区四箱撤离测试。保留所有其他工作区改动，未提交、未推送。
+
 ## 2026-12-02 · CHG-75 操作设置、地图导航与背包拖拽提交复验
 
 - 三个浏览器专项均通过：操作设置 2 组、地图导航 3 组、背包拖拽及点击配置 5 组。桌面覆盖 1280×720、1440×900、1024×576，触屏覆盖 844×390 模拟；地图另外覆盖东校区。三个结果文件中的未捕获异常均为空。
 - 实际输入覆盖改键冲突/取消/刷新保留/灵敏度、大小地图亮区标点/路线/清除/到达/换局重置、拖入快捷栏/换位/拖出丢弃/任务物确认/取消清理；已复核设置、导航地图、拖拽高亮和任务物确认截图。证据：`artifacts/game-flow-1796194162132`、`artifacts/game-flow-1796194308928`、`artifacts/game-flow-1796194440835`。
 - 完整 `npm run check` 退出码 0：108 个测试文件 / 792 条单元测试、数据库 4 条，格式、ESLint、类型检查及生产构建通过；服务端构建 0 警告 / 0 错误。Node 26.13.0、临时限制 Vitest 并发至 2；日志：`artifacts/local-ui-commit-check-limited.log`。Node 24 与真实手机未复验。
 - 完整 `npm run check` 退出码 **0**：108 个文件 / 792 条单元测试、数据库 4 条，格式、ESLint、TypeScript 和生产构建全部通过。日志：`artifacts/teaching-sports/mechanical-lab-check.log`。沿用临时 Vitest 并发限制为 2；运行环境 Node 26.13.0，项目约定 Node 24 未复验。
+
+## 2026-12-02 · CHG-76 逸夫教学楼模型复验
+
+- 归档官网全景/标签参考，确认逸夫教学楼南北两段；重建红砖小窗立面、南端玻璃百叶、北端退台转角玻璃塔、中部玻璃厅和开放屋顶格栅、入口雨棚与台阶。同一布局派生模型/小地图/碰撞，雨棚下方可行走，未占用侧路。
+- 地图专项 10 条通过，覆盖楼体与厅衔接、入口可达、导出 GLB 玻璃/格栅、道路净空及原跨区撤离。浏览器真实按键走到连接厅旁，白昼总览/人物视角及夜景可加载，读取日志无 error/warn；未新增真实手机/正式登录/多人结论。近景 `artifacts/teaching-sports/yifu-teaching-closeup.png`，细节 `yifu-teaching-detail.png`（渲染中隐藏邻楼便于检查，交付场景保留邻楼），现场证据 `yifu-teaching-*.jpg`。保留其他工作区改动，未提交、未推送。
+
+- 补测同源 iframe 画框 1280×720、1440×900、1024×576 的白昼/夜景总览和小地图，开始按钮均在卡片范围内；1024×576 夜景欢迎卡使用卡内滚动。根元素 scroll/client 尺寸相同，未出现页面滚动；1440×900 档根元素高度读数为 901（浏览器布局取整），原始读数见 `artifacts/teaching-sports/yifu-teaching-responsive.json`，截图为 `yifu-day-*.jpg`、`yifu-night-*.jpg`。本轮未重复各尺寸弹窗流程。
+- 完整 `npm run check` 退出码 **0**：108 个文件 / 793 条单元测试、数据库 4 条，格式、ESLint、TypeScript 和生产构建全部通过。日志：`artifacts/teaching-sports/yifu-teaching-check.log`。沿用临时 Vitest 并发限制为 2；运行环境 Node 26.13.0，项目约定 Node 24 未复验。
+
+## 2026-12-02 · CHG-77 机械工程楼模型复验
+
+- 归档官网标签截图，确认机械工程楼；将通用 U 形组团改为两翼、端部玻璃塔、前侧四坡屋顶门厅，细化斜玻璃屋面、格栅、浅色竖框、小窗/窗带和院内铺装。模型、碰撞与小地图共用布局，东侧步道避开门厅，原两栋已细化建筑保留。
+- 地图专项 11 条通过，新增实际导出屋面几何与院落通行回归；浏览器真实按键走至门厅东侧院内，人物视角正常。完整场景/细节渲染见 `artifacts/teaching-sports/mechanical-engineering-closeup.png`、`mechanical-engineering-detail.png`（仅细节渲染隐藏邻楼）；现场 `mechanical-engineering-follow.jpg`。未提交、未推送。
+
+- 补测同源 iframe 画框 1280×720、1440×900、1024×576 的白昼与夜景，总览/小地图和开始按钮正常，无页面整体滚动；1024×576 夜景欢迎卡保留卡内滚动。1440×900 档根元素高度读数 901，scroll/client 相同，记录于 `artifacts/teaching-sports/mechanical-engineering-responsive.json`。iframe 切换夜景时记录一次 `MutationObserver.observe` 参数错误，无源码 URL，与此前验收的同类日志一致；直接人物漫游阶段读取无 error/warn，未确认该错误来源，不称控制台全程零错误。未重跑各尺寸弹窗、真实手机、正式局内登录或多人。
+
+- 完整 `npm run check` 重跑退出码 **0**：108 个文件 / 794 条单元测试、数据库 4 条，格式、ESLint、TypeScript 和生产构建通过。最终日志：`artifacts/teaching-sports/mechanical-engineering-check-retry.log`。首次与 Blender 渲染并行时东校区连通测试超过 30 秒，并出现 worker RPC 超时（107 文件 / 793 条通过，1 条失败），日志保留于 `mechanical-engineering-check.log`；渲染结束后临时将 Vitest 并发降为 1 重跑，未修改测试时限和项目配置。Node 26.13.0，Node 24 未复验。
+
+- 最终导出另修正步道转角相邻面共面闪烁，渲染近景已复核；白昼直接预览重新加载最终资产并保存 `mechanical-engineering-overview.jpg`。GLB 156 网格、238,247 三角形、12,704,044 字节，无外部依赖。
+
+### CHG-78 · 电气工程楼（2026-12-02）
+
+- 实际按键走至新模型西侧入口（逻辑坐标约 2789,2243），人物跟随可见窗沿、门口雨棚；直接漫游读取无 error/warn。
+- 同源 iframe 三档画框 1280×720、1440×900、1024×576 的白昼/夜景总览、小地图正常，scroll/client 尺寸相同；1440×900 档根元素高度读取 901，原始记录 `artifacts/teaching-sports/electrical-engineering-responsive.json`。1024×576 夜景欢迎卡为卡内滚动。
+- 昼夜截图 `artifacts/teaching-sports/electrical-day-*.jpg`、`electrical-night-*.jpg`，人物截图 `electrical-engineering-follow.jpg`。iframe 导航记录两次无源码 URL 的 `MutationObserver.observe` 参数错误，来源未确认，日志 `electrical-engineering-browser-log.json`；不称控制台全程零错误。
+- 地图专项 12 条通过，包括新楼内阻挡、侧入口可达、道路净空与既有跨区四箱撤离自动回归。本次未重复完整浏览器撤离、各尺寸弹窗、正式入口登录、触屏或真实手机/多人流程。
+
+完整 `npm run check` 退出码 **0**：108 个文件 / 795 条单元测试、数据库 4 条，格式、ESLint、TypeScript 与生产构建通过。日志 `artifacts/teaching-sports/electrical-engineering-check.log`。Blender 渲染结束后运行，临时限制 Vitest 为单 worker，未改项目配置或测试时限。运行环境 Node 26.13.0，项目约定 Node 24 未复验。
+
+### CHG-79 · 逸夫/电气连接翼与红砖外墙（2026-12-02）
+
+浏览器实际按键验证连接翼阻挡（停在约 2626,1981），后退至南端绕行路、转向东侧，再抵达北侧横路（约 3079,1828），人物跟随正常。位置记录 `artifacts/teaching-sports/redbrick-connection-walk.json`，截图 `redbrick-connection-wall.jpg`、`redbrick-connection-bypass.jpg`；连接翼挡镜时沿用现有建筑淡出，实心碰撞仍生效。
+
+三档同源 iframe 画框 1280×720、1440×900、1024×576 的白昼/夜景总览、小地图均已检查，页面 scroll/client 尺寸相同；1440×900 档根元素高度读数仍为 901，小尺寸夜景欢迎卡保留卡内滚动。六张截图 `redbrick-day-*.jpg` / `redbrick-night-*.jpg`，尺寸与日志 `redbrick-connection-responsive.json`。直接漫游读取无 error/warn；iframe 导航记录两次无源码 URL 的 `MutationObserver.observe` 参数错误，来源未确认。未复测真实手机、多人、各尺寸弹窗或完整浏览器撤离（自动会话跨区撤离回归通过）。
+
+完整 `npm run check` 退出码 **0**：108 个文件 / 796 条单元测试、数据库 4 条，格式、ESLint、TypeScript 和生产构建通过。日志 `artifacts/teaching-sports/redbrick-connection-check.log`。Blender 渲染完成后临时限制 Vitest 为单 worker，未改测试时限或项目配置。运行环境 Node 26.13.0，Node 24 未复验。保留全部现有未提交改动，未提交、未推送。
+
+### CHG-80 · 桌面中键显示鼠标光标（2026-12-02）
+
+- 新增操作：默认鼠标中键显示 / 隐藏光标；光标显示时鼠标移动不转动视角，不自动打开暂停菜单，可点击 HUD。再次按绑定键或点击游戏画面恢复，恢复点击不攻击。
+- 设置中的新操作可改键并保存，恢复默认后回到鼠标中键。旧设置若已占用中键，保留原用途，新动作使用空闲键。
+- 浏览器验收覆盖中键释放/恢复、光标状态下打开地图、键盘改键、恢复默认，以及 1280×720、1440×900、1024×576 的大厅与局内设置面板。controls 浏览器专项通过，截图与 `result.json` 位于 `artifacts/game-flow-1796217209546/`，未捕获浏览器异常。三档设置面板保持在视口内，根元素没有超出视口的滚动范围。触屏模拟确认桌面操作设置隐藏；真实手机及完整搜物撤离流程不在本轮范围。
+
+- 本机使用 Node 26.13.0；测试服务端因未安装 .NET 8，采用仅对测试进程设置 `DOTNET_ROLL_FORWARD=Major` 的 .NET 10.0.8 运行时重试，未更改服务端目标框架。专项单元测试 2 文件 / 28 条通过；最终 `npm run check` 与最终构建 controls 浏览器专项均退出码 0（108 文件 / 802 条单元测试、数据库 4 条），日志 `artifacts/cursor-final-check.log`、`artifacts/cursor-final-browser.log`。
+
+### CHG-81 · 教学运动区正式接入（2026-12-02）
+
+- 新增正式第三张选图卡：三章解锁、选中状态、正式大厅和联机房间地图名称。
+- 桌面验收目标：1280×720、1440×900、1024×576 的选图、正式夜景、人物跟随、区域总览、小地图和展开地图；两片区域真实移动与搜索，回西南集合点撤离；双账号加载、共享物资确认和双人结算。
+- 使用生产构建和临时测试账号数据库，不使用真实用户存档；战斗隔离、联机补物资等测试边界及最终结果见 `docs/formal-teaching-sports-integration.md`。真实手机未验收。
+
+CHG-81 结果：正式专项 `artifacts/game-flow-1796221249648/result.json` 通过，无未捕获异常；三档选图卡与弹窗在视口内，页面零滚动，跨两片真实搜物达到 200 后成功撤离；双账号共享物资、两端撤离及未通关拒绝通过。模型加载失败重试、快速切图和四个独立预览入口回归通过，证据 `artifacts/game-flow-1796222610986/`。完整门禁 109 文件 / 810 单元测试、数据库 4 条通过，服务端冒烟通过。战斗隔离，双人撤离价值由测试物资补足，单人未注入物资；真实手机和线上网络未验收。
+
+### CHG-82 · 教学运动区 300 门槛与 14 宝箱（2026-12-03）
+
+- 验收教学运动区单人/房间门槛 300，普通/中级/高级宝箱 6/5/3，HUD 文字与进度条同步。
+- 桌面三档 1280×720、1440×900、1024×576 继续复验零滚动、正式场景和校园图；正式浏览器专项通过：真实搜索达到 300 后成功撤离、双人共享 6/5/3 宝箱和双人撤离、未通关拒绝及旧地图切换均通过。HUD 截图已复核为 `/ 300`，证据 `artifacts/game-flow-1796228259208/`（`result.json` errors 为空）。
+- 完整门禁通过：109 文件 / 812 条单元测试、数据库 4 条与生产构建。独立服务端构建及房间冒烟通过。战斗隔离、联机价值由测试物资补足，真实手机和线上网络未验收。
+
+### CHG-84 · 四类动物怪物减速（2026-12-03）
+
+- 相关移动速度降低 20%；相关 4 文件 / 71 条测试和完整门禁通过（109 文件 / 812 单元测试、数据库 4 条）。
+- 生产构建猫咪专项通过：桌面 1280×720、1440×900、1024×576 和触屏模拟均零页面滚动，伏击预警、扑击伤害、消失和回归正常。证据 `artifacts/game-flow-1796262283144/result.json`，日志 `artifacts/animal-speed-browser.log`。未验收真实手机；天鹅、鸭子和抱抱怪行为由单元测试覆盖，未单独做浏览器逐种观测。
+
+### CHG-83 · 宝箱掉落表与规则文案（2026-12-03）
+
+- 高级箱银色手表／大卫头雕像／猎手望远镜／叶脉奇怪的银杏叶为 35%／30%／20%／15%；普通箱新增草稿纸和半块橡皮，与凭证、咖啡、徽章各 18%；中级箱移除凭证、咖啡、徽章，三件史诗各 98% / 3，手表、银杏叶各 1%。
+- 桌面 1280×720、1024×576、1600×900 以及触屏模拟 844×390 验证新规则文案、无旧概率残留、页面零滚动、弹窗在视口内。宝箱浏览器专项同时通过三档搜索时长、中断、满包、手电显隐、撤离、剧情箱和下一局重置；errors 为空。
+- 浏览器证据：`C:/Users/74286/.codex/visualizations/2026/12/03/01a2397d-4017-7920-82d3-0cb681b6a450/chest-loot-tests/game-flow-1796262544546/result.json`，截图 `chest-rules-*.png`。完整门禁 109 文件 / 812 条单元测试、数据库 4 条通过；独立服务端构建和房间冒烟通过。真实手机与线上网络未验收。
 
 ## 2026-12-03 · CHG-85 合并 main 后复验
 

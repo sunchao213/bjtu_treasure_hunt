@@ -1,0 +1,10 @@
+{
+  "buildings": 18,
+  "courts": 6,
+  "lanes": 6,
+  "meshes": 156,
+  "triangles": 237713,
+  "bytes": 12779396,
+  "externalDependencies": [],
+  "generator": "scripts/build_teaching_sports.py"
+}

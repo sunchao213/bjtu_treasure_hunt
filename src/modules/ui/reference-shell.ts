@@ -74,6 +74,7 @@ export function prepViewMarkup(): string {
               <div class="map-select-list">
                 <button type="button" data-play-map="campus" aria-pressed="true"><strong>南部校园</strong><span>思源楼、明湖与三章校园剧情</span><small>已选择</small></button>
                 <button type="button" data-play-map="east-campus" aria-pressed="false"><strong>东校区</strong><span>教学楼群、运动场与南门外撤离点</span><small>完成三个剧情章节后解锁</small></button>
+                <button type="button" data-play-map="teaching-sports" aria-pressed="false"><strong>主校区教学运动区</strong><span>逸夫教学楼、红砖楼群与运动场，西南集合点撤离</span><small>完成三个剧情章节后解锁</small></button>
               </div>
               <button type="button" class="rules-button" data-map-retry hidden>重新加载地图</button>
               <button type="button" class="rules-button" data-map-preview>预览当前地图</button>
@@ -263,7 +264,7 @@ export function mountShell(root: HTMLElement): void {
           <div id="sonic-pulse-overlay" class="sonic-pulse-overlay" aria-hidden="true" hidden></div>
           <div class="raid-hud-left"><div class="raid-location"><span><i class="status-dot"></i><b id="phase-label">准备出发</b><em class="map-scene">海淀校区 · 夜巡</em></span></div>
           ${tutorialMarkup()}<div id="team-status" class="team-status" aria-label="队伍状态" hidden><span id="team-connection" class="network-quality"></span><ul id="team-players"></ul></div></div>
-          <span id="raid-value" class="raid-value" role="status" aria-live="polite">本局价值：<b id="loot-value">0</b> / ${RAID_RULES.threshold}</span><div id="status-effects" class="status-effects" role="status" aria-live="polite" hidden></div><span class="map-hud-right"><span>生命 <b id="health">100</b> <em>/</em> 剩余 <b id="timer">10:00</b></span><span id="battery-compact" class="battery-compact">电量 100%</span><button id="open-raid-settings" class="hud-button" aria-haspopup="dialog">${iconSvg('settings', { size: 16 })} 设置 <kbd>Esc</kbd></button></span>
+          <span id="raid-value" class="raid-value" role="status" aria-live="polite">本局价值：<b id="loot-value">0</b> / <span id="raid-threshold">${RAID_RULES.threshold}</span></span><div id="status-effects" class="status-effects" role="status" aria-live="polite" hidden></div><span class="map-hud-right"><span>生命 <b id="health">100</b> <em>/</em> 剩余 <b id="timer">10:00</b></span><span id="battery-compact" class="battery-compact">电量 100%</span><button id="open-raid-settings" class="hud-button" aria-haspopup="dialog">${iconSvg('settings', { size: 16 })} 设置 <kbd>Esc</kbd></button></span>
           <p id="map-toast" class="map-toast" role="status" aria-live="polite" hidden></p>
           <div id="key-prompt" class="key-prompt" hidden role="status">
             <div class="key-prompt-ring" aria-hidden="true"><span id="key-prompt-key" class="key-prompt-key">E</span></div>

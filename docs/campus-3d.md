@@ -1,5 +1,7 @@
 # 南门漫游 · 独立三维校园试验区
 
+新增 [第三张 · 主校区教学运动区](campus-3d-teaching-sports.md)：`campus-3d.html?area=teaching-sports&time=day`，连接左侧教学庭院与右侧运动区，提供白昼/夜景、区域总览、独立人物漫游和存档。
+
 新增 [南部校园连续区块](campus-3d-district.md)：`campus-3d.html?area=district`，按用户选定范围连接主要建筑、明湖、道路、庭园和球场，支持区域总览与人物跟随。
 
 人物跟随已升级为第三人称环绕：鼠标左／右键拖动、滚轮缩放、R 重置，移动方向与精灵朝向随镜头转换；连续区块继续保留固定总览。

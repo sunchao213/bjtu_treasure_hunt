@@ -1,6 +1,8 @@
 import type { Point, Rect } from '../shared/types/game';
 import formal from './formal-campus.json';
 import eastFormal from './formal-east-campus.json';
+import teachingFormal from './formal-teaching-sports.json';
+import teachingLayout from '../../assets-source/campus-3d/teaching-sports/layout.json';
 import eastLayout from '../../assets-source/campus-3d/east-campus/layout.json';
 import { type PlayMapId } from './map-access';
 import district from '../../assets-source/campus-3d/district/layout.json';
@@ -112,8 +114,28 @@ export const EAST_CAMPUS_MAP: PlayMap = {
     role: gate.role as 'extraction' | 'landmark',
   })),
 };
+export const TEACHING_SPORTS_MAP: PlayMap = {
+  ...teachingFormal,
+  id: 'teaching-sports',
+  title: '主校区教学运动区',
+  imageKey: 'teaching-sports-overview',
+  hasStory: false,
+  trees: teachingLayout.trees,
+  extractions: [teachingFormal.extraction],
+  canSpawn: (point) => reachableGround(teachingFormal)(point),
+  enemyRoutes: teachingFormal.enemyRoutes.map((route) => ({
+    ...route,
+    kind: route.kind as 'patrol' | 'hug' | 'amplifier',
+  })),
+  gates: teachingFormal.gates.map((gate) => ({ ...gate, role: 'extraction' as const })),
+};
+const PLAY_MAPS: Record<PlayMapId, PlayMap> = {
+  campus: CAMPUS_MAP,
+  'east-campus': EAST_CAMPUS_MAP,
+  'teaching-sports': TEACHING_SPORTS_MAP,
+};
 export function playMapById(id: PlayMapId): PlayMap {
-  return id === 'east-campus' ? EAST_CAMPUS_MAP : CAMPUS_MAP;
+  return PLAY_MAPS[id];
 }
 let selectedMapId: PlayMapId = 'campus';
 let currentMapId: PlayMapId = 'campus';

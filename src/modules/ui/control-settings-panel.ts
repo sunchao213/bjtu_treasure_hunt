@@ -11,7 +11,7 @@ export function bindControlSettingsPanel(parent: HTMLElement): () => void {
   panel.innerHTML = `<label class="sensitivity-label" for="mouse-sensitivity">鼠标视角灵敏度 <output id="sensitivity-value"></output></label>
     <input id="mouse-sensitivity" type="range" min="0.2" max="3" step="0.05">
     <details class="keybinding-details"><summary>局内按键 · 点击展开修改</summary>
-      <p class="control-help">点击按键后按下新键，也可绑定鼠标左 / 中 / 右键。Esc 取消改键，并始终可关闭弹窗。设置即时生效，自动保存在此浏览器。</p>
+      <p class="control-help">点击按键后按下新键，也可绑定鼠标左 / 中 / 右键。默认鼠标中键显示 / 隐藏光标，显示后点击游戏画面也可恢复视角。Esc 取消改键，并始终可关闭弹窗。设置即时生效，自动保存在此浏览器。</p>
       <div class="keybinding-grid">${CONTROL_ACTIONS.map(([action, label]) => `<div class="keybinding-row"><span>${label}</span><button type="button" data-control-action="${action}" aria-label="修改${label}"></button></div>`).join('')}</div>
     </details><p id="control-settings-status" class="control-help" role="status" aria-live="polite"></p>
     <div class="control-settings-actions"><button id="cancel-keybinding" type="button" class="secondary" hidden>取消改键</button><button id="reset-controls" type="button" class="secondary">恢复默认操作</button></div>`;

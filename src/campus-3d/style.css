@@ -725,3 +725,95 @@ summary {
     display: none;
   }
 }
+
+/* Third preview: keep the longer name and all scene controls inside desktop widths. */
+.teaching-sports .brand h1 {
+  font-size: 21px;
+  letter-spacing: 1px;
+}
+.teaching-sports .masthead {
+  padding: 20px 24px;
+  gap: 16px;
+}
+.teaching-sports nav {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 7px;
+}
+.teaching-sports .quiet {
+  padding: 9px 12px;
+}
+@media (max-width: 1100px) {
+  .teaching-sports .brand-mark {
+    display: none;
+  }
+  .teaching-sports .brand h1 {
+    font-size: 18px;
+  }
+  .teaching-sports .area-link {
+    font-size: 12px;
+  }
+  .teaching-sports nav kbd {
+    display: none;
+  }
+}
+
+.teaching-sports .welcome {
+  box-sizing: border-box;
+  top: 100px;
+  bottom: auto;
+  transform: none;
+  max-height: calc(100% - 180px);
+  padding: 20px 24px 16px;
+}
+.teaching-sports .welcome h2 {
+  font-size: 26px;
+  line-height: 1.25;
+  margin-bottom: 10px;
+}
+.teaching-sports .welcome .eyebrow {
+  margin-bottom: 8px;
+}
+.teaching-sports .welcome .intro {
+  margin: 8px 0 12px;
+}
+.teaching-sports .preview-notes {
+  font-size: 12px;
+  line-height: 1.7;
+  margin: 10px 0;
+}
+.teaching-sports .preview-notes summary {
+  cursor: pointer;
+}
+.teaching-sports .welcome .rules-grid {
+  padding: 10px 0;
+}
+.teaching-sports .welcome .consent {
+  margin: 10px 0;
+}
+.teaching-sports .welcome #loading {
+  margin: 7px 0;
+}
+@media (max-height: 620px) {
+  .teaching-sports .welcome {
+    top: 88px;
+    max-height: calc(100% - 154px);
+    padding: 14px 20px 10px;
+  }
+  .teaching-sports .welcome h2 {
+    font-size: 22px;
+  }
+  .teaching-sports .welcome .eyebrow,
+  .teaching-sports .saved-summary {
+    display: none;
+  }
+  .teaching-sports .welcome .mode-choice {
+    margin: 0 0 8px;
+  }
+  .teaching-sports .welcome .rules-grid {
+    padding: 7px 0;
+  }
+  .teaching-sports .welcome .primary {
+    padding: 11px 14px;
+  }
+}

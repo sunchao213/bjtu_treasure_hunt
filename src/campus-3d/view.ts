@@ -152,10 +152,17 @@ export class CampusView implements WorldView {
   private readonly treeLandmarkProbes: THREE.Vector3[];
 
   private get isDistrict() {
-    return this.config.area === 'district' || this.config.area === 'east';
+    return (
+      this.config.area === 'district' ||
+      this.config.area === 'east' ||
+      this.config.area === 'teaching-sports'
+    );
   }
   private mapCenter(): THREE.Vector3 {
-    return new THREE.Vector3(this.config.map.width / 64, 0, this.config.map.height / 64);
+    const center = this.config.overview?.target;
+    return center
+      ? new THREE.Vector3(center.x / 32, 2, center.y / 32)
+      : new THREE.Vector3(this.config.map.width / 64, 0, this.config.map.height / 64);
   }
   private get isSiyuan() {
     return this.config.area === 'siyuan';
@@ -180,7 +187,12 @@ export class CampusView implements WorldView {
     this.cameraRig.stopLook();
   }
   movementDirection(point: Point): Point {
-    return screenToGround(point, this.overview ? 0 : this.cameraRig.viewYaw);
+    return screenToGround(
+      point,
+      this.overview
+        ? THREE.MathUtils.degToRad(this.config.overview?.yaw ?? 0)
+        : this.cameraRig.viewYaw,
+    );
   }
   cameraAim(): Point {
     const direction = screenToGround({ x: 0, y: -1 }, this.cameraRig.viewYaw);
@@ -592,7 +604,9 @@ export class CampusView implements WorldView {
     const aspect = width / height;
     if (this.isDistrict) {
       const halfHeight = this.overview
-        ? Math.max(this.config.map.height / 64 + 8, (this.config.map.width / 64 + 8) / aspect)
+        ? this.config.overview
+          ? Math.max(this.config.overview.halfHeight, this.config.overview.halfWidth / aspect)
+          : Math.max(this.config.map.height / 64 + 8, (this.config.map.width / 64 + 8) / aspect)
         : 20;
       this.camera.top = halfHeight;
       this.camera.bottom = -halfHeight;
@@ -661,15 +675,21 @@ export class CampusView implements WorldView {
           THREE.MathUtils.clamp(focus.z, this.isSiyuan ? 16 : 10, this.isSiyuan ? 30 : 14),
         );
     this.target.lerp(destination, 1 - Math.exp(-Math.min(deltaMs, 100) / 170));
-    const angle = THREE.MathUtils.degToRad(55);
+    const angle = THREE.MathUtils.degToRad(this.config.overview?.pitch ?? 55);
+    const overviewYaw = THREE.MathUtils.degToRad(this.config.overview?.yaw ?? 0);
     if (this.overview)
       this.camera.position
         .copy(this.target)
         .add(
           new THREE.Vector3(
-            0,
-            Math.sin(angle) * (this.isDistrict ? 155 : this.isSiyuan ? 70 : 36),
-            Math.cos(angle) * (this.isDistrict ? 155 : this.isSiyuan ? 70 : 36),
+            Math.sin(overviewYaw) *
+              Math.cos(angle) *
+              (this.config.overview ? 240 : this.isDistrict ? 155 : this.isSiyuan ? 70 : 36),
+            Math.sin(angle) *
+              (this.config.overview ? 240 : this.isDistrict ? 155 : this.isSiyuan ? 70 : 36),
+            Math.cos(overviewYaw) *
+              Math.cos(angle) *
+              (this.config.overview ? 240 : this.isDistrict ? 155 : this.isSiyuan ? 70 : 36),
           ),
         );
     if (this.overview) {
@@ -721,7 +741,12 @@ export class CampusView implements WorldView {
     this.utilityEffects?.update(
       frame.utilityEffects ?? [],
       frame.position,
-      screenFacing(frame.facing, this.overview ? 0 : this.renderCameraRig.viewYaw) === 'left',
+      screenFacing(
+        frame.facing,
+        this.overview
+          ? THREE.MathUtils.degToRad(this.config.overview?.yaw ?? 0)
+          : this.renderCameraRig.viewYaw,
+      ) === 'left',
     );
     this.player.scale.set(
       (0.8 * PLAYER_ANIMATIONS[frame.action].width) / 128,

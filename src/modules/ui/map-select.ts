@@ -1,4 +1,9 @@
-import { canSelectMap, eastCampusProgress, type PlayMapId } from '../../config/map-access';
+import {
+  canSelectMap,
+  eastCampusProgress,
+  PLAY_MAP_NAMES,
+  type PlayMapId,
+} from '../../config/map-access';
 import type { RoomState } from '../network/network-protocol';
 interface Options {
   completed(): readonly string[];
@@ -21,12 +26,9 @@ export function bindMapSelect(options: Options) {
     const progress = eastCampusProgress(options.completed());
     const canChange =
       options.canChange() && (!room || room.hostId === options.playerId()) && !room?.started;
-    entry.setAttribute(
-      'aria-label',
-      '选择地图：' + (current === 'east-campus' ? '东校区' : '南部校园'),
-    );
+    entry.setAttribute('aria-label', '选择地图：' + PLAY_MAP_NAMES[current]);
     const label = document.getElementById('lobby-map-name')!;
-    label.textContent = current === 'east-campus' ? '东校区' : '南部校园';
+    label.textContent = PLAY_MAP_NAMES[current];
     dialog.querySelector<HTMLButtonElement>('[data-map-retry]')!.hidden = !options.error();
     document.getElementById('map-select-status')!.textContent =
       options.error() ||
@@ -46,7 +48,7 @@ export function bindMapSelect(options: Options) {
         ? '🔒 完成三个剧情章节后解锁 · 已完成 ' + progress.completed + '/3'
         : current === id
           ? '已选择'
-          : id === 'east-campus'
+          : id !== 'campus'
             ? '已解锁 · 自由探索'
             : '剧情探索 / 自由探索';
     }

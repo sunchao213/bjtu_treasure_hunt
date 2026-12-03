@@ -1,0 +1,43 @@
+{
+  "sourceUrl": "https://map.bjtu.edu.cn/",
+  "references": [
+    {
+      "file": "reference/selected-region.png",
+      "role": "User selected building and sports-field boundary"
+    },
+    {
+      "file": "reference/campus-context.png",
+      "role": "Relative placement and visible facade reference"
+    },
+    {
+      "file": "reference/mechanical-lab-labelled.png",
+      "role": "User-supplied website labels confirm mechanical laboratory identity"
+    },
+    {
+      "file": "reference/mechanical-lab-facade.png",
+      "role": "Mechanical laboratory massing, skylights and facade reconstruction"
+    },
+    {
+      "file": "reference/yifu-teaching-context.png",
+      "role": "Yifu teaching complex identity and relationship to sports field"
+    },
+    {
+      "file": "reference/yifu-teaching-labelled.png",
+      "role": "Yifu north/south ranges, glass atrium, rooftop pergola and facades"
+    },
+    {
+      "file": "reference/mechanical-engineering-labelled.png",
+      "role": "Labelled mechanical engineering building: two wings, glazed roof, stair tower and hip-roof pavilion"
+    },
+    {
+      "file": "reference/electrical-engineering-labelled.png",
+      "role": "Labelled electrical engineering slab: stepped ends, repeated small windows and flat roof; selection tint omitted"
+    },
+    {
+      "file": "reference/yifu-electrical-connection-redbrick.png",
+      "role": "User correction: solid Yifu/electrical cross-wing and red brick facades for electrical, mechanical laboratory and mechanical engineering"
+    }
+  ],
+  "method": "Manual reference reconstruction; no original website mesh or runtime hotlink.",
+  "uncertainty": "Electrical engineering building, mechanical engineering building, mechanical laboratory and both parts of the Yifu teaching complex confirmed by supplied labels; other identities, hidden sides, heights and dimensions remain estimates."
+}

@@ -28,6 +28,7 @@ export class FormalControls {
   private unlockTimer?: ReturnType<typeof setTimeout>;
   private drag?: { id: number; x: number; y: number };
   private mouse?: Point;
+  private cursorVisible = false;
   private captureRequested = false;
   private captureDenied = false;
   private captureGeneration = 0;
@@ -52,6 +53,11 @@ export class FormalControls {
         const key = this.preferences.action(eventCode(event));
         if (!key || ['inventory', 'map', 'settings'].includes(key)) return;
         if (this.inventoryOpen() && !['w', 'a', 's', 'd'].includes(key)) return;
+        if (key === 'cursor') {
+          event.preventDefault();
+          if (!event.repeat) this.toggleCursor();
+          return;
+        }
         if (/^[1-4]$/.test(key)) {
           event.preventDefault();
           if (!event.repeat) this.pressed.add(key);
@@ -110,11 +116,21 @@ export class FormalControls {
           event.preventDefault();
           canvas.setPointerCapture(event.pointerId);
         } else {
+          const action = this.preferences.action('Mouse' + (event.button ?? 0));
+          if (action === 'cursor') {
+            event.preventDefault();
+            this.toggleCursor();
+            return;
+          }
+          if (this.cursorVisible) {
+            event.preventDefault();
+            this.captureMouse();
+            return;
+          }
           const ready =
             document.pointerLockElement === canvas ||
             !canvas.requestPointerLock ||
             this.captureDenied;
-          const action = this.preferences.action('Mouse' + (event.button ?? 0));
           if (action && ready && !this.formFocused()) {
             event.preventDefault();
             this.keys.add(action);
@@ -128,7 +144,12 @@ export class FormalControls {
     canvas.addEventListener(
       'pointermove',
       (event) => {
-        if (!this.worldInputEnabled() || !view.canOrbit() || this.formFocused()) {
+        if (
+          this.cursorVisible ||
+          !this.worldInputEnabled() ||
+          !view.canOrbit() ||
+          this.formFocused()
+        ) {
           this.mouse = undefined;
           return;
         }
@@ -163,6 +184,17 @@ export class FormalControls {
       'contextmenu',
       (event) => {
         if (this.worldInputEnabled()) event.preventDefault();
+      },
+      options,
+    );
+    canvas.addEventListener(
+      'auxclick',
+      (event) => {
+        if (
+          this.worldInputEnabled() &&
+          this.preferences.action('Mouse' + event.button) === 'cursor'
+        )
+          event.preventDefault();
       },
       options,
     );
@@ -260,6 +292,7 @@ export class FormalControls {
     return slot && allowed && !inventoryOpen ? { ...input, quickSlot: Number(slot) - 1 } : input;
   }
   clear(preserveMouse = false): void {
+    this.cursorVisible = false;
     clearTimeout(this.unlockTimer);
     this.unlockTimer = undefined;
     this.keys.clear();
@@ -272,16 +305,20 @@ export class FormalControls {
     this.view.stopCameraLook();
     if (!preserveMouse) this.releaseMouse();
   }
+  private toggleCursor(): void {
+    if (isTouchLayout()) return;
+    if (this.cursorVisible) this.captureMouse();
+    else {
+      this.clear();
+      this.cursorVisible = true;
+    }
+  }
   /** Call in a start/resume user gesture, before awaiting saves or networking. */
   captureMouse(): void {
     const canvas = this.view.renderer.domElement;
-    if (
-      this.inventoryOpen() ||
-      isTouchLayout() ||
-      !this.view.canOrbit() ||
-      !canvas.requestPointerLock
-    )
-      return;
+    if (this.inventoryOpen() || isTouchLayout() || !this.view.canOrbit()) return;
+    this.cursorVisible = false;
+    if (!canvas.requestPointerLock) return;
     this.captureRequested = true;
     if (document.pointerLockElement === canvas) return;
     const generation = ++this.captureGeneration;

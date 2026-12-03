@@ -23,7 +23,7 @@ sealed class RoomDirectory
             do { id = RandomNumberGenerator.GetInt32(100_000, 1_000_000).ToString(); }
             while (rooms.ContainsKey(id));
             if (!CampusWorld.IsMap(mapId)) return new("INVALID_MAP", "地图不存在。");
-            if (mapId == "east-campus" && !completedStory(client.AccountId)) return LockedMap();
+            if (CampusWorld.RequiresStory(mapId) && !completedStory(client.AccountId)) return LockedMap();
             var room = new Room(Gate) { HostId = client.Id, MapId = mapId };
             rooms.Add(id, room);
             Add(client, id, room);
@@ -43,7 +43,7 @@ sealed class RoomDirectory
             if (room.Started) return new("ROOM_STARTED", "该房间正在游戏中，请等待本局结束。");
             if (!room.AdmissionOpen) return new("ROOM_LOCKED", "房主已关闭加入，请联系房主开放房间。");
             if (room.Clients.Count >= room.MaxPlayers) return new("ROOM_FULL", $"房间已满（{room.MaxPlayers}/{room.MaxPlayers}），请加入其他房间。");
-            if (room.MapId == "east-campus" && !completedStory(client.AccountId)) return LockedMap();
+            if (CampusWorld.RequiresStory(room.MapId) && !completedStory(client.AccountId)) return LockedMap();
             Add(client, id, room);
             return new(id, room);
         }
@@ -56,7 +56,7 @@ sealed class RoomDirectory
             if (client.RoomId is null || !rooms.TryGetValue(client.RoomId, out var room)) return NotInRoom();
             if (room.Started) return new("ROOM_STARTED", "游戏已经开始，无法更改准备状态。");
             if (room.HostId == client.Id) return new("HOST_ONLY_START", "你是房主，请等待队友准备后开始游戏。");
-            if (ready && room.MapId == "east-campus" && !completedStory(client.AccountId)) return LockedMap();
+            if (ready && CampusWorld.RequiresStory(room.MapId) && !completedStory(client.AccountId)) return LockedMap();
             if (ready && client.LoadedMapRevision != room.MapRevision) return new("MAP_LOADING", "请等待地图加载完成。");
             client.Ready = ready;
             return new(client.RoomId, room);
@@ -106,7 +106,7 @@ sealed class RoomDirectory
             if (room.HostId != client.Id) return new("HOST_ONLY", "只有房主可以开始游戏。");
             if (room.Started) return new("ROOM_STARTED", "游戏已经开始。");
             if (room.Clients.Count < 2) return new("ROOM_NEEDS_PARTNER", "合作探索至少需要两名成员。");
-            if (room.MapId == "east-campus" && room.Clients.Values.Any(peer => !completedStory(peer.AccountId))) return LockedMap();
+            if (CampusWorld.RequiresStory(room.MapId) && room.Clients.Values.Any(peer => !completedStory(peer.AccountId))) return LockedMap();
             if (room.Clients.Values.Any(peer => peer.LoadedMapRevision != room.MapRevision)) return new("MAP_LOADING", "请等待所有成员加载地图。");
             if (room.Clients.Values.Any(peer => peer.Id != room.HostId && !peer.Ready))
                 return new("NOT_ALL_READY", "还有队友未准备，请等待所有成员准备。");
@@ -228,7 +228,7 @@ sealed class RoomDirectory
             if (room.HostId != client.Id) return new("HOST_ONLY", "只有房主可以选择地图。");
             if (room.Started) return new("ROOM_STARTED", "本局地图已锁定。");
             if (!CampusWorld.IsMap(mapId)) return new("INVALID_MAP", "地图不存在。");
-            if (mapId == "east-campus" && room.Clients.Values.Any(peer => !completedStory(peer.AccountId))) return LockedMap();
+            if (CampusWorld.RequiresStory(mapId) && room.Clients.Values.Any(peer => !completedStory(peer.AccountId))) return LockedMap();
             if (room.MapId != mapId)
             {
                 room.MapId = mapId;
@@ -257,7 +257,7 @@ sealed class RoomDirectory
         }
     }
 
-    private static RoomAction LockedMap() => new("MAP_LOCKED", "东校区要求每位玩家完成全部三个剧情章节。");
+    private static RoomAction LockedMap() => new("MAP_LOCKED", "该地图要求每位玩家完成全部三个剧情章节。");
 
     private static RoomAction NotInRoom() => new("NOT_IN_ROOM", "请先创建或加入房间。");
 }

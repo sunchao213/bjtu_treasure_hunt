@@ -27,28 +27,54 @@ describe('tiered campus chests', () => {
     expect(RAID_RULES).toMatchObject({ threshold: 200, bagCapacity: 6 });
   });
 
-  it('preserves ordinary odds and implements exact intermediate and advanced rarity weights', () => {
-    for (const [tier, expected] of [
-      ['normal', { common: 800, uncommon: 9000, epic: 180, legendary: 20 }],
-      ['intermediate', { uncommon: 4000, epic: 5800, legendary: 200 }],
-      ['advanced', { epic: 9000, legendary: 1000 }],
+  it('implements the exact per-item odds and keeps ordinary-only rewards out of higher tiers', () => {
+    for (const [tier, expectedItems, expectedRarities] of [
+      [
+        'normal',
+        {
+          'scratch-paper': 5400,
+          'half-eraser': 5400,
+          'window-seat': 5400,
+          'morning-coffee': 5400,
+          'school-badge': 5400,
+          'roller-skates': 2400,
+          'hunter-binoculars': 540,
+          'strange-veined-ginkgo-leaf': 60,
+        },
+        { common: 13200, uncommon: 16200, epic: 540, legendary: 60 },
+      ],
+      [
+        'intermediate',
+        {
+          'gpa-charm': 9800,
+          'library-reward-ticket': 9800,
+          'hunter-binoculars': 9800,
+          'silver-watch': 300,
+          'strange-veined-ginkgo-leaf': 300,
+        },
+        { epic: 29400, legendary: 600 },
+      ],
+      [
+        'advanced',
+        {
+          'silver-watch': 10500,
+          'david-head-statue': 9000,
+          'hunter-binoculars': 6000,
+          'strange-veined-ginkgo-leaf': 4500,
+        },
+        { epic: 15000, legendary: 15000 },
+      ],
     ] as const) {
-      const counts: Record<string, number> = {};
-      for (let i = 0; i < 10_000; i++) {
-        const id = rollChestItem(tier, () => (i + 0.5) / 10_000);
+      const items: Record<string, number> = {};
+      const rarities: Record<string, number> = {};
+      for (let i = 0; i < 30_000; i++) {
+        const id = rollChestItem(tier, () => (i + 0.5) / 30_000);
         const definition = ITEM_DEFINITIONS[id]!;
-        counts[definition.rarity] = (counts[definition.rarity] ?? 0) + 1;
-        expect(definition.kind).not.toBe('quest');
-        expect([
-          'torn-notebook',
-          'anomalous-feather',
-          'siyuan-key',
-          'complete-record',
-          'soothe-charm',
-        ]).not.toContain(id);
-        if (tier === 'advanced') expect(value(id)).toBeGreaterThanOrEqual(60);
+        items[id] = (items[id] ?? 0) + 1;
+        rarities[definition.rarity] = (rarities[definition.rarity] ?? 0) + 1;
       }
-      expect(counts).toEqual(expected);
+      expect(items).toEqual(expectedItems);
+      expect(rarities).toEqual(expectedRarities);
     }
   });
 

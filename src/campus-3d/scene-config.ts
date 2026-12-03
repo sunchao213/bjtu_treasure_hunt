@@ -5,12 +5,14 @@ import type { TrialMap } from './map';
 export const toWorld = (p: Point) => ({ x: p.x / 32, z: p.y / 32 });
 export const toMap = (x: number, z: number): Point => ({ x: x * 32, y: z * 32 });
 export interface CampusSceneConfig {
-  area: 'district' | 'siyuan' | 'south-gate' | 'east';
+  area: 'district' | 'siyuan' | 'south-gate' | 'east' | 'teaching-sports';
   name: string;
   modelUrl: string;
   map: TrialMap;
   trees: readonly (Point & { variant: number })[];
   roads: readonly { name: string; width: number; points: readonly Point[] }[];
+  /** Optional reference-matching overview; angles in degrees, extents in render units. */
+  overview?: { yaw: number; pitch: number; target: Point; halfWidth: number; halfHeight: number };
   lamps?: readonly (Point & { radius: number })[];
   markers?: readonly (Point & { kind: 'stele' | 'board' | 'door' | 'record' })[];
 }

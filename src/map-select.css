@@ -13,11 +13,11 @@
   pointer-events: none;
 }
 .map-select-dialog {
-  width: min(76cqw, 680px);
+  width: min(88cqw, 960px);
 }
 .map-select-list {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 2cqh;
   margin: 2cqh 0;
 }

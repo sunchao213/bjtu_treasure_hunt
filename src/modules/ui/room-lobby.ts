@@ -1,4 +1,4 @@
-import type { PlayMapId } from '../../config/map-access';
+import { PLAY_MAP_NAMES, type PlayMapId } from '../../config/map-access';
 import { NetworkSession } from '../network/network-session';
 import { ROOM_CAPACITY, type RoomState } from '../network/network-protocol';
 import type { ConfirmHandle } from './confirm-dialog';
@@ -130,7 +130,7 @@ export function bindRoomLobby(options: LobbyOptions) {
         ? '正在开始…'
         : '开始游戏 ↗';
     get('network-map-name').textContent =
-      (state?.mapId === 'east-campus' ? '东校区' : '南部校园') +
+      PLAY_MAP_NAMES[state?.mapId ?? options.selectedMap?.() ?? 'campus'] +
       (state && state.players.some((player) => !player.mapLoaded) ? ' · 等待地图加载' : '');
     get('room-count').textContent = `${state?.players.length ?? 0} / ${capacity} 人`;
     get('room-readiness').textContent = state?.started
