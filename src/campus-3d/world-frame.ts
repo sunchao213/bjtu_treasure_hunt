@@ -13,7 +13,7 @@ import type {
 import type { Enemy, SoundWave } from '../modules/world/night-systems';
 import type { Facing, PlayerAnimation } from './animation';
 import type { NightFrame } from './night';
-import type { StoryTrigger } from '../modules/world/story-triggers';
+import type { StoryMarker } from '../modules/world/story-triggers';
 
 export interface GroundItem {
   item: ItemInstance;
@@ -36,7 +36,7 @@ export interface WorldFrame {
   medkitHealingElapsedMs?: number;
   /** Successful local filter use; animation completion does not end the range upgrade. */
   reflectiveFilterElapsedMs?: number;
-  storyMarkers?: readonly StoryTrigger[];
+  storyMarkers?: readonly StoryMarker[];
   extraction?: { ready: boolean; active: boolean; progress: number };
   chests?: readonly (Point & { id: string; tier?: ChestTier })[];
   teammates?: readonly {

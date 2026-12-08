@@ -1,4 +1,5 @@
 import { ITEM_DEFINITIONS } from './game-config';
+import type { CampusInvestigationSite } from './campus-investigations';
 
 export type CampusQuestType = 'pure_delivery' | 'investigate_delivery';
 
@@ -26,7 +27,7 @@ export interface CampusQuestDefinition {
   /** V2.1: pure delivery is enabled; investigation delivery stays visible but disabled. */
   readonly enabled: boolean;
   /** V2.2 event key; present only on investigation tasks. */
-  readonly investigationEventId?: string;
+  readonly investigationEventId?: CampusInvestigationSite['id'];
 }
 
 export const CAMPUS_QUEST_RULES = {
@@ -205,27 +206,27 @@ export const CAMPUS_QUESTS: readonly CampusQuestDefinition[] = [
     type: 'investigate_delivery',
     title: '异常样本回收',
     description:
-      '互助组最近在整理芳华园附近的异常记录，发现东侧区域还有一些没有确认的样本信息。需要有人前往现场核实，并带回相关资料供后续整理。',
+      '互助组最近在整理教学运动区的异常记录，机械实验室东侧一带还有一些没有确认的样本信息。那边平时很少有人经过，记录却比别处密集。需要有人前往现场核实，并带回相关资料供后续整理。',
     deliveryItems: [{ itemId: 'strange-veined-ginkgo-leaf', count: 1 }],
     rewardCurrency: 520,
     rewardTrust: 2,
     repeatable: false,
     enabled: false,
-    investigationEventId: 'fanghua-garden-east',
+    investigationEventId: 'mechanical-lab-east',
   },
   {
     id: 'tang-kexin-south-route',
     issuerId: 'tang-kexin',
     type: 'investigate_delivery',
-    title: '南侧路线确认',
+    title: '东区南门路线确认',
     description:
-      '我最近在更新校园探索地图，发现南侧路线的部分记录不太准确。光靠旧地图可不行，还是得有人亲自走一遍，帮我确认一下实际情况！',
+      '我最近在更新校园探索地图，发现东校区南门外那条横路的记录不太准确。光靠旧地图可不行，还是得有人亲自走一遍，帮我确认一下实际情况！',
     deliveryItems: [{ itemId: 'scratch-paper', count: 1 }],
     rewardCurrency: 200,
     rewardTrust: 2,
     repeatable: false,
     enabled: false,
-    investigationEventId: 'south-route',
+    investigationEventId: 'east-campus-south-road',
   },
   {
     id: 'tang-kexin-night-observation',
@@ -233,13 +234,13 @@ export const CAMPUS_QUESTS: readonly CampusQuestDefinition[] = [
     type: 'investigate_delivery',
     title: '夜间观察记录',
     description:
-      '白天采集的路线信息还不够完整，我想再补充一份夜间观察记录。听说南侧高点的视野不错，如果能从那里观察周围环境，应该能发现一些平时注意不到的细节。',
+      '白天采集的东区路线信息还不够完整，我想再补充一份夜间观察记录。听说东校区运动场的看台视野不错，如果能从那里观察周围环境，应该能发现一些平时注意不到的细节。',
     deliveryItems: [{ itemId: 'hunter-binoculars', count: 1 }],
     rewardCurrency: 320,
     rewardTrust: 2,
     repeatable: false,
     enabled: false,
-    investigationEventId: 'south-high-ground',
+    investigationEventId: 'east-campus-stands',
   },
   {
     id: 's-0-stopped-time',
@@ -247,13 +248,13 @@ export const CAMPUS_QUESTS: readonly CampusQuestDefinition[] = [
     type: 'investigate_delivery',
     title: '停摆的时间',
     description:
-      '我需要一块银色手表。听说最近校园里有些地方的时间记录不太对劲。去档案馆门厅外调查一次，然后把手表带回来。不用替我修好它。我只想知道，它究竟停在了什么时候。',
+      '我需要一块银色手表。听说最近校园里有些地方的时间记录不太对劲。去教学运动区逸夫教学楼门厅外调查一次，然后把手表带回来。不用替我修好它。我只想知道，它究竟停在了什么时候。',
     deliveryItems: [{ itemId: 'silver-watch', count: 1 }],
     rewardCurrency: 420,
     rewardTrust: 2,
     repeatable: false,
     enabled: false,
-    investigationEventId: 'archive-foyer-old-clock',
+    investigationEventId: 'yifu-foyer-old-clock',
   },
   {
     id: 's-0-ginkgo-echo',

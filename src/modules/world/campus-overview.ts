@@ -1,6 +1,6 @@
 import { activeMap } from '../../config/play-map';
 import type { Point } from '../../shared/types/game';
-import type { StoryTrigger } from './story-triggers';
+import type { StoryMarker } from './story-triggers';
 import type { MapRoute } from './map-navigation';
 
 export const EXPLORED_CELL_SIZE = 16;
@@ -23,7 +23,8 @@ export interface CampusOverviewOptions {
   /** World-space radius shown around the player in the compact view. */
   viewRadius?: number;
   teammates?: readonly { readonly position: Point; readonly name: string }[];
-  storyMarkers?: readonly StoryTrigger[];
+  storyMarkers?: readonly StoryMarker[];
+  navigationTargetId?: string;
   navigation?: MapRoute;
   /** Player aim in world coordinates (radians), used for the minimap facing arrow. */
   playerAim?: number;
@@ -261,7 +262,7 @@ export function drawCampusOverview(
     if (!followPlayer) {
       ctx.font = '11px sans-serif';
       ctx.fillText(
-        `${marker.status === 'active' ? '当前线索 · ' : ''}${marker.title}`,
+        `${marker.status === 'active' && marker.id === options.navigationTargetId ? '当前线索 · ' : ''}${marker.title}`,
         x(marker.x) + 8,
         y(marker.y) - 7,
       );

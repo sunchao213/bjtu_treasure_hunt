@@ -432,7 +432,8 @@ export class FormalWorldScene extends FormalWorld {
         drawCampusOverview(canvas, this.position, this.overviewImage, mask, {
           followPlayer: id === 'campus-overview' && !!raidId,
           teammates,
-          storyMarkers: markers,
+          storyMarkers: this.mapStoryMarkers(),
+          navigationTargetId: activeMarker?.id,
           navigation,
           playerAim: this.aim,
           navigationTarget: raidId && !navigation?.target ? navigationTarget : undefined,

@@ -6,11 +6,16 @@ import { ReferenceInventory } from '../../src/modules/inventory/reference-invent
 import { PersistentSave } from '../../src/modules/save/persistent-save';
 import { RaidController } from '../../src/modules/raid/raid-controller';
 import { ITEM_DEFINITIONS, RAID_RULES } from '../../src/config/game-config';
-import { activeMap } from '../../src/config/play-map';
+import { activatePlayMap, activeMap, inExtraction } from '../../src/config/play-map';
+import { CAMPUS_INVESTIGATION_SITES } from '../../src/config/campus-investigations';
+import { CAMPUS_QUESTS } from '../../src/config/campus-quest-config';
 import campus from '../../src/config/formal-campus.json';
 import type { ItemInstance, Point } from '../../src/shared/types/game';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  activatePlayMap('campus');
+  vi.unstubAllGlobals();
+});
 const idle: WorldInput = {
   move: { x: 0, y: 0 },
   aim: -Math.PI / 2,
@@ -47,6 +52,7 @@ async function setup(chapter: string | null = 'siyuan-code') {
   await controller.start();
   const onFrame = vi.fn();
   const discovered = vi.fn();
+  const showInvestigation = vi.fn();
   events.on('StoryDiscovered', discovered);
   const world = new FormalWorld(
     {
@@ -55,6 +61,7 @@ async function setup(chapter: string | null = 'siyuan-code') {
       events,
       questChapter: () => chapter,
       notify: vi.fn(),
+      showInvestigation,
       onFrame,
       sound: { play: vi.fn(), setLoop: vi.fn() } as unknown as ConstructorParameters<
         typeof FormalWorld
@@ -79,8 +86,68 @@ async function setup(chapter: string | null = 'siyuan-code') {
       itemId,
       origin: { kind: 'raid-loot', obtainedInRaidId: 'story-test' },
     });
-  return { world, controller, inventory, events, onFrame, discovered, tick, stand, add };
+  return {
+    world,
+    controller,
+    inventory,
+    events,
+    onFrame,
+    discovered,
+    showInvestigation,
+    tick,
+    stand,
+    add,
+  };
 }
+
+describe('campus investigation sites', () => {
+  it('maps six planned commissions to the five authored sites', () => {
+    const locations = CAMPUS_QUESTS.filter((task) => !task.enabled).map(
+      (task) => task.investigationEventId,
+    );
+    expect([...new Set(locations)].sort()).toEqual(
+      CAMPUS_INVESTIGATION_SITES.map((site) => site.id).sort(),
+    );
+    expect(locations.filter((id) => id === 'minghu-stele')).toHaveLength(2);
+  });
+
+  it.each(CAMPUS_INVESTIGATION_SITES)('investigates $title once per raid', async (site) => {
+    const map = activatePlayMap(site.mapId);
+    expect(map.canSpawn?.(site)).toBe(true);
+    expect(inExtraction(site)).toBe(false);
+    const s = await setup(null);
+    const interacted = vi.fn();
+    s.events.on('LocationInteracted', interacted);
+    expect(s.world.mapStoryMarkers().map((marker) => marker.id)).toEqual(
+      CAMPUS_INVESTIGATION_SITES.filter((point) => point.mapId === site.mapId).map(
+        (point) => point.id,
+      ),
+    );
+    s.world.position = { x: site.x, y: site.y };
+    s.tick();
+    expect(s.world.frame().prompt).toContain(site.title);
+    expect(interacted).not.toHaveBeenCalled();
+    s.tick({ move: { x: 1, y: 0 }, interact: true }, 16);
+    s.tick({ interact: true });
+    expect(interacted).not.toHaveBeenCalled();
+    s.tick();
+    s.tick({ interact: true });
+    expect(s.showInvestigation).toHaveBeenCalledWith(site);
+    expect(interacted).toHaveBeenCalledExactlyOnceWith({
+      raidId: 'story-test',
+      locationId: site.id,
+    });
+    expect(s.world.mapStoryMarkers()).toContainEqual(
+      expect.objectContaining({ id: site.id, status: 'done' }),
+    );
+    s.tick();
+    s.tick({ interact: true });
+    expect(interacted).toHaveBeenCalledTimes(1);
+    expect(s.inventory.getCarriedItems()).toHaveLength(0);
+    s.world.dispose();
+    s.controller.dispose();
+  });
+});
 
 describe('authored story triggers in the production campus', () => {
   it.each([

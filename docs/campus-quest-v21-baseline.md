@@ -14,22 +14,22 @@
 
 ## 委托清单
 
-| ID                                 | NPC    | 类型        | 标题           | 需求物品 ID × 数量                                                    | 交子 | 信任 | V2.1   |
-| ---------------------------------- | ------ | ----------- | -------------- | --------------------------------------------------------------------- | ---: | ---: | ------ |
-| `lin-zhixia-campus-mementos`       | 林知夏 | 纯提交      | 校园纪念物     | `school-badge` ×1、`window-seat` ×1、`scratch-paper` ×1               |  140 |   +1 | 开放   |
-| `lin-zhixia-library-view`          | 林知夏 | 纯提交      | 特别的书桌视野 | `library-reward-ticket` ×2、`window-seat` ×1                          |  260 |   +1 | 开放   |
-| `zhou-yuan-observation-equipment`  | 周予安 | 纯提交      | 观察设备借用   | `hunter-binoculars` ×1、`scratch-paper` ×2                            |  260 |   +1 | 开放   |
-| `zhou-yuan-old-collection-record`  | 周予安 | 纯提交      | 旧物收藏记录   | `david-head-statue` ×1、`half-eraser` ×2                              |  420 |   +1 | 开放   |
-| `shen-wenqing-campus-exhibition`   | 沈文清 | 纯提交      | 校园纪念展     | `school-badge` ×2、`window-seat` ×1、`scratch-paper` ×1               |  180 |   +1 | 开放   |
-| `shen-wenqing-ginkgo-register`     | 沈文清 | 纯提交      | 银杏标本登记   | `strange-veined-ginkgo-leaf` ×1、`scratch-paper` ×2、`half-eraser` ×1 |  480 |   +1 | 开放   |
-| `chen-shifu-old-warehouse-cleanup` | 陈师傅 | 纯提交      | 旧仓库清理     | `scratch-paper` ×2、`half-eraser` ×2、`window-seat` ×1                |  120 |   +1 | 开放   |
-| `chen-shifu-lost-property-return`  | 陈师傅 | 纯提交      | 失物归位       | `window-seat` ×1、`school-badge` ×2、`scratch-paper` ×1               |  160 |   +1 | 开放   |
-| `gu-yanchuan-minghu-review`        | 顾言川 | 调查 + 提交 | 明湖复查       | `hunter-binoculars` ×1                                                |  320 |   +2 | 筹备中 |
-| `gu-yanchuan-anomaly-sample`       | 顾言川 | 调查 + 提交 | 异常样本回收   | `strange-veined-ginkgo-leaf` ×1                                       |  520 |   +2 | 筹备中 |
-| `tang-kexin-south-route`           | 唐可欣 | 调查 + 提交 | 南侧路线确认   | `scratch-paper` ×1                                                    |  200 |   +2 | 筹备中 |
-| `tang-kexin-night-observation`     | 唐可欣 | 调查 + 提交 | 夜间观察记录   | `hunter-binoculars` ×1                                                |  320 |   +2 | 筹备中 |
-| `s-0-stopped-time`                 | S-0    | 调查 + 提交 | 停摆的时间     | `silver-watch` ×1                                                     |  420 |   +2 | 筹备中 |
-| `s-0-ginkgo-echo`                  | S-0    | 调查 + 提交 | 银杏叶的回声   | `strange-veined-ginkgo-leaf` ×1                                       |  560 |   +2 | 筹备中 |
+| ID                                 | NPC    | 类型        | 标题             | 需求物品 ID × 数量                                                    | 交子 | 信任 | V2.1   |
+| ---------------------------------- | ------ | ----------- | ---------------- | --------------------------------------------------------------------- | ---: | ---: | ------ |
+| `lin-zhixia-campus-mementos`       | 林知夏 | 纯提交      | 校园纪念物       | `school-badge` ×1、`window-seat` ×1、`scratch-paper` ×1               |  140 |   +1 | 开放   |
+| `lin-zhixia-library-view`          | 林知夏 | 纯提交      | 特别的书桌视野   | `library-reward-ticket` ×2、`window-seat` ×1                          |  260 |   +1 | 开放   |
+| `zhou-yuan-observation-equipment`  | 周予安 | 纯提交      | 观察设备借用     | `hunter-binoculars` ×1、`scratch-paper` ×2                            |  260 |   +1 | 开放   |
+| `zhou-yuan-old-collection-record`  | 周予安 | 纯提交      | 旧物收藏记录     | `david-head-statue` ×1、`half-eraser` ×2                              |  420 |   +1 | 开放   |
+| `shen-wenqing-campus-exhibition`   | 沈文清 | 纯提交      | 校园纪念展       | `school-badge` ×2、`window-seat` ×1、`scratch-paper` ×1               |  180 |   +1 | 开放   |
+| `shen-wenqing-ginkgo-register`     | 沈文清 | 纯提交      | 银杏标本登记     | `strange-veined-ginkgo-leaf` ×1、`scratch-paper` ×2、`half-eraser` ×1 |  480 |   +1 | 开放   |
+| `chen-shifu-old-warehouse-cleanup` | 陈师傅 | 纯提交      | 旧仓库清理       | `scratch-paper` ×2、`half-eraser` ×2、`window-seat` ×1                |  120 |   +1 | 开放   |
+| `chen-shifu-lost-property-return`  | 陈师傅 | 纯提交      | 失物归位         | `window-seat` ×1、`school-badge` ×2、`scratch-paper` ×1               |  160 |   +1 | 开放   |
+| `gu-yanchuan-minghu-review`        | 顾言川 | 调查 + 提交 | 明湖复查         | `hunter-binoculars` ×1                                                |  320 |   +2 | 筹备中 |
+| `gu-yanchuan-anomaly-sample`       | 顾言川 | 调查 + 提交 | 异常样本回收     | `strange-veined-ginkgo-leaf` ×1                                       |  520 |   +2 | 筹备中 |
+| `tang-kexin-south-route`           | 唐可欣 | 调查 + 提交 | 东区南门路线确认 | `scratch-paper` ×1                                                    |  200 |   +2 | 筹备中 |
+| `tang-kexin-night-observation`     | 唐可欣 | 调查 + 提交 | 夜间观察记录     | `hunter-binoculars` ×1                                                |  320 |   +2 | 筹备中 |
+| `s-0-stopped-time`                 | S-0    | 调查 + 提交 | 停摆的时间       | `silver-watch` ×1                                                     |  420 |   +2 | 筹备中 |
+| `s-0-ginkgo-echo`                  | S-0    | 调查 + 提交 | 银杏叶的回声     | `strange-veined-ginkgo-leaf` ×1                                       |  560 |   +2 | 筹备中 |
 
 效果图与 V2.1 不一致的部分不进入配置：例如“校园卡片”应为现有 ID `window-seat`（显示名“靠窗座凭证”）；第二条委托奖励以 V2.1 的 260 交子为准，旧图中的 120 不沿用；NPC 名称、委托数量和完成状态也读取配置与存档。
 

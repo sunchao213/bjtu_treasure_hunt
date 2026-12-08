@@ -20,6 +20,10 @@ import { UtilityItemEffects } from './utility-item-effects';
 import { ITEM_DEFINITIONS, itemValueFor, RAID_RULES } from '../../config/game-config';
 import { isFreeExplorationMap } from '../../config/map-access';
 import { activeMap, inExtraction } from '../../config/play-map';
+import {
+  CAMPUS_INVESTIGATION_SITES,
+  type CampusInvestigationSite,
+} from '../../config/campus-investigations';
 import { facingFromDirection } from '../../campus-3d/animation';
 import type { WorldFrame } from '../../campus-3d/world-frame';
 import type { EventBus } from '../../shared/events/game-events';
@@ -60,6 +64,7 @@ import {
   STORY_SITES,
   storyDirection,
   storyTriggers,
+  type StoryMarker,
   type StoryTrigger,
 } from './story-triggers';
 import { THIRD_CHAPTER } from '../quests/chapter-content';
@@ -84,6 +89,7 @@ export interface FormalWorldServices {
   skinId?(): string;
   spectating?(): string | null;
   openRelics?(ownerId: string): void;
+  showInvestigation?(site: CampusInvestigationSite): void;
   controller: RaidControllerPort;
   inventory: InventoryPort;
   inventoryCapacities?: InventoryCapacities;
@@ -825,7 +831,7 @@ export class FormalWorld {
           ? healingElapsedMs
           : undefined,
       chargingStations: this.chargingStations,
-      storyMarkers: this.storyMarkers(),
+      storyMarkers: this.mapStoryMarkers(),
       extraction: {
         ready: view.value >= view.threshold,
         active: view.phase === 'extracting',
@@ -1051,6 +1057,49 @@ export class FormalWorld {
     });
   }
 
+  private campusInvestigationSites() {
+    const mapId = activeMap().id;
+    const chapterId = this.questChapterId();
+    return CAMPUS_INVESTIGATION_SITES.filter(
+      (site) => site.mapId === mapId && !(site.kind === 'stele' && chapterId === QUEST_CHAPTER_ID),
+    );
+  }
+
+  mapStoryMarkers(): StoryMarker[] {
+    const view = this.services.controller.getView();
+    const markers: StoryMarker[] = this.storyMarkers();
+    if (view.phase !== 'active' && view.phase !== 'extracting') return markers;
+    for (const site of this.campusInvestigationSites()) {
+      const index = markers.findIndex((marker) => marker.id === site.id);
+      const marker: StoryMarker = {
+        ...site,
+        status: this.investigatedSites.has(site.id) ? 'done' : 'active',
+      };
+      if (index === -1) markers.push(marker);
+      else markers[index] = marker;
+    }
+    return markers;
+  }
+
+  private investigateCampusSite(held: boolean, raidId: string): boolean {
+    const site = this.campusInvestigationSites().find(
+      (site) =>
+        !this.investigatedSites.has(site.id) &&
+        distance(site, this.position) < 78 &&
+        lineOfSight(this.position, site, activeMap().obstacles),
+    );
+    if (!site) return false;
+    this.search.cancel();
+    this.interaction = `${site.title} · 停住后调查`;
+    this.keyPrompt = { key: 'E', label: '调查' };
+    if (held && !this.previousInteract && !this.moving) {
+      this.investigatedSites.add(site.id);
+      this.services.events.emit('LocationInteracted', { raidId, locationId: site.id });
+      this.services.showInvestigation?.(site);
+    }
+    return true;
+  }
+
   storyObjective(): { title: string; hint: string } {
     const chapterId = this.questChapterId();
     if (chapterId === null)
@@ -1262,6 +1311,8 @@ export class FormalWorld {
       return;
     }
     if (this.storyInteraction(held)) return;
+    if (view.raidId && !view.inExtractionZone && this.investigateCampusSite(held, view.raidId))
+      return;
     const chest = this.searchPoints.find(
       (point) =>
         !this.search.isOpened(point.id) &&
@@ -1392,6 +1443,10 @@ export class FormalWorld {
               return;
             }
             this.services.events.emit('SteleInvestigated', { raidId: view.raidId });
+            this.services.events.emit('LocationInteracted', {
+              raidId: view.raidId,
+              locationId: 'minghu-stele',
+            });
             this.banner = { text: steleStoryBeat(), untilMs: this.clock() + 6000 };
             this.services.notify('明湖石碑调查完成。');
           }

@@ -32,7 +32,7 @@ import { CompassEffectView } from './compass-effect-view';
 import { SilentCloakEffectView } from './silent-cloak-effect-view';
 import { UtilityItemEffectsView } from './utility-item-effects-view';
 import { HelmetShieldEffectView } from './helmet-shield-effect-view';
-import type { StoryTrigger } from '../modules/world/story-triggers';
+import type { StoryMarker } from '../modules/world/story-triggers';
 import type { RoomCameraSnapshot } from '../modules/network/network-protocol';
 import { campusRenderProfile } from './render-profile';
 import { isTouchLayout } from '../modules/ui/mobile-layout';
@@ -77,7 +77,7 @@ export class CampusView implements WorldView {
     {
       ring: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
       label: THREE.Sprite;
-      status: StoryTrigger['status'];
+      status: StoryMarker['status'];
     }
   >();
   private readonly teammates = new Map<
@@ -983,7 +983,7 @@ export class CampusView implements WorldView {
   }
 
   private syncStoryMarkers(
-    markers: readonly StoryTrigger[],
+    markers: readonly StoryMarker[],
     player: Point,
     elapsedMs: number,
   ): void {

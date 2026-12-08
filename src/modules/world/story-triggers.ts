@@ -4,13 +4,16 @@ import type { ItemInstance, Point } from '../../shared/types/game';
 import { hasEvidence, questChapterById } from '../quests/quest-service';
 
 export type StoryTriggerKind = 'chest' | 'stele' | 'board' | 'door' | 'help' | 'record' | 'exit';
-export interface StoryTrigger extends Point {
+export interface StoryMarker extends Point {
   id: string;
-  kind: StoryTriggerKind;
+  kind: StoryTriggerKind | 'investigation';
   title: string;
+  status: 'active' | 'locked' | 'done' | 'inactive';
+}
+export interface StoryTrigger extends StoryMarker {
+  kind: StoryTriggerKind;
   action: string;
   chapterId: string;
-  status: 'active' | 'locked' | 'done' | 'inactive';
 }
 /** Approach scenes give a visible landmark a narrative response before its interaction. */
 export const STORY_APPROACHES: Readonly<Record<string, string>> = {

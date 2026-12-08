@@ -65,6 +65,7 @@ const immersiveOnly = process.argv.includes('--immersive-only');
 const controlsOnly = process.argv.includes('--controls-only');
 const mapNavigationOnly = process.argv.includes('--map-navigation-only');
 const steleOnly = process.argv.includes('--stele-only');
+const investigationsOnly = process.argv.includes('--investigations-only');
 const healingOnly = process.argv.includes('--healing-only');
 const hotbarOnly = process.argv.includes('--hotbar-only');
 const inventoryDragOnly = process.argv.includes('--inventory-drag-only');
@@ -3913,6 +3914,95 @@ async function verifyChestTiersFlow() {
   }
 }
 
+async function verifyInvestigationFlow() {
+  const chapters = ['siyuan-code', 'siyuan-key', 'soothe-monster'];
+  for (const [mapId, width, height, count] of [
+    ['campus', 1280, 720, 1],
+    ['east-campus', 1440, 900, 2],
+    ['teaching-sports', 1024, 576, 2],
+  ]) {
+    const page = await newPage(`inv${count}${width}`, { chapters, currency: 1000 });
+    await command(
+      'Emulation.setDeviceMetricsOverride',
+      { width, height, deviceScaleFactor: 1, mobile: false },
+      page.id,
+    );
+    await attachScene(page);
+    if (mapId !== 'campus') {
+      await click(page, '#v19-map-open');
+      await click(page, `[data-play-map=${mapId}]`);
+      await until(page, 'document.querySelector("#game-load-status").dataset.state === "ready"');
+      await click(page, '[data-map-close]');
+    }
+    await consent(page);
+    await until(page, 'document.querySelector("#risk-consent").checked');
+    await click(page, '#start');
+    await until(
+      page,
+      'document.querySelector("#app").dataset.phase === "active" && document.querySelector(".explore-loader").hidden',
+    );
+    if (await evaluate(page, 'document.querySelector("#tutorial-skip").checkVisibility()'))
+      await click(page, '#tutorial-skip');
+    await attachScene(page);
+    await until(page, 'testScene.lastRaidId === testScene.services.controller.getView().raidId');
+    const sites = await evaluate(page, 'testScene.mapStoryMarkers()');
+    assert.equal(sites.length, count);
+    for (const { id, x, y, title } of sites) {
+      await standAt(page, { x, y }, 25);
+      await until(
+        page,
+        '!document.querySelector("#key-prompt").hidden && document.querySelector("#key-prompt-label").textContent === "调查"',
+      );
+      await interact(page);
+      await until(page, 'document.querySelector("#story-dialog").open');
+      assert.equal(
+        await evaluate(page, 'document.querySelector("#story-label").textContent'),
+        title,
+      );
+      assert(
+        await evaluate(
+          page,
+          `(() => {
+            const box = document.querySelector('.story-box').getBoundingClientRect();
+            const root = document.documentElement;
+            return !!testScene.view.renderer.domElement.width && testScene.services.controller.isPaused() &&
+              root.scrollWidth === root.clientWidth && root.scrollHeight === root.clientHeight &&
+              box.width > 0 && box.x >= 0 && box.y >= 0 && box.right <= innerWidth && box.bottom <= innerHeight;
+          })()`,
+        ),
+      );
+      await screenshot(page, `investigation-${id}`);
+      await click(page, '#story-skip');
+      await until(page, '!testScene.services.controller.isPaused()');
+      await interact(page);
+      assert(await evaluate(page, '!document.querySelector("#story-dialog").open'));
+      assert.equal(
+        await evaluate(
+          page,
+          `testScene.mapStoryMarkers().find(p => p.id === ${JSON.stringify(id)}).status`,
+        ),
+        'done',
+      );
+      pass(`${title} → E → paused story → completed for this raid`);
+    }
+    if (mapId === 'east-campus') {
+      const { extraction } = JSON.parse(
+        await readFile('src/config/formal-east-campus.json', 'utf8'),
+      );
+      await standAt(
+        page,
+        { x: extraction.x + extraction.width / 2, y: extraction.y + extraction.height / 2 },
+        0,
+      );
+      await until(page, 'testScene.services.controller.getView().inExtractionZone');
+      assert((await evaluate(page, 'testScene.frame().prompt')).includes('撤离未解锁'));
+      pass('Outside road investigation does not override the south gate extraction prompt');
+    }
+    assert.deepEqual(page.errors, []);
+    await command('Target.disposeBrowserContext', { browserContextId: page.browserContextId });
+  }
+}
+
 async function verifySteleFlow() {
   const page = await newPage('stele');
   await consent(page);
@@ -5069,7 +5159,9 @@ try {
     }
   });
 
-  if (teachingSportsRecoveryOnly) {
+  if (investigationsOnly) {
+    await verifyInvestigationFlow();
+  } else if (teachingSportsRecoveryOnly) {
     await verifyTeachingSportsRecoveryFlow();
   } else if (teachingSportsOnly) {
     await verifyTeachingSportsFlow();

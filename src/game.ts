@@ -790,6 +790,7 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
           return archive.activeRaidSkinId ?? archive.equippedSkinId;
         },
         spectating: () => spectatorTarget,
+        showInvestigation: ({ title, text }) => story.open({ kind: 'discovery', title, text }),
         openRelics: (ownerId) => {
           openedRelic = ownerId;
           relicSignature = '';
