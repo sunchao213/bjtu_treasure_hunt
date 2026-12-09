@@ -102,7 +102,7 @@ async function setup(chapter: string | null = 'siyuan-code') {
 
 describe('campus investigation sites', () => {
   it('maps six planned commissions to the five authored sites', () => {
-    const locations = CAMPUS_QUESTS.filter((task) => !task.enabled).map(
+    const locations = CAMPUS_QUESTS.filter((task) => task.type === 'investigate_delivery').map(
       (task) => task.investigationEventId,
     );
     expect([...new Set(locations)].sort()).toEqual(

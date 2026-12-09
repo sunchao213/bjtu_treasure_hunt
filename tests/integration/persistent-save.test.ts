@@ -588,3 +588,34 @@ describe('formal persistence and migration', () => {
     ]);
   });
 });
+
+describe('campus investigation quests', () => {
+  it('accepts, requires the investigation, then deducts the collectible and grants the reward', () => {
+    const save = new PersistentSave(new MemoryStorage());
+    const watch: ItemInstance = {
+      instanceId: 'quest-silver-watch',
+      itemId: 'silver-watch',
+      origin: { kind: 'raid-loot', obtainedInRaidId: 'raid-quest' },
+    };
+    save.importRaw(
+      JSON.stringify({
+        ...save.view(),
+        currency: 0,
+        warehouse: [watch],
+        codexIds: ['silver-watch'],
+      }),
+    );
+
+    expect(save.acceptCampusQuest('s-0-stopped-time')).toBe(true);
+    expect(save.view().campusQuestAcceptedIds).toContain('s-0-stopped-time');
+    expect(save.submitCampusQuest('s-0-stopped-time').ok).toBe(false);
+
+    save.recordCampusInvestigation('yifu-foyer-old-clock');
+    expect(save.submitCampusQuest('s-0-stopped-time').ok).toBe(true);
+    const view = save.view();
+    expect(view.warehouse).toHaveLength(0);
+    expect(view.currency).toBe(420);
+    expect(view.campusQuestCompletedTaskIds).toContain('s-0-stopped-time');
+    expect(view.campusQuestAcceptedIds).not.toContain('s-0-stopped-time');
+  });
+});

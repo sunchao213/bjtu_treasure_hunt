@@ -371,7 +371,7 @@
 }
 .campus-quest-task-body {
   display: grid;
-  grid-template-rows: auto auto auto auto auto auto;
+  grid-auto-rows: auto;
   align-content: start;
   gap: 7px;
   min-width: 0;
@@ -396,6 +396,41 @@
 }
 .campus-quest-task-body h5 {
   font-size: 13px;
+}
+.campus-quest-investigation {
+  display: grid;
+  gap: 3px;
+  padding: 7px 10px;
+  border: 1px solid #b08a57;
+  border-left: 4px solid #8a5430;
+  border-radius: 8px;
+  background: #efe0c4;
+}
+.campus-quest-investigation strong {
+  color: #49311f;
+  font-size: 13px;
+}
+.campus-quest-investigation span {
+  color: #755a3a;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.campus-quest-investigation-status {
+  color: #8a5430;
+  font-size: 11px;
+  font-weight: 700;
+}
+.campus-quest-accept {
+  justify-self: start;
+  min-height: 30px;
+  padding: 0 14px;
+  border: 1px solid #704225;
+  border-radius: 6px;
+  color: #fff0d4;
+  background: linear-gradient(#a86637, #814b2c);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
 }
 .campus-quest-items {
   display: grid;

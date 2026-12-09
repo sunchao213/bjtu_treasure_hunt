@@ -1,6 +1,11 @@
 import './style.css';
 import './auth.css';
-import { AuthClient, startAuthenticated, type AuthSession } from './modules/auth/auth-client';
+import {
+  AuthClient,
+  startAuthenticated,
+  type AccountUser,
+  type AuthSession,
+} from './modules/auth/auth-client';
 import {
   fitMobileStage,
   isPortraitTouch,
@@ -38,6 +43,16 @@ window.visualViewport?.addEventListener('resize', syncOrientationLayout);
 screen.orientation?.addEventListener('change', syncOrientationLayout);
 touchPointer.addEventListener('change', syncOrientationLayout);
 syncOrientationLayout();
+// 浏览器禁止在没有用户手势时进入全屏，所以打开链接的瞬间无法自动全屏。
+// 这里用登录页 / 大厅的第一次点击或按键补上，保证进入大厅后就是全屏。
+const enterLobbyFullscreen = (): void => {
+  if (isTouchLayout() || document.fullscreenElement) return;
+  const request = document.documentElement.requestFullscreen?.();
+  void request?.catch(() => {});
+};
+for (const gesture of ['pointerdown', 'keydown'] as const) {
+  document.addEventListener(gesture, enterLobbyFullscreen, { once: true, capture: true });
+}
 if (isTouchLayout()) {
   document.addEventListener('pointerdown', () => void requestLandscape(), {
     once: true,
@@ -45,6 +60,13 @@ if (isTouchLayout()) {
   });
 }
 const client = new AuthClient();
+// 本地开发专用：URL 带 ?offline=1 时跳过登录，存档只写浏览器，不访问服务端。
+const offlineDev = import.meta.env.DEV && new URLSearchParams(location.search).has('offline');
+const offlineUser: AccountUser = {
+  id: 'dev-offline-user',
+  username: 'dev',
+  displayName: '本地测试',
+};
 const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('bjtu-auth');
 let playing = false;
 let checking = false;
@@ -91,7 +113,7 @@ async function logout(): Promise<void> {
 }
 
 async function verifyPlayingSession(): Promise<void> {
-  if (!playing || checking) return;
+  if (offlineDev || !playing || checking) return;
   checking = true;
   try {
     const session = await client.current();
@@ -105,6 +127,15 @@ async function verifyPlayingSession(): Promise<void> {
 }
 
 async function enterGame(): Promise<boolean> {
+  if (offlineDev) {
+    const { startGame } = await import('./game');
+    document.documentElement.classList.remove('auth-open');
+    playing = true;
+    await startGame(offlineUser, async () => {
+      location.assign(location.pathname);
+    });
+    return true;
+  }
   return startAuthenticated(
     { current: async () => (observed = await client.current()) },
     async () => {

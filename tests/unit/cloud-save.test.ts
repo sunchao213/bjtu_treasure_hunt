@@ -24,6 +24,9 @@ const empty = (): FormalSaveData => ({
   settledRaidIds: [],
   lastResult: null,
   mailbox: [],
+  campusQuestAcceptedIds: [],
+  campusQuestInvestigatedSiteIds: [],
+  campusQuestCompletedTaskIds: [],
 });
 const storage = (raw: string | null = null) => {
   let value = raw;

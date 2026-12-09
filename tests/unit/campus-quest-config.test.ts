@@ -8,28 +8,24 @@ import {
 } from '../../src/config/campus-quest-config';
 
 describe('校园委托 V2.1 配置', () => {
-  it('只开放 8 条纯提交委托，并把 6 条调查委托留作筹备中', () => {
+  it('开放 8 条纯提交委托与 6 条调查委托', () => {
     expect(CAMPUS_QUESTS).toHaveLength(14);
     expect(CAMPUS_QUEST_NPCS).toHaveLength(7);
     expect(
       CAMPUS_QUESTS.filter((task) => task.type === 'pure_delivery' && task.enabled),
     ).toHaveLength(8);
     expect(
-      CAMPUS_QUESTS.filter((task) => task.type === 'investigate_delivery' && !task.enabled),
+      CAMPUS_QUESTS.filter((task) => task.type === 'investigate_delivery' && task.enabled),
     ).toHaveLength(6);
     expect(CAMPUS_QUESTS.every((task) => !task.repeatable)).toBe(true);
-    expect(
-      CAMPUS_QUESTS.filter((task) => task.enabled).every((task) => task.type === 'pure_delivery'),
-    ).toBe(true);
+    expect(CAMPUS_QUESTS.filter((task) => task.enabled)).toHaveLength(14);
   });
 
-  it('按 V2.1 固定任务 ID、标题和交子奖励配置 8 条可用委托', () => {
+  it('按 V2.1 固定任务 ID、标题和交子奖励配置 8 条纯提交委托', () => {
     expect(
-      CAMPUS_QUESTS.filter((task) => task.enabled).map(({ id, title, rewardCurrency }) => [
-        id,
-        title,
-        rewardCurrency,
-      ]),
+      CAMPUS_QUESTS.filter((task) => task.enabled && task.type === 'pure_delivery').map(
+        ({ id, title, rewardCurrency }) => [id, title, rewardCurrency],
+      ),
     ).toEqual([
       ['lin-zhixia-campus-mementos', '校园纪念物', 140],
       ['lin-zhixia-library-view', '特别的书桌视野', 260],
@@ -61,7 +57,7 @@ describe('校园委托 V2.1 配置', () => {
         );
         expect(task.rewardTrust).toBe(1);
       } else {
-        expect(task.enabled).toBe(false);
+        expect(task.enabled).toBe(true);
         expect(task.investigationEventId).toBeTruthy();
         expect(task.rewardTrust).toBe(2);
       }

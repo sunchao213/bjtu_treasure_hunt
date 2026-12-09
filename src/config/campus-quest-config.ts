@@ -24,7 +24,7 @@ export interface CampusQuestDefinition {
   readonly rewardCurrency: number;
   readonly rewardTrust: number;
   readonly repeatable: false;
-  /** V2.1: pure delivery is enabled; investigation delivery stays visible but disabled. */
+  /** 调查委托开放接取；仍需先完成地点调查，再提交藏品。 */
   readonly enabled: boolean;
   /** V2.2 event key; present only on investigation tasks. */
   readonly investigationEventId?: CampusInvestigationSite['id'];
@@ -197,7 +197,7 @@ export const CAMPUS_QUESTS: readonly CampusQuestDefinition[] = [
     rewardCurrency: 320,
     rewardTrust: 2,
     repeatable: false,
-    enabled: false,
+    enabled: true,
     investigationEventId: 'minghu-stele',
   },
   {
@@ -211,7 +211,7 @@ export const CAMPUS_QUESTS: readonly CampusQuestDefinition[] = [
     rewardCurrency: 520,
     rewardTrust: 2,
     repeatable: false,
-    enabled: false,
+    enabled: true,
     investigationEventId: 'mechanical-lab-east',
   },
   {
@@ -225,7 +225,7 @@ export const CAMPUS_QUESTS: readonly CampusQuestDefinition[] = [
     rewardCurrency: 200,
     rewardTrust: 2,
     repeatable: false,
-    enabled: false,
+    enabled: true,
     investigationEventId: 'east-campus-south-road',
   },
   {
@@ -239,7 +239,7 @@ export const CAMPUS_QUESTS: readonly CampusQuestDefinition[] = [
     rewardCurrency: 320,
     rewardTrust: 2,
     repeatable: false,
-    enabled: false,
+    enabled: true,
     investigationEventId: 'east-campus-stands',
   },
   {
@@ -253,7 +253,7 @@ export const CAMPUS_QUESTS: readonly CampusQuestDefinition[] = [
     rewardCurrency: 420,
     rewardTrust: 2,
     repeatable: false,
-    enabled: false,
+    enabled: true,
     investigationEventId: 'yifu-foyer-old-clock',
   },
   {
@@ -267,7 +267,7 @@ export const CAMPUS_QUESTS: readonly CampusQuestDefinition[] = [
     rewardCurrency: 560,
     rewardTrust: 2,
     repeatable: false,
-    enabled: false,
+    enabled: true,
     investigationEventId: 'minghu-stele',
   },
 ];
@@ -283,15 +283,15 @@ export function validateCampusQuestConfig(): void {
   const enabledPureCount = CAMPUS_QUESTS.filter(
     (quest) => quest.type === 'pure_delivery' && quest.enabled,
   ).length;
-  const disabledInvestigationCount = CAMPUS_QUESTS.filter(
-    (quest) => quest.type === 'investigate_delivery' && !quest.enabled,
+  const enabledInvestigationCount = CAMPUS_QUESTS.filter(
+    (quest) => quest.type === 'investigate_delivery' && quest.enabled,
   ).length;
 
   if (CAMPUS_QUEST_NPCS.length !== 7 || CAMPUS_QUESTS.length !== 14) {
     throw new Error('Campus quest config must contain 7 NPCs and 14 tasks.');
   }
-  if (enabledPureCount !== 8 || disabledInvestigationCount !== 6) {
-    throw new Error('V2.1 must enable 8 pure-delivery tasks and prepare 6 investigations.');
+  if (enabledPureCount !== 8 || enabledInvestigationCount !== 6) {
+    throw new Error('Campus quests must enable 8 pure-delivery and 6 investigation tasks.');
   }
 
   for (const quest of CAMPUS_QUESTS) {

@@ -17,6 +17,7 @@ import type { StoragePort } from './reference-save';
 import {
   CloudSaveError,
   type CampaignMailClaimReply,
+  type CloudCommit,
   type CloudSaveApi,
   type CloudSnapshot,
 } from './cloud-save-api';
@@ -30,6 +31,29 @@ const memorySave = (raw: string | null): PersistentSave => {
     },
   });
 };
+
+/** 本地开发用：不连服务端，存档只写浏览器；租约靠心跳续期，语义与云端一致。 */
+class LocalCloudSaveApi implements CloudSaveApi {
+  private lease(): number {
+    return Date.now() + 60_000;
+  }
+
+  async open(): Promise<CloudSnapshot> {
+    return {
+      data: null,
+      revision: 0,
+      leaseToken: 'local'.padEnd(64, '0'),
+      leaseExpiresAt: this.lease(),
+    };
+  }
+  async write(): Promise<CloudCommit> {
+    return { revision: 0, leaseExpiresAt: this.lease() };
+  }
+  async heartbeat(): Promise<{ readonly leaseExpiresAt: number }> {
+    return { leaseExpiresAt: this.lease() };
+  }
+  async release(): Promise<void> {}
+}
 
 export interface CloudSaveOptions {
   readonly onLost: () => void;
@@ -85,6 +109,11 @@ export class CloudSave implements SavePort {
     }
   }
 
+  /** 本地开发绕过登录时使用：存档读写只落浏览器，不访问服务端。 */
+  static async offline(cache: StoragePort, options: CloudSaveOptions): Promise<CloudSave> {
+    return CloudSave.connect(cache, new LocalCloudSaveApi(), options);
+  }
+
   view(): FormalSaveData {
     return this.current.view();
   }
@@ -113,6 +142,15 @@ export class CloudSave implements SavePort {
   }
   unlockChapter(chapterId: string): Promise<void> {
     return this.update((next) => next.unlockChapter(chapterId));
+  }
+  acceptCampusQuest(taskId: string): Promise<boolean> {
+    return this.update((next) => next.acceptCampusQuest(taskId));
+  }
+  recordCampusInvestigation(siteId: string): Promise<void> {
+    return this.update((next) => next.recordCampusInvestigation(siteId));
+  }
+  submitCampusQuest(taskId: string): Promise<ActionResult> {
+    return this.update((next) => next.submitCampusQuest(taskId));
   }
   reorderWarehouse(itemIds: readonly string[]): Promise<void> {
     return this.update((next) => next.reorderWarehouse(itemIds), true);

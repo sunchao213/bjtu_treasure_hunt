@@ -4,6 +4,8 @@ import {
   CAMPUS_QUESTS,
   type CampusQuestDefinition,
 } from '../../config/campus-quest-config';
+import { CAMPUS_INVESTIGATION_SITES } from '../../config/campus-investigations';
+import { PLAY_MAP_NAMES } from '../../config/map-access';
 import type { ItemInstance } from '../../shared/types/game';
 import { assetUrl } from '../../app/asset-url';
 import type { ConfirmHandle } from './confirm-dialog';
@@ -12,6 +14,8 @@ export interface CampusQuestSnapshot {
   readonly warehouse: readonly ItemInstance[];
   readonly currency: number;
   readonly completedTaskIds?: readonly string[];
+  readonly acceptedTaskIds?: readonly string[];
+  readonly investigatedSiteIds?: readonly string[];
   readonly trustByNpc?: Readonly<Record<string, number>>;
 }
 
@@ -39,6 +43,16 @@ export function campusQuestRequirements(
   });
 }
 
+function investigationSiteFor(task: CampusQuestDefinition) {
+  if (task.type !== 'investigate_delivery' || !task.investigationEventId) return null;
+  return CAMPUS_INVESTIGATION_SITES.find((site) => site.id === task.investigationEventId) ?? null;
+}
+
+function siteInvestigated(task: CampusQuestDefinition, snapshot: CampusQuestSnapshot): boolean {
+  const site = investigationSiteFor(task);
+  return site !== null && (snapshot.investigatedSiteIds ?? []).includes(site.id);
+}
+
 export function canPreviewCampusQuest(
   task: CampusQuestDefinition,
   snapshot: CampusQuestSnapshot,
@@ -46,12 +60,14 @@ export function canPreviewCampusQuest(
   return (
     task.enabled &&
     !(snapshot.completedTaskIds ?? []).includes(task.id) &&
+    (task.type !== 'investigate_delivery' ||
+      ((snapshot.acceptedTaskIds ?? []).includes(task.id) && siteInvestigated(task, snapshot))) &&
     campusQuestRequirements(task, snapshot.warehouse).every((item) => item.missing === 0)
   );
 }
 
 type TaskFilter = 'active' | 'archived';
-type PanelAction = 'npc' | 'filter' | 'task' | 'submit';
+type PanelAction = 'npc' | 'filter' | 'task' | 'accept' | 'submit';
 
 function button(
   label: string,
@@ -90,7 +106,11 @@ function countTasksForNpc(
 /** Dynamic campus-commission page; all business state is supplied as an immutable save snapshot. */
 export function bindCampusQuestPanel(
   root: HTMLElement,
-  options: { readonly confirmation: ConfirmHandle },
+  options: {
+    readonly confirmation: ConfirmHandle;
+    readonly onAccept?: (taskId: string) => void | Promise<void>;
+    readonly onSubmit?: (taskId: string) => Promise<string | null>;
+  },
 ): { render(snapshot: CampusQuestSnapshot): void } {
   let snapshot: CampusQuestSnapshot = { warehouse: [], currency: 0 };
   let selectedNpcId = CAMPUS_QUEST_NPCS[0]!.id;
@@ -113,9 +133,16 @@ export function bindCampusQuestPanel(
       selectedTaskId = visibleTasks().at(0)?.id ?? '';
     } else if (action === 'task' && value) {
       selectedTaskId = value;
+    } else if (action === 'accept') {
+      const task = CAMPUS_QUESTS.find((entry) => entry.id === selectedTaskId);
+      if (task) void options.onAccept?.(task.id);
+      return;
     } else if (action === 'submit') {
       const task = CAMPUS_QUESTS.find((entry) => entry.id === selectedTaskId);
-      if (task && canPreviewCampusQuest(task, snapshot)) void previewSubmission(task);
+      if (task && canPreviewCampusQuest(task, snapshot)) {
+        if (task.type === 'investigate_delivery') void submitInvestigationTask(task);
+        else void previewSubmission(task);
+      }
       return;
     }
     renderContents();
@@ -157,6 +184,32 @@ export function bindCampusQuestPanel(
       const note = root.querySelector<HTMLElement>('.campus-quest-note');
       if (note) note.textContent = '清单已核对；存档结算接入前，仓库和奖励均未变动。';
     }
+  }
+
+  async function submitInvestigationTask(task: CampusQuestDefinition): Promise<void> {
+    if (!options.onSubmit) return;
+    const site = investigationSiteFor(task);
+    const requirements = campusQuestRequirements(task, snapshot.warehouse);
+    const confirmed = await options.confirmation.ask({
+      title: `提交委托 · ${task.title}`,
+      message: [
+        site ? `调查地点：${PLAY_MAP_NAMES[site.mapId]} · ${site.title}（已完成）` : '',
+        '将从个人仓库扣除：',
+        ...requirements.map(
+          (item) => `・${item.name} ×${item.required}（仓库现有 ${item.current}）`,
+        ),
+        '',
+        `奖励：${task.rewardCurrency} 交子、信任 +${task.rewardTrust}。`,
+      ]
+        .filter(Boolean)
+        .join('\n'),
+      confirmText: '提交',
+      cancelText: '返回',
+    });
+    if (!confirmed) return;
+    const error = await options.onSubmit(task.id);
+    const note = root.querySelector<HTMLElement>('.campus-quest-note');
+    if (note) note.textContent = error ?? '委托已完成：藏品已扣除，奖励已发放。';
   }
 
   function renderContents(): void {
@@ -290,6 +343,31 @@ export function bindCampusQuestPanel(
         textElement('h4', '', selected.title),
         textElement('p', 'campus-quest-description', selected.description),
       );
+      const site = investigationSiteFor(selected);
+      const accepted = (snapshot.acceptedTaskIds ?? []).includes(selected.id);
+      const investigated = siteInvestigated(selected, snapshot);
+      if (site) {
+        taskBody.append(textElement('h5', '', '调查要求'));
+        const investigation = document.createElement('div');
+        investigation.className = 'campus-quest-investigation';
+        investigation.append(
+          textElement('strong', '', `${PLAY_MAP_NAMES[site.mapId]} · ${site.title}`),
+          textElement(
+            'span',
+            '',
+            '需在局内到达该地点完成调查，成功撤离后再提交藏品。调查与提交都完成才算达成。',
+          ),
+          textElement(
+            'small',
+            'campus-quest-investigation-status',
+            accepted ? (investigated ? '已接取 · 已调查' : '已接取 · 待调查') : '未接取',
+          ),
+        );
+        if (!accepted && !completed.has(selected.id)) {
+          investigation.append(button('接取委托', 'campus-quest-accept', 'accept', selected.id));
+        }
+        taskBody.append(investigation);
+      }
       taskBody.append(textElement('h5', '', '所需藏品 · 仓库现货'));
       const itemList = document.createElement('ul');
       itemList.className = 'campus-quest-items';
@@ -332,7 +410,20 @@ export function bindCampusQuestPanel(
 
       let note = '仓库可交 · 至少 3 件 / 2 种；提交后扣除。';
       if (selected.type === 'investigate_delivery') {
-        note = '调查系统筹备中，V2.2 开放；本版不可接取或提交。';
+        if (isCompleted) {
+          note = '已完成；藏品已扣除，奖励已发放。';
+        } else if (!accepted) {
+          note = '尚未接取：先接取委托，再前往指定地点完成调查。';
+        } else if (!investigated) {
+          note = '已接取；本局前往指定地点完成调查，撤离后再提交藏品。';
+        } else if (requirements.some((item) => item.missing > 0)) {
+          note = `调查已完成，但缺少：${requirements
+            .filter((item) => item.missing > 0)
+            .map((item) => `${item.name} ×${item.missing}`)
+            .join('、')}`;
+        } else {
+          note = '调查与藏品均已就绪，可提交委托。';
+        }
       } else if (isCompleted) {
         note = '已完成；奖励已结算。';
       } else if (requirements.some((item) => item.missing > 0)) {
@@ -379,6 +470,13 @@ export function bindCampusQuestPanel(
   ): string {
     if (completed) return '已完成';
     if (!task.enabled) return '筹备中';
+    if (task.type === 'investigate_delivery') {
+      if (!(current.acceptedTaskIds ?? []).includes(task.id)) return '可接取';
+      if (!siteInvestigated(task, current)) return '待调查';
+      return campusQuestRequirements(task, current.warehouse).every((item) => item.missing === 0)
+        ? '可提交'
+        : '材料不足';
+    }
     return canPreviewCampusQuest(task, current) ? '可提交' : '材料不足';
   }
 

@@ -8,12 +8,14 @@ import {
   warehouseSalePrice,
 } from '../../config/game-config';
 import type {
+  ActionResult,
   ItemInstance,
   MailClaimResult,
   MailItem,
   RaidResult,
   SavePort,
 } from '../../shared/types/game';
+import { campusQuestById } from '../../config/campus-quest-config';
 import { SAVE_KEY, type SaveData, type StoragePort } from './reference-save';
 import { activeQuestChapter, chapterUnlockGranted } from '../quests/quest-service';
 import { migrateRetiredItems } from './retired-items';
@@ -48,6 +50,10 @@ export interface FormalSaveData {
   ownedSkinIds: SkinId[];
   equippedSkinId: SkinId;
   activeRaidSkinId: SkinId | null;
+  /** 校园调查委托：已接取、已完成地点调查、已完成委托 */
+  campusQuestAcceptedIds: string[];
+  campusQuestInvestigatedSiteIds: string[];
+  campusQuestCompletedTaskIds: string[];
 }
 
 type PreviousSaveData = Omit<
@@ -58,6 +64,9 @@ type PreviousSaveData = Omit<
   | 'ownedSkinIds'
   | 'equippedSkinId'
   | 'activeRaidSkinId'
+  | 'campusQuestAcceptedIds'
+  | 'campusQuestInvestigatedSiteIds'
+  | 'campusQuestCompletedTaskIds'
 > & {
   schemaVersion: 1 | 2 | 3 | 4;
   activeRaid: { raidId: string; loadout?: ItemInstance[] } | null;
@@ -65,6 +74,9 @@ type PreviousSaveData = Omit<
   ownedSkinIds?: SkinId[];
   equippedSkinId?: SkinId;
   activeRaidSkinId?: SkinId | null;
+  campusQuestAcceptedIds?: string[];
+  campusQuestInvestigatedSiteIds?: string[];
+  campusQuestCompletedTaskIds?: string[];
 };
 
 export type SaveImportResult = {
@@ -295,7 +307,13 @@ function decodeFormal(raw: string): { data: FormalSaveData; sourceSchemaVersion:
     return {
       data:
         value.mailbox !== undefined && value.ownedSkinIds !== undefined
-          ? ({ ...structuredClone(value), currency: value.currency ?? 0 } as FormalSaveData)
+          ? ({
+              ...structuredClone(value),
+              currency: value.currency ?? 0,
+              campusQuestAcceptedIds: value.campusQuestAcceptedIds ?? [],
+              campusQuestInvestigatedSiteIds: value.campusQuestInvestigatedSiteIds ?? [],
+              campusQuestCompletedTaskIds: value.campusQuestCompletedTaskIds ?? [],
+            } as FormalSaveData)
           : migratePrevious(value),
       sourceSchemaVersion: FORMAL_SCHEMA_VERSION,
     };
@@ -366,6 +384,9 @@ function migratePrevious(legacy: PreviousSaveData): FormalSaveData {
     ownedSkinIds: legacy.ownedSkinIds ? [...legacy.ownedSkinIds] : [DEFAULT_SKIN_ID],
     equippedSkinId: legacy.equippedSkinId ?? DEFAULT_SKIN_ID,
     activeRaidSkinId: null,
+    campusQuestAcceptedIds: [...(legacy.campusQuestAcceptedIds ?? [])],
+    campusQuestInvestigatedSiteIds: [...(legacy.campusQuestInvestigatedSiteIds ?? [])],
+    campusQuestCompletedTaskIds: [...(legacy.campusQuestCompletedTaskIds ?? [])],
   };
   if (overflow.length > 0) migrated.mailbox.push(overflowMail(overflow));
   // Old active raids have no trustworthy carry-in manifest; never guess returns.
@@ -713,6 +734,65 @@ export class PersistentSave implements SavePort {
     return { moved, remaining: pending - moved };
   }
 
+  /** 接取调查委托；已接取返回 true，非调查委托或已完成返回 false。 */
+  acceptCampusQuest(taskId: string): boolean {
+    const task = campusQuestById(taskId);
+    if (!task || task.type !== 'investigate_delivery' || !task.enabled) return false;
+    if (this.data.campusQuestCompletedTaskIds.includes(taskId)) return false;
+    if (this.data.campusQuestAcceptedIds.includes(taskId)) return true;
+    this.commit({
+      ...this.data,
+      campusQuestAcceptedIds: [...this.data.campusQuestAcceptedIds, taskId],
+    });
+    return true;
+  }
+
+  /** 记录已完成的调查地点，提交委托时据此校验。 */
+  recordCampusInvestigation(siteId: string): void {
+    if (this.data.campusQuestInvestigatedSiteIds.includes(siteId)) return;
+    this.commit({
+      ...this.data,
+      campusQuestInvestigatedSiteIds: [...this.data.campusQuestInvestigatedSiteIds, siteId],
+    });
+  }
+
+  /** 结算调查委托：校验调查进度与藏品，扣除藏品、发放交子并归档。 */
+  submitCampusQuest(taskId: string): ActionResult {
+    const task = campusQuestById(taskId);
+    if (
+      !task ||
+      task.type !== 'investigate_delivery' ||
+      !task.enabled ||
+      !this.data.campusQuestAcceptedIds.includes(taskId) ||
+      this.data.campusQuestCompletedTaskIds.includes(taskId) ||
+      !task.investigationEventId ||
+      !this.data.campusQuestInvestigatedSiteIds.includes(task.investigationEventId)
+    ) {
+      return { ok: false, error: 'INVALID_STATE' };
+    }
+    for (const requirement of task.deliveryItems) {
+      const owned = this.data.warehouse.filter((item) => item.itemId === requirement.itemId).length;
+      if (owned < requirement.count) return { ok: false, error: 'ITEM_NOT_FOUND' };
+    }
+    const warehouse = [...this.data.warehouse];
+    for (const requirement of task.deliveryItems) {
+      let remaining = requirement.count;
+      for (let index = warehouse.length - 1; index >= 0 && remaining > 0; index -= 1) {
+        if (warehouse[index]!.itemId !== requirement.itemId) continue;
+        warehouse.splice(index, 1);
+        remaining -= 1;
+      }
+    }
+    this.commit({
+      ...this.data,
+      warehouse,
+      currency: this.data.currency + task.rewardCurrency,
+      campusQuestAcceptedIds: this.data.campusQuestAcceptedIds.filter((id) => id !== taskId),
+      campusQuestCompletedTaskIds: [...this.data.campusQuestCompletedTaskIds, taskId],
+    });
+    return { ok: true, value: undefined };
+  }
+
   private commit(next: FormalSaveData): void {
     if (!validData(next, FORMAL_SCHEMA_VERSION)) {
       throw new Error('Refusing to commit invalid formal save data.');
@@ -735,6 +815,9 @@ export class PersistentSave implements SavePort {
       ownedSkinIds: [DEFAULT_SKIN_ID],
       equippedSkinId: DEFAULT_SKIN_ID,
       activeRaidSkinId: null,
+      campusQuestAcceptedIds: [],
+      campusQuestInvestigatedSiteIds: [],
+      campusQuestCompletedTaskIds: [],
     };
   }
 }

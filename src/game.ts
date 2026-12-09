@@ -22,6 +22,7 @@ import './room-page.css';
 import './map-select.css';
 import { bindMapSelect } from './modules/ui/map-select';
 import { canSelectMap, PLAY_MAP_NAMES, type PlayMapId } from './config/map-access';
+import { CAMPUS_INVESTIGATION_SITES } from './config/campus-investigations';
 import './immersive.css';
 import './campus-navigation.css';
 import {
@@ -497,16 +498,23 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
     if (!unlock) {
       throw new Error('另一个标签页正在使用这个存档，请关闭它后刷新本页。');
     }
+    const offlineDev = import.meta.env.DEV && new URLSearchParams(location.search).has('offline');
+    if (offlineDev) element('cloud-save-status').textContent = '正在读取本地离线存档…';
     let save: CloudSave;
     try {
       const clientId = sessionStorage.getItem('bjtu-game-window') ?? crypto.randomUUID();
       sessionStorage.setItem('bjtu-game-window', clientId);
-      save = await CloudSave.connect(storage, new HttpCloudSaveApi(clientId), {
+      const options = {
         onLost: () => location.reload(),
-        onStatus: (message) => {
-          element('cloud-save-status').textContent = message;
+        onStatus: (message: string) => {
+          element('cloud-save-status').textContent = offlineDev
+            ? message.replace(/云端/g, '本地')
+            : message;
         },
-      });
+      };
+      save = offlineDev
+        ? await CloudSave.offline(storage, options)
+        : await CloudSave.connect(storage, new HttpCloudSaveApi(clientId), options);
       window.addEventListener('pagehide', () => save.close(), { once: true });
     } catch (error) {
       unlock();
@@ -1633,6 +1641,19 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
     const missionDialog = element<HTMLDialogElement>('v19-mission-dialog');
     const campusQuestPanel = bindCampusQuestPanel(element('campus-quest-panel'), {
       confirmation: confirmDialog,
+      onAccept: async (taskId) => {
+        await save.acceptCampusQuest(taskId);
+        renderMissionSnapshot();
+      },
+      onSubmit: async (taskId) => {
+        const result = await save.submitCampusQuest(taskId);
+        renderMissionSnapshot();
+        return result.ok
+          ? null
+          : result.error === 'ITEM_NOT_FOUND'
+            ? '提交失败：仓库中的藏品不足。'
+            : '提交失败：请先接取委托并完成地点调查。';
+      },
     });
     const renderMissionSnapshot = () => {
       const archive = save.view();
@@ -1641,8 +1662,23 @@ export async function startGame(user: AccountUser, logout: () => Promise<void>):
         element('prep-goals'),
         activeQuestChapter(archive.unlockedChapterIds)?.id ?? null,
       );
-      campusQuestPanel.render({ warehouse: archive.warehouse, currency: archive.currency });
+      campusQuestPanel.render({
+        warehouse: archive.warehouse,
+        currency: archive.currency,
+        completedTaskIds: archive.campusQuestCompletedTaskIds,
+        acceptedTaskIds: archive.campusQuestAcceptedIds,
+        investigatedSiteIds: archive.campusQuestInvestigatedSiteIds,
+      });
     };
+    const investigationIds = new Set<string>(CAMPUS_INVESTIGATION_SITES.map((site) => site.id));
+    const recordInvestigation = ({ locationId }: { locationId: string }): void => {
+      if (!investigationIds.has(locationId)) return;
+      void save.recordCampusInvestigation(locationId).then(() => {
+        if (missionDialog.open) renderMissionSnapshot();
+      });
+    };
+    events.on('LocationInteracted', recordInvestigation);
+    events.on('StoryDiscovered', recordInvestigation);
     const selectMissionPage = (page: 'mainline' | 'campus') => {
       const mainline = element('mission-mainline');
       const campus = element('campus-quest-panel');
